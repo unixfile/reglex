@@ -1,4 +1,4 @@
-// Chromavm turns one of chroma's XML lexers, on stdin, into a list of
+// Reglex turns one of chroma's XML lexers, on stdin, into a list of
 // about a dozen instructions and prints it. See README.md.
 package main
 
@@ -80,7 +80,13 @@ func (e *emitter) print(group int) {
 }
 
 func main() {
-	l, err := readLexer(os.Stdin)
+	// An import names a lexer among the XML files in DIR, after -C DIR,
+	// else in the current directory.
+	dir := "."
+	if len(os.Args) == 3 && os.Args[1] == "-C" {
+		dir = os.Args[2]
+	}
+	l, err := readLexer(os.Stdin, dirImporter(dir))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

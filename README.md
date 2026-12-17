@@ -16,48 +16,47 @@ Around the rules stand `emit`, `call`, `push` and `pop`: give a group its token 
 ## Run
 
 ```
-go run . < json.xml
-go test -count=1 -v -timeout 600s .
+go run . -C DIR < blade.xml
+go test -count=1 -v -timeout 1800s .
 go test -run '^$' -bench Samples .
 ```
 
-The first prints a lexer's instructions. The second compares with chroma and takes about three minutes. The XML files are in the module cache, under `github.com/alecthomas/chroma/v2@v2.27.0/lexers/embedded`.
+The first prints a lexer's instructions. An import in the file names another lexer, which it finds among the XML files in `DIR`, by default the current directory. The second compares with chroma and takes about 12 minutes. The XML files are in the module cache, under `github.com/alecthomas/chroma/v3@v3.1.1/lexers/embedded`.
 
-## Result, 2026-12-17
+## Result, 2026-12-18
 
-chroma v2.27.0 and regexp2 v2.2.1. All 279 XML files translate, 9,737 rules into 676,689 instructions, and no output differs from chroma.
+chroma v3.1.1 and regexp2 v2.10.1. All 320 XML files translate, 11,523 rules into 676,319 instructions, and no output differs from chroma.
 
 | Check | Comparisons | Differ | Left out |
 |---|---|---|---|
-| each language on its own samples | 325 | 0 | 0 |
-| each language on every language's samples, 177 MB | 95,976 | 0 | 463 |
-| each language on texts generated from its own rules | 41,850 | 0 | 270 |
-| each rule at each position of a text, with its groups | 5,695,187 | 0 | 0 |
+| each language on its own samples | 720 | 0 | 0 |
+| each language on every language's samples, 250 MB | 233,280 | 0 | 24 |
+| each language on texts generated from its own rules | 48,000 | 0 | 0 |
+| each rule at each position of a text, with its groups | 8,580,157 | 0 | 0 |
 
-121 languages have no sample in chroma, so for them the last three checks are the evidence. With `split` trying its second branch first, 214 of the 325 samples and 2,615 rules differ, so the checks do see an error.
+73 languages have no sample in chroma, so for them the last three checks are the evidence. With `split` trying its second branch first, 532 of the 720 samples and 3,334 rules differ, so the checks do see an error.
 
-Run one at a time, the 325 samples take 0.65 s here and 1.80 s in chroma.
+Run one at a time on the performance cores of a Core Ultra 5 125H, the 720 samples take 0.43 s here and 0.90 s in chroma.
 
-A lexer that chroma writes in Go, eg Markdown, is not translated. A call to one goes to chroma.
+v3 adds four things to the XML files, and reglex follows each:
+
+- A word list, eg `words="if else for"`, which chroma matches with a trie: the longest word whose prefix and suffix hold. reglex writes it as the pattern chroma would. Where case is ignored, chroma compares lower case by Go's `unicode.ToLower`, which differs from regexp2's rule for some characters, eg `İ`, so each character becomes the class of all characters with that lower case.
+- An import, which takes another lexer's states, eg Blade's from PHP.
+- A delegate, eg HTML for ERB, which lexes the text the lexer gives as `Other`.
+- A remap of token types in a call to another lexer.
+
+v3's loop ends on every text. A match of nothing that leaves the state as it was gives one character as an error, and so do 1,000 rounds at one position. A pop of more states than the stack holds empties it. reglex does the same.
+
+A lexer that chroma writes in Go, eg Haxe, HTTP or Raku, is not translated. A call to one goes to chroma. Plan 9 rc has both: its XML file is translated and compared, but chroma's registry gives its Go lexer.
 
 ## Left out
 
-Three kinds of input have no output to compare. Each language below is one to leave out of "identical" for those inputs.
+A text is left out when a match runs past 5,000,000 steps here and chroma gives up on it too, after its 2 s per match. Then neither has an answer, and chroma's depends on the machine. Where chroma answers, reglex runs again without a bound and is compared.
 
-Slow: a match over 5,000,000 steps, where chroma gives up after 250 ms and its answer depends on the machine. 21 texts, all foreign to the language, and all from one rule each in two languages, which repeats a group that can match nothing inside another repeat:
+33 texts run past the bound, all foreign to the language. Asked one at a time, chroma answered on 15, eg INI on a line of 4,000 spaces, and reglex gave the same tokens on all 15. It gave up on 18, from one rule each in three languages. Each rule repeats a group that can match in many ways inside another repeat:
 
-- Devicetree, states statement and node: `[a-zA-Z_][\w-]*(?=(?:\s*,\s*[a-zA-Z_][\w-]*|(?:\s*(?:/[*][^*/]*?[*]/\s*)*))*\s*[=;])`
-- Luau, states base, expression and closing_parenthesis_base: `[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*(?=(?:(?:--\[(?<level>=*)\[[\w\W]*?\](?=level)\])|(?:--.*$)|\s+)*[({"\'])`
+- Devicetree, states statement and node, 11 texts: `[a-zA-Z_][\w-]*(?=(?:\s*,\s*[a-zA-Z_][\w-]*|(?:\s*(?:/[*][^*/]*?[*]/\s*)*))*\s*[=;])`
+- Luau, states base, expression and closing_parenthesis_base, 5 texts: `[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*(?=(?:(?:--\[(=*)\[[\w\W]*?\]\1\])|(?:--.*$)|\s+)*[({"\'])`
+- Caddyfile and Caddyfile Directives, states directive and subdirective, 2 texts: `(<<([a-zA-Z0-9_-]+))(\n(.*|\n)*)(\s*)(\2)`
 
-Endless: a rule matches nothing and leads back to itself, so chroma never ends. 658 texts, from five rules in four languages. chroma was asked up to three times for each rule and hung each time:
-
-- Jungle, state var, the empty rule, and state instruction, `(?=\S)`
-- JSONata, state root, `[a-zA-Z0-9_]*`
-- Standard ML, state main, `(?=\b(exception)\b(?!\'))`
-- SquidConf, state root, the rule for an IP address
-
-chroma v3.1.1 ends on all of them. Its loop moves on one character when a match takes nothing and leaves the state as it was. v2.27.0, which hueview pins, has no such check: on the shortest text found for each rule, cut down from a test text, it gave a million tokens or ran past 5 s. `TestDumpEndless` writes those texts to the directory `HUEVIEW_ENDLESS` names.
-
-Panic: 54 texts make chroma panic, eg by popping an empty stack, and the loop here stops on them too.
-
-Not a difference but slow: fish on a 155 KB file takes 10 s in chroma and 8 s here, since some rules read far ahead from every position.
+In the full run, 8 jobs at a time on an i7-10510U, chroma gave up on 24: two more from Devicetree, one more from Luau, and three that take it over 2 s only under load, from V's and V shell's `(?<=module\s+\w[^\n]*\s+)(//[^\n]+\n)+(?=\n)` and JSONata's `'(\\|\\'|[^'])*'`.

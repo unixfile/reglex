@@ -93,13 +93,19 @@ type machine struct {
 	stack []branch
 	trail []change
 	steps int
+	limit int // steps allowed, maxSteps when 0
 }
 
-// maxSteps bounds one match, where chroma allows 250 ms. A match that
-// reaches it fails, and over reports it.
+// maxSteps bounds one match by default, where chroma allows 2 s. A match
+// that reaches the bound fails, and over reports it.
 const maxSteps = 5_000_000
 
-func (m *machine) over() bool { return m.steps > maxSteps }
+func (m *machine) over() bool {
+	if m.limit == 0 {
+		return m.steps > maxSteps
+	}
+	return m.steps > m.limit
+}
 
 // match runs p on text at pos and returns the groups' registers, or nil.
 func (m *machine) match(p *prog, text []rune, pos int) []int {

@@ -2,19 +2,20 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/lexers"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/lexers"
 	"github.com/dlclark/regexp2/v2"
 )
 
@@ -22,19 +23,20 @@ import (
 type pair struct {
 	file  string
 	mine  *lexer
-	ref   *chroma.RegexLexer
+	ref   chroma.Lexer
 	texts []string // its samples
 }
 
 type sample struct{ file, text string }
 
 var load = sync.OnceValues(func() ([]*pair, []sample) {
-	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/alecthomas/chroma/v2").Output()
+	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/alecthomas/chroma/v3").Output()
 	if err != nil {
 		panic(err)
 	}
 	dir := filepath.Join(strings.TrimSpace(string(out)), "lexers")
 	files, _ := filepath.Glob(filepath.Join(dir, "embedded", "*.xml"))
+	imp := dirImporter(filepath.Join(dir, "embedded"))
 	var pairs []*pair
 	byName := map[string]*pair{}
 	for _, f := range files {
@@ -42,7 +44,7 @@ var load = sync.OnceValues(func() ([]*pair, []sample) {
 		if err != nil {
 			panic(err)
 		}
-		mine, err := readLexer(r)
+		mine, err := readLexer(r, imp)
 		r.Close()
 		if err != nil {
 			fmt.Printf("%s: not translated: %v\n", filepath.Base(f), err)
@@ -77,33 +79,42 @@ var load = sync.OnceValues(func() ([]*pair, []sample) {
 		return nil
 	})
 	// A call goes to the translated lexer where chroma's registry gives
-	// one read from an XML file, else to chroma's.
+	// one read from an XML file, else to chroma's. A lexer chroma writes
+	// in Go has a type of its lexers package, eg Plan 9 rc, which also has
+	// an XML file.
+	core := reflect.TypeFor[chroma.RegexLexer]().PkgPath()
 	for _, p := range pairs {
 		p.mine.find = func(name string) callee {
 			l := lexers.GlobalLexerRegistry.Get(name)
 			if l == nil {
 				return nil
 			}
-			if _, plain := l.(*chroma.RegexLexer); plain {
-				if q := byName[l.Config().Name]; q != nil {
-					return func(text string, nested bool) []chroma.Token {
-						if !nested {
-							text = lf(text)
-						}
-						return q.mine.lex(&run{}, text, "root", nested)
+			if q := byName[l.Config().Name]; q != nil && reflect.TypeOf(l).Elem().PkgPath() == core {
+				return func(r *run, text string, nested bool) []chroma.Token {
+					if !nested {
+						text = lf(text)
 					}
+					return q.mine.tokens(r, text, nested)
 				}
 			}
-			return func(text string, nested bool) []chroma.Token {
-				var o *chroma.TokeniseOptions
+			return func(_ *run, text string, nested bool) []chroma.Token {
+				var o []chroma.TokeniseOption
 				if nested {
-					o = &chroma.TokeniseOptions{State: "root", Nested: true}
+					o = append(o, func(o *chroma.TokeniseOptions) {
+						o.State, o.Nested, o.EnsureLF = "root", true, false
+					})
 				}
-				it, err := l.Tokenise(o, text)
+				it, err := l.Tokenise(text, o...)
 				if err != nil {
 					panic(err)
 				}
-				return it.Tokens()
+				var out []chroma.Token
+				for t := range it {
+					if t.Type != chroma.Ignore {
+						out = append(out, t)
+					}
+				}
+				return out
 			}
 		}
 	}
@@ -137,7 +148,8 @@ func merge(toks []chroma.Token) []chroma.Token {
 	return out
 }
 
-func mineOf(l *lexer, text string) (toks []chroma.Token, r run, t trouble) {
+func mineOf(l *lexer, text string, limit int) (toks []chroma.Token, r run, t trouble) {
+	r.limit = limit
 	defer func() {
 		if e := recover(); e != nil {
 			var ok bool
@@ -146,7 +158,7 @@ func mineOf(l *lexer, text string) (toks []chroma.Token, r run, t trouble) {
 			}
 		}
 	}()
-	toks = merge(l.lex(&r, lf(text), "root", false))
+	toks = merge(l.tokens(&r, lf(text), false))
 	return
 }
 
@@ -164,12 +176,12 @@ func refOf(l chroma.Lexer, text string) (toks []chroma.Token, t trouble) {
 			}
 			c <- r
 		}()
-		it, err := l.Tokenise(nil, text)
+		it, err := l.Tokenise(text)
 		if err != nil {
 			r.t = trouble(err.Error())
 			return
 		}
-		r.toks = merge(it.Tokens())
+		r.toks = merge(slices.Collect(it))
 	}()
 	select {
 	case r := <-c:
@@ -179,59 +191,18 @@ func refOf(l chroma.Lexer, text string) (toks []chroma.Token, t trouble) {
 	}
 }
 
-// endless reports whether chroma's lexer stops making progress: it gives
-// 20,000 empty tokens in a row, or none in 2 s.
-func endless(l chroma.Lexer, text string) bool {
-	it, err := l.Tokenise(nil, text)
-	if err != nil {
-		return false
-	}
-	c := make(chan bool, 1)
-	go func() {
-		ended := false
-		defer func() {
-			recover()
-			c <- !ended
-		}()
-		empty := 0
-		for tok := it(); empty < 20_000; tok = it() {
-			if tok == chroma.EOF {
-				ended = true
-				return
-			}
-			if empty++; tok.Value != "" {
-				empty = 0
-			}
-		}
-	}()
-	select {
-	case r := <-c:
-		return r
-	case <-time.After(2 * time.Second):
-		return true
-	}
-}
-
-var asked sync.Map
-
-// verdict compares both lexers on text: same, differs, slow, or the
-// trouble both or mine ran into.
+// verdict compares both lexers on text: same, differs, slow, or both
+// panic. Where a match of mine runs out of steps, chroma decides: if it
+// gives up too, the text is slow, else mine runs again without a bound.
 func verdict(p *pair, text string) (string, string, []slow) {
-	mine, r, t := mineOf(p.mine, text)
-	if len(r.slow) > 0 {
-		return "slow", "", r.slow
-	}
-	if t == "endless loop" {
-		// chroma is asked three times per rule, since a loop without
-		// tokens cannot be stopped.
-		where := fmt.Sprintf("%s, state %s: %.150s", r.idle.lexer, r.idle.state, r.idle.pattern)
-		n, _ := asked.LoadOrStore(where, new(atomic.Int32))
-		if n.(*atomic.Int32).Add(1) <= 3 && !endless(p.ref, text) {
-			return "differs", "mine is endless, chroma is not", nil
-		}
-		return "endless", where, nil
-	}
+	mine, r, t := mineOf(p.mine, text, 0)
 	ref, rt := refOf(p.ref, text)
+	if len(r.slow) > 0 {
+		if strings.Contains(string(rt), "match timeout") {
+			return "slow", "", r.slow
+		}
+		mine, _, t = mineOf(p.mine, text, math.MaxInt)
+	}
 	if t != "" || rt != "" {
 		if t != "" && rt != "" {
 			return "both panic", "", nil
@@ -281,7 +252,6 @@ func compareAll(t *testing.T, jobs []job) {
 	bytes := 0
 	bad := map[string][]string{}
 	slowRules := map[string]int{}
-	loops := map[string]int{}
 	each(jobs, func(j job) {
 		v, detail, sl := verdict(j.p, j.s.text)
 		mu.Lock()
@@ -291,9 +261,6 @@ func compareAll(t *testing.T, jobs []job) {
 		if v == "differs" {
 			bad[j.p.file] = append(bad[j.p.file], j.s.file+"\n      "+detail)
 		}
-		if v == "endless" {
-			loops[detail]++
-		}
 		for _, s := range sl {
 			slowRules[fmt.Sprintf("%s, state %s, on %s: %s", s.lexer, s.state, j.s.file, s.pattern)]++
 		}
@@ -302,9 +269,6 @@ func compareAll(t *testing.T, jobs []job) {
 	for f, b := range bad {
 		slices.Sort(b)
 		t.Errorf("%s differs on %d, eg %s", f, len(b), b[0])
-	}
-	for s, n := range loops {
-		t.Logf("endless %d times: %s", n, s)
 	}
 	for s, n := range slowRules {
 		t.Logf("slow %d times: %.300s", n, s)
@@ -320,7 +284,7 @@ func BenchmarkSamples(b *testing.B) {
 				for _, p := range pairs {
 					for _, x := range p.texts {
 						if side == "mine" {
-							mineOf(p.mine, x)
+							mineOf(p.mine, x, 0)
 						} else {
 							refOf(p.ref, x)
 						}
@@ -398,7 +362,8 @@ func TestRules(t *testing.T) {
 					continue
 				}
 				seen[ru.pattern] = true
-				re := regexp2.MustCompile(ru.pattern)
+				// Compiled as chroma does, with no bound on its stack.
+				re := regexp2.MustCompile(ru.pattern, regexp2.OptionMaxBacktrackingStackSize(-1))
 				re.MatchTimeout = 250 * time.Millisecond
 				sm, sr, problem := 0, 0, ""
 				for pos := range text {
