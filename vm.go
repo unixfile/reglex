@@ -1,9 +1,8 @@
 package main
 
 import (
-	"unicode"
-
 	"github.com/dlclark/regexp2/v2/syntax"
+	"github.com/unixfile/reglex/rt"
 )
 
 type op uint8
@@ -23,14 +22,14 @@ const (
 )
 
 const (
-	atLineStart = iota
-	atLineEnd
-	atTextStart
-	atTextEnd
-	atLastLineEnd
-	atRuleStart
-	atWordEdge
-	atNoWordEdge
+	atLineStart   = rt.LineStart
+	atLineEnd     = rt.LineEnd
+	atTextStart   = rt.TextStart
+	atTextEnd     = rt.TextEnd
+	atLastLineEnd = rt.LastLineEnd
+	atRuleStart   = rt.RuleStart
+	atWordEdge    = rt.WordEdge
+	atNoWordEdge  = rt.NoWordEdge
 )
 
 type inst struct {
@@ -82,170 +81,80 @@ type prog struct {
 	regs   int
 }
 
-type branch struct{ pc, pos, trail int }
-type change struct{ reg, old int }
-
-type machine struct {
-	*prog
-	text  []rune
-	start int
-	regs  []int
-	stack []branch
-	trail []change
-	steps int
-	limit int // steps allowed, maxSteps when 0
+// match runs p at pos on m, reset to p's registers, and leaves the
+// groups in m.Regs.
+func (p *prog) match(m *rt.M, pos int) bool {
+	_, ok := p.run(m, 0, pos)
+	return ok
 }
 
-// maxSteps bounds one match by default, where chroma allows 2 s. A match
-// that reaches the bound fails, and over reports it.
-const maxSteps = 5_000_000
-
-func (m *machine) over() bool {
-	if m.limit == 0 {
-		return m.steps > maxSteps
-	}
-	return m.steps > m.limit
-}
-
-// match runs p on text at pos and returns the groups' registers, or nil.
-func (m *machine) match(p *prog, text []rune, pos int) []int {
-	m.prog, m.text, m.start, m.steps = p, text, pos, 0
-	m.stack, m.trail = m.stack[:0], m.trail[:0]
-	m.regs = m.regs[:0]
-	for range p.regs {
-		m.regs = append(m.regs, -1)
-	}
-	if _, ok := m.run(0, pos); !ok {
-		return nil
-	}
-	return m.regs[:2*p.groups]
-}
-
-func (m *machine) set(reg, v int) {
-	m.trail = append(m.trail, change{reg, m.regs[reg]})
-	m.regs[reg] = v
-}
-
-func (m *machine) undo(to int) {
-	for i := len(m.trail) - 1; i >= to; i-- {
-		m.regs[m.trail[i].reg] = m.trail[i].old
-	}
-	m.trail = m.trail[:to]
-}
-
-func (m *machine) run(pc, pos int) (int, bool) {
-	base, mark := len(m.stack), len(m.trail)
+func (p *prog) run(m *rt.M, pc, pos int) (int, bool) {
+	base, mark := len(m.Stack), m.Mark()
+	t := m.Text
 	for {
-		m.steps++
-		if m.over() {
+		if m.Tick() {
 			return 0, false
 		}
-		in := &m.code[pc]
+		in := &p.code[pc]
 		ok := false
 		switch in.op {
 		case opChar:
 			if in.back {
-				if ok = pos > 0 && in.has(m.text[pos-1]); ok {
+				if ok = pos > 0 && in.has(t[pos-1]); ok {
 					pos--
 				}
-			} else if ok = pos < len(m.text) && in.has(m.text[pos]); ok {
+			} else if ok = pos < len(t) && in.has(t[pos]); ok {
 				pos++
 			}
 			pc++
 		case opSplit:
-			m.stack = append(m.stack, branch{in.y, pos, len(m.trail)})
+			m.Push(in.y, pos)
 			pc, ok = in.x, true
 		case opJmp:
 			pc, ok = in.x, true
 		case opMatch:
-			m.stack = m.stack[:base]
+			m.Stack = m.Stack[:base]
 			return pos, true
 		case opSave:
-			m.set(in.x, pos)
+			m.Set(in.x, pos)
 			pc, ok = pc+1, true
 		case opCap:
-			from := m.regs[in.y]
-			m.set(2*in.x, min(from, pos))
-			m.set(2*in.x+1, max(from, pos))
+			m.Group(in.x, in.y, pos)
 			pc, ok = pc+1, true
 		case opMoved:
-			if ok = true; pos != m.regs[in.x] {
+			if ok = true; pos != m.Regs[in.x] {
 				pc = in.y
 			} else {
 				pc++
 			}
 		case opLook:
-			before := len(m.trail)
-			_, found := m.run(in.x, pos)
+			before := m.Mark()
+			_, found := p.run(m, in.x, pos)
 			if found && in.not {
-				m.undo(before)
+				m.Undo(before)
 			}
 			pc, ok = in.y, found != in.not
 		case opCut:
 			var to int
-			if to, ok = m.run(in.x, pos); ok {
+			if to, ok = p.run(m, in.x, pos); ok {
 				pc, pos = in.y, to
 			}
 		case opSame:
-			pos, ok = m.same(in, pos)
+			pos, ok = m.Same(in.x, in.back, in.fold, pos)
 			pc++
 		case opAt:
-			ok = m.at(in.x, pos)
+			ok = m.At(in.x, pos)
 			pc++
 		}
 		if ok {
 			continue
 		}
-		if len(m.stack) == base || m.over() {
-			m.stack = m.stack[:base]
-			m.undo(mark)
+		if len(m.Stack) == base || m.Slow() {
+			m.Stack = m.Stack[:base]
+			m.Undo(mark)
 			return 0, false
 		}
-		b := m.stack[len(m.stack)-1]
-		m.stack = m.stack[:len(m.stack)-1]
-		m.undo(b.trail)
-		pc, pos = b.pc, b.pos
+		b := m.Pop()
+		pc, pos = b.PC, b.Pos
 	}
-}
-
-func (m *machine) same(in *inst, pos int) (int, bool) {
-	from, to := m.regs[2*in.x], m.regs[2*in.x+1]
-	if from < 0 {
-		return pos, false
-	}
-	n := to - from
-	at, next := pos, pos+n
-	if in.back {
-		at, next = pos-n, pos-n
-	}
-	if at < 0 || at+n > len(m.text) {
-		return pos, false
-	}
-	for i := range n {
-		a, b := m.text[from+i], m.text[at+i]
-		if a != b && !(in.fold && unicode.ToLower(a) == unicode.ToLower(b)) {
-			return pos, false
-		}
-	}
-	return next, true
-}
-
-func (m *machine) at(where, pos int) bool {
-	t := m.text
-	switch where {
-	case atLineStart:
-		return pos == 0 || t[pos-1] == '\n'
-	case atLineEnd:
-		return pos == len(t) || t[pos] == '\n'
-	case atTextStart:
-		return pos == 0
-	case atTextEnd:
-		return pos == len(t)
-	case atLastLineEnd:
-		return pos == len(t) || pos == len(t)-1 && t[pos] == '\n'
-	case atRuleStart:
-		return pos == m.start
-	}
-	edge := (pos > 0 && syntax.IsWordChar(t[pos-1])) != (pos < len(t) && syntax.IsWordChar(t[pos]))
-	return edge == (where == atWordEdge)
 }

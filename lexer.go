@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/alecthomas/chroma/v3"
+	"github.com/unixfile/reglex/rt"
 )
 
 // lexer is one of chroma's XML files with its rules compiled.
@@ -23,12 +24,7 @@ type lexer struct {
 	delegate string // the lexer that lexes this one's Other tokens
 	ensureNL bool
 	states   map[string][]*rule
-	// find gives the lexer a call names, as tokens of a nested text.
-	find func(name string) callee
 }
-
-// callee lexes the text of a group for another lexer.
-type callee func(r *run, text string, nested bool) []chroma.Token
 
 type rule struct {
 	pattern string
@@ -497,232 +493,37 @@ func (l *lexer) expand(raw map[string][]*rule) error {
 	return nil
 }
 
-// trouble is a lexing that has no tokens to compare.
-type trouble string
-
-// maxStuck is how often chroma's loop stays at one position before it
-// gives the character there as an error and moves on.
-const maxStuck = 1000
-
-// slow is a match that ran out of steps.
-type slow struct {
-	lexer, state, pattern string
-	text                  string
-	pos                   int
-}
-
-// run holds what the nested lexers of one text share.
-type run struct {
-	slow  []slow
-	limit int // steps a match may take, maxSteps when 0
-}
-
-// tokens lexes text from the root state, as chroma's registry gives the
-// lexer: through the delegate when the file names one.
-func (l *lexer) tokens(r *run, text string, nested bool) []chroma.Token {
-	if l.delegate == "" {
-		return l.lex(r, text, "root", nested)
-	}
-	root := l.find(l.delegate)
-	if root == nil {
-		panic(trouble("no such lexer"))
-	}
-	lang := coalesce(l.lex(r, text, "root", nested))
-	var b strings.Builder
-	mixed := false
-	for _, t := range lang {
-		if t.Type == chroma.Other {
-			b.WriteString(t.Value)
-		} else {
-			mixed = true
-		}
-	}
-	if !mixed {
-		return root(r, text, nested)
-	}
-	// Each Other token takes its types from the root lexer's tokens of
-	// the Other text, cut to its length in bytes.
-	rest := coalesce(root(r, b.String(), nested))
-	var out []chroma.Token
-	var cur, pending chroma.Token
-	for _, t := range lang {
-		if t.Type != chroma.Other {
-			if pending.Value != "" {
-				out = append(out, pending)
-				pending = chroma.Token{}
-			}
-			out = append(out, t)
-			continue
-		}
-		for left := len(t.Value); left > 0; {
-			if cur.Value == "" {
-				if len(rest) == 0 {
-					break
+// runtime gives the lexer to rt, each rule matched by match.
+func (l *lexer) runtime(match func(*rule) func(*rt.M, int) bool) *rt.Lexer {
+	out := &rt.Lexer{Name: l.name, Delegate: l.delegate, EnsureNL: l.ensureNL, States: map[string][]*rt.Rule{}}
+	done := map[*rule]*rt.Rule{}
+	for state, rules := range l.states {
+		out.States[state] = []*rt.Rule{}
+		for _, ru := range rules {
+			r := done[ru]
+			if r == nil {
+				r = &rt.Rule{Pattern: ru.pattern, Match: match(ru), Regs: ru.prog.regs, Groups: ru.prog.groups, Emit: ru.emit.runtime()}
+				for _, mv := range ru.moves {
+					r.Moves = append(r.Moves, rt.Move{State: mv.state, Pop: mv.pop, Check: mv.check})
 				}
-				cur, rest = rest[0], rest[1:]
-				continue
+				done[ru] = r
 			}
-			n := min(left, len(cur.Value))
-			if pending.Value == "" {
-				pending = chroma.Token{Type: cur.Type, Value: cur.Value[:n]}
-			} else {
-				pending.Value += cur.Value[:n]
-			}
-			cur.Value = cur.Value[n:]
-			left -= n
-			if cur.Value == "" {
-				out = append(out, pending)
-				pending = chroma.Token{}
-			}
-		}
-	}
-	if pending.Value != "" {
-		out = append(out, pending)
-	}
-	return out
-}
-
-// coalesce joins tokens of one type that follow each other, as chroma
-// does before it delegates.
-func coalesce(toks []chroma.Token) []chroma.Token {
-	var out []chroma.Token
-	for _, t := range toks {
-		switch n := len(out); {
-		case t.Value == "":
-		case n > 0 && out[n-1].Type == t.Type && len(out[n-1].Value) < 8192:
-			out[n-1].Value += t.Value
-		default:
-			out = append(out, t)
+			out.States[state] = append(out.States[state], r)
 		}
 	}
 	return out
 }
 
-// lex gives the tokens of text as chroma's loop does. It panics with a
-// trouble where chroma panics.
-func (l *lexer) lex(r *run, text, first string, nested bool) (out []chroma.Token) {
-	added := !nested && l.ensureNL && !strings.HasSuffix(text, "\n")
-	if added {
-		text += "\n"
+func (e *emitter) runtime() *rt.Emitter {
+	if e == nil {
+		return nil
 	}
-	t := []rune(text)
-	end := len(t)
-	if added {
-		end--
-	}
-	m := machine{limit: r.limit}
-	stack := []string{first}
-	pos, last, stuck := 0, -1, 0
-	for pos < end && len(stack) > 0 {
-		if pos != last {
-			last, stuck = pos, 0
-		} else if stuck++; stuck >= maxStuck {
-			out = append(out, chroma.Token{Type: chroma.Error, Value: string(t[pos])})
-			pos, stuck = pos+1, 0
-			continue
-		}
-		state := stack[len(stack)-1]
-		rules, ok := l.states[state]
-		if !ok {
-			panic(trouble("unknown state"))
-		}
-		var ru *rule
-		var regs []int
-		for _, ru = range rules {
-			regs = m.match(ru.prog, t, pos)
-			if m.over() {
-				r.slow = append(r.slow, slow{l.name, state, ru.pattern, text, pos})
-			}
-			if regs != nil {
-				break
-			}
-		}
-		if regs == nil {
-			if t[pos] == '\n' && state != first {
-				stack = []string{first}
-				continue
-			}
-			out = append(out, chroma.Token{Type: chroma.Error, Value: string(t[pos])})
-			pos++
-			continue
-		}
-		pos = regs[1]
-		depth := len(stack)
-		for _, mv := range ru.moves {
-			switch {
-			case mv.check && len(stack) == 0:
-				panic(trouble("pop of an empty stack"))
-			case mv.pop > 0:
-				stack = stack[:len(stack)-min(mv.pop, len(stack))]
-			case mv.check:
-			case mv.state == "":
-				stack = append(stack, state)
-			default:
-				stack = append(stack, mv.state)
-			}
-		}
-		// A match of nothing that leaves the state as it was would never
-		// move on, so chroma takes one character as an error.
-		if regs[1] == regs[0] && len(stack) == depth && stack[len(stack)-1] == state {
-			out = append(out, chroma.Token{Type: chroma.Error, Value: string(t[pos])})
-			pos++
-		}
-		if ru.emit != nil {
-			groups := make([]string, ru.prog.groups)
-			for i := range groups {
-				if regs[2*i] >= 0 {
-					groups[i] = string(t[regs[2*i]:regs[2*i+1]])
-				}
-			}
-			out = l.emit(r, out, ru.emit, groups)
-		}
-	}
-	if pos < end && len(stack) == 0 {
-		out = append(out, chroma.Token{Type: chroma.Error, Value: string(t[pos:end])})
+	out := &rt.Emitter{Kind: e.kind, Type: e.typ, Name: e.name, Lexer: e.lexer, Code: e.code, Remap: e.remap}
+	for _, k := range e.kids {
+		out.Kids = append(out.Kids, k.runtime())
 	}
 	return out
 }
 
-func (l *lexer) emit(r *run, out []chroma.Token, e *emitter, groups []string) []chroma.Token {
-	switch e.kind {
-	case "token":
-		if e.typ == chroma.Ignore {
-			return out
-		}
-		return append(out, chroma.Token{Type: e.typ, Value: groups[0]})
-	case "usingself":
-		return append(out, l.lex(r, groups[0], e.name, true)...)
-	case "using":
-		f := l.find(e.name)
-		if f == nil {
-			panic(trouble("no such lexer"))
-		}
-		for _, t := range f(r, groups[0], true) {
-			for _, rm := range e.remap {
-				if t.Type == rm[0] {
-					t.Type = rm[1]
-					break
-				}
-			}
-			if t.Type != chroma.Ignore {
-				out = append(out, t)
-			}
-		}
-		return out
-	}
-	if len(e.kids) != len(groups)-1 {
-		return append(out, chroma.Token{Type: chroma.Error, Value: groups[0]})
-	}
-	var sub callee
-	if e.kind == "usingbygroup" {
-		sub = l.find(groups[e.lexer])
-	}
-	for i, k := range e.kids {
-		if sub != nil && i == e.code-1 {
-			out = append(out, sub(r, groups[i+1], false)...)
-		} else {
-			out = l.emit(r, out, k, groups[i+1:i+2])
-		}
-	}
-	return out
-}
+// vm matches a rule with its instructions.
+func vm(ru *rule) func(*rt.M, int) bool { return ru.prog.match }

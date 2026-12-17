@@ -1,0 +1,15 @@
+# Lexers as Go
+
+`reglex gen` writes one XML file's lexer as a Go file. The file registers an `rt.Lexer` under the lexer's name, and `rt.Registered` gives it back. `rt` is this module's runtime package: chroma's loop of states, its delegation and emitters, and the state a matcher works in. An `rt.Lexer` is a `chroma.Lexer`, so it takes chroma's options, styles and formatters.
+
+Each rule becomes a Go function that does what the instructions do, in the same order, so it gives the same groups and tries its ways in the same order. Every instruction a run can come to becomes a few lines with a label, and a `split` pushes its second branch and goes to its first. The body of each `look` and `cut` is a function of its own.
+
+Three things make the code shorter or faster without changing what it matches:
+
+- A run of character tests is one test, eg `m.Lit(pos, "false")`.
+- A `split` becomes an `if` on the next character. For each branch reglex works out which characters the branch can take first. A branch that cannot take the next character is not tried, since it would fail at that character. A rule whose first character cannot be the next one is skipped before it starts.
+- Each character class is a set of exact ranges. reglex finds them by asking regexp2 about every character, since regexp2 mixes ranges with Unicode categories.
+
+A rule of more than 2,000 instructions is written as its instructions, which `rt` runs as the VM does. Go's compiler took 63 s and 13 GB for Racket's largest rule, 34,514 instructions written as code. 54 rules are past the bound, nearly all long lists of words, eg keywords and built-in names.
+
+Written this way, the 320 lexers are 2,263,307 lines of Go. They build in 27 s on a Core Ultra 5 125H, 6 packages at a time, in under 3.5 GB.

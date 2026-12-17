@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"syscall"
 )
 
 var atNames = []string{"line-start", "line-end", "text-start", "text-end", "last-line-end", "rule-start", "word-edge", "no-word-edge"}
@@ -79,17 +80,53 @@ func (e *emitter) print(group int) {
 	}
 }
 
+const usage = `Usage:
+  reglex [-C DIR] < FILE
+  reglex gen [-C DIR] [--package=NAME] < FILE
+
+Reads one of chroma's XML lexer files and prints its instructions, or
+with gen, a Go file of the lexer for package NAME [default: lexers].
+
+Options:
+  -C DIR          Find imported lexers among the XML files in DIR.
+  --package=NAME  Name the Go package.
+`
+
 func main() {
-	// An import names a lexer among the XML files in DIR, after -C DIR,
-	// else in the current directory.
-	dir := "."
-	if len(os.Args) == 3 && os.Args[1] == "-C" {
-		dir = os.Args[2]
+	args := os.Args[1:]
+	gen := len(args) > 0 && args[0] == "gen"
+	if gen {
+		args = args[1:]
+	}
+	dir, pkg := ".", "lexers"
+	for len(args) > 0 {
+		switch a := args[0]; {
+		case a == "-C" && len(args) > 1:
+			dir, args = args[1], args[1:]
+		case gen && strings.HasPrefix(a, "--package="):
+			pkg = strings.TrimPrefix(a, "--package=")
+		case a == "-h" || a == "--help":
+			fmt.Print(usage)
+			return
+		default:
+			fmt.Fprintf(os.Stderr, "E%d: unknown argument: %s\n%s", syscall.EINVAL, a, usage)
+			os.Exit(int(syscall.EINVAL))
+		}
+		args = args[1:]
 	}
 	l, err := readLexer(os.Stdin, dirImporter(dir))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		fmt.Fprintf(os.Stderr, "E%d: %v\n", syscall.EINVAL, err)
+		os.Exit(int(syscall.EINVAL))
+	}
+	if gen {
+		src, err := writeGo(l, pkg)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "E%d: %v\n", syscall.EINVAL, err)
+			os.Exit(int(syscall.EINVAL))
+		}
+		os.Stdout.Write(src)
+		return
 	}
 	names := []string{}
 	for s := range l.states {

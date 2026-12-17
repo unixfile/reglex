@@ -1,0 +1,109 @@
+package rt
+
+// Op is an instruction of a Prog.
+type Op uint8
+
+// The instructions, as reglex prints them.
+const (
+	OpChar  Op = iota // the next character is in Set: move past it
+	OpSplit           // try X, then Y if X fails
+	OpJmp             // go to X
+	OpMatch           // done
+	OpSave            // note the position in register X
+	OpCap             // group X runs from register Y to here
+	OpMoved           // go to Y if the position is past register X
+	OpLook            // run X without moving, then go on at Y
+	OpCut             // run X, drop its untried branches, go on at Y
+	OpSame            // the text of group X again
+	OpAt              // the position is at X, one of the places for At
+)
+
+// Inst is one instruction. Back moves left, Not makes a look's body
+// fail, and Fold ignores case in same.
+type Inst struct {
+	Op              Op
+	X, Y            int
+	Back, Not, Fold bool
+	Set             *Set
+}
+
+// Prog is a rule's instructions, for a rule too large to write as code.
+type Prog struct{ Code []Inst }
+
+// Match runs p at pos on m, reset to p's registers, and leaves the groups
+// in m.Regs.
+func (p *Prog) Match(m *M, pos int) bool {
+	_, ok := p.run(m, 0, pos)
+	return ok
+}
+
+func (p *Prog) run(m *M, pc, pos int) (int, bool) {
+	base, mark := len(m.Stack), m.Mark()
+	t := m.Text
+	for {
+		if m.Tick() {
+			return 0, false
+		}
+		in := &p.Code[pc]
+		ok := false
+		switch in.Op {
+		case OpChar:
+			if in.Back {
+				if ok = pos > 0 && in.Set.Has(t[pos-1]); ok {
+					pos--
+				}
+			} else if ok = pos < len(t) && in.Set.Has(t[pos]); ok {
+				pos++
+			}
+			pc++
+		case OpSplit:
+			m.Push(in.Y, pos)
+			pc, ok = in.X, true
+		case OpJmp:
+			pc, ok = in.X, true
+		case OpMatch:
+			m.Stack = m.Stack[:base]
+			return pos, true
+		case OpSave:
+			m.Set(in.X, pos)
+			pc, ok = pc+1, true
+		case OpCap:
+			m.Group(in.X, in.Y, pos)
+			pc, ok = pc+1, true
+		case OpMoved:
+			if ok = true; pos != m.Regs[in.X] {
+				pc = in.Y
+			} else {
+				pc++
+			}
+		case OpLook:
+			before := m.Mark()
+			_, found := p.run(m, in.X, pos)
+			if found && in.Not {
+				m.Undo(before)
+			}
+			pc, ok = in.Y, found != in.Not
+		case OpCut:
+			var to int
+			if to, ok = p.run(m, in.X, pos); ok {
+				pc, pos = in.Y, to
+			}
+		case OpSame:
+			pos, ok = m.Same(in.X, in.Back, in.Fold, pos)
+			pc++
+		case OpAt:
+			ok = m.At(in.X, pos)
+			pc++
+		}
+		if ok {
+			continue
+		}
+		if len(m.Stack) == base || m.Slow() {
+			m.Stack = m.Stack[:base]
+			m.Undo(mark)
+			return 0, false
+		}
+		b := m.Pop()
+		pc, pos = b.PC, b.Pos
+	}
+}
