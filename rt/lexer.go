@@ -285,7 +285,7 @@ func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma
 				if m.slow {
 					r.Slow = append(r.Slow, Slow{l.Name, c.names[state], ru.Pattern, text, pos})
 				}
-				for len(cands) > 0 && cands[0] <= w {
+				for !matched && len(cands) > 0 && cands[0] <= w {
 					cands = cands[1:]
 				}
 			}
@@ -330,11 +330,10 @@ func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma
 			out = append(out, chroma.Token{Type: chroma.Error, Value: t[pos : pos+n]})
 			pos += n
 		}
-		if e := ru.Emit; e != nil && e.Kind == "token" {
-			if e.Type != chroma.Ignore {
-				out = append(out, chroma.Token{Type: e.Type, Value: t[regs[0]:regs[1]]})
-			}
-		} else if e != nil {
+		switch ru.emit {
+		case emitToken:
+			out = append(out, chroma.Token{Type: ru.Emit.Type, Value: t[regs[0]:regs[1]]})
+		case emitOther:
 			groups = groups[:0]
 			for i := range ru.Groups {
 				g := ""

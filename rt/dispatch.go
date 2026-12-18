@@ -1,6 +1,10 @@
 package rt
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/alecthomas/chroma/v3"
+)
 
 // compiled is a lexer's states by number, each with the rules that can
 // match before a given next character.
@@ -24,7 +28,14 @@ type cstate struct {
 type crule struct {
 	*Rule
 	moves []cmove
+	emit  int // how the rule gives its tokens: emitNone, emitToken or emitOther
 }
+
+const (
+	emitNone  = iota // no token, eg no emitter or a token of Ignore
+	emitToken        // one token of the match
+	emitOther        // as the emitter says
+)
 
 // cmove is a Move with its state as a number: -1 for the state the rule
 // is in, -2 for a state the lexer lacks.
@@ -59,7 +70,12 @@ func (l *Lexer) compile() *compiled {
 			for _, ru := range l.States[name] {
 				cr := done[ru]
 				if cr == nil {
-					cr = &crule{Rule: ru}
+					cr = &crule{Rule: ru, emit: emitOther}
+					if e := ru.Emit; e == nil || e.Kind == "token" && e.Type == chroma.Ignore {
+						cr.emit = emitNone
+					} else if e.Kind == "token" {
+						cr.emit = emitToken
+					}
 					for _, mv := range ru.Moves {
 						m := cmove{state: moveSame, pop: mv.Pop, check: mv.Check}
 						if mv.State != "" {
