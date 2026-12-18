@@ -85,6 +85,22 @@ func wordPartAt(p *prog, start int, into [][]int) *wordPart {
 			return
 		}
 		in := &p.code[pc]
+		if body := fixedCut(p, pc); body != nil {
+			if state[pc] == 1 {
+				ok = false
+				return
+			}
+			if state[pc] == 0 {
+				state[pc] = 1
+				w.inside[pc] = true
+				for _, q := range body {
+					w.inside[q] = true
+				}
+				walk(in.y)
+				state[pc] = 2
+			}
+			return
+		}
 		if in.op != opSplit && in.op != opJmp && (in.op != opChar || in.back) {
 			if w.exit >= 0 && w.exit != pc {
 				ok = false
@@ -132,6 +148,15 @@ func wordPartAt(p *prog, start int, into [][]int) *wordPart {
 			return true
 		}
 		in := &p.code[pc]
+		if body := fixedCut(p, pc); body != nil {
+			n := len(word)
+			for _, q := range body[:len(body)-1] {
+				word = append(word, p.code[q].class.runes())
+			}
+			ok := expand(in.y)
+			word = word[:n]
+			return ok
+		}
 		switch in.op {
 		case opChar:
 			word = append(word, in.class.runes())
@@ -226,4 +251,28 @@ func (g *generator) writeWords(name string, w *wordPart) {
 // list at the first end, and leaves the others to try if that fails.
 func (g *generator) wordsCode(body *bytes.Buffer, name string, w *wordPart) {
 	fmt.Fprintf(body, "ends = %s.Ends(m, pos)\nif len(ends) == 0 {\ngoto fail\n}\nfor k := len(ends) - 1; k > 0; k-- {\nm.Push(%d, ends[k])\n}\npos = ends[0]\ngoto L%d\n", name, w.exit, w.exit)
+}
+
+// fixedCut gives the instructions of the body of the cut at pc, its match
+// last, if the body is characters alone, eg the `LL` regexp2 makes atomic
+// in a word; else nil. Such a cut matches as its characters do.
+func fixedCut(p *prog, pc int) []int {
+	in := &p.code[pc]
+	if in.op != opCut {
+		return nil
+	}
+	var body []int
+	for q := in.x; q < len(p.code); q++ {
+		body = append(body, q)
+		switch c := &p.code[q]; {
+		case c.op == opMatch:
+			if len(body) == 1 {
+				return nil
+			}
+			return body
+		case c.op != opChar || c.back:
+			return nil
+		}
+	}
+	return nil
 }
