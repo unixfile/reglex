@@ -13,6 +13,8 @@ The form is Ken Thompson's, "Regular Expression Search Algorithm", 1968, in the 
 
 Around the rules stand `emit`, `call`, `push` and `pop`: give a group its token type, hand it to a lexer, and change the state.
 
+A match that has taken 10,000 steps starts to remember where it has failed. reglex marks each `split` from which the rest of the run reads no group or register before it sets it. From such a split the outcome depends on the position alone, so a run that comes back to it at the same position fails at once. A rule that would try the same text in exponentially many ways then tries each way once at each position.
+
 ## Run
 
 ```
@@ -42,4 +44,3 @@ go test -tags gen -count=1 -v -timeout 1800s .
 - [doc/checks.md](doc/checks.md): what the checks compare, their result against chroma v3.1.1, and the texts they leave out
 - [doc/go.md](doc/go.md): how reglex writes a lexer as Go
 - [doc/departures.md](doc/departures.md): the three rules reglex writes differently from chroma, and why
-- [doc/speed.md](doc/speed.md): lexing time a line, generated and as instructions, against hueview's own lexers and chroma

@@ -37,6 +37,7 @@ type inst struct {
 	x, y int
 	back bool // char and same: move left
 	not  bool // look: the body must fail
+	memo bool // split: fail where the run has been before, see markMemo
 	fold bool // same: ignore case
 	class
 }
@@ -90,9 +91,11 @@ func (p *prog) match(m *rt.M, pos int) bool {
 
 func (p *prog) run(m *rt.M, pc, pos int) (int, bool) {
 	base, mark := len(m.Stack), m.Mark()
+	noted := m.Enter()
 	t := m.Text
 	for {
 		if m.Tick() {
+			m.Leave(noted)
 			return 0, false
 		}
 		in := &p.code[pc]
@@ -108,12 +111,16 @@ func (p *prog) run(m *rt.M, pc, pos int) (int, bool) {
 			}
 			pc++
 		case opSplit:
+			if in.memo && m.Seen(pc, pos) {
+				break
+			}
 			m.Push(in.y, pos)
 			pc, ok = in.x, true
 		case opJmp:
 			pc, ok = in.x, true
 		case opMatch:
 			m.Stack = m.Stack[:base]
+			m.Leave(noted)
 			return pos, true
 		case opSave:
 			m.Set(in.x, pos)
@@ -152,6 +159,7 @@ func (p *prog) run(m *rt.M, pc, pos int) (int, bool) {
 		if len(m.Stack) == base || m.Slow() {
 			m.Stack = m.Stack[:base]
 			m.Undo(mark)
+			m.Leave(noted)
 			return 0, false
 		}
 		b := m.Pop()

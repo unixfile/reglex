@@ -23,10 +23,13 @@ func init() {
 			groups: 1,
 		},
 		{
-			// The lookahead's star repeats \s+.
+			// The lookahead's star repeats \s+. A long comment may end at
+			// any later close of its level; levels 0 to 3 are written out,
+			// so their bodies read no group and the VM's memo makes each
+			// body run once at a position.
 			lexers: []string{"Luau"},
 			chroma: `[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*(?=(?:(?:--\[(=*)\[[\w\W]*?\]\1\])|(?:--.*$)|\s+)*[({"\'])`,
-			mine:   `[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*(?=(?:(?:--\[(=*)\[[\w\W]*?\]\1\])|(?:--.*$)|\s)*[({"\'])`,
+			mine:   `[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*(?=(?:--\[\[[\w\W]*?\]\]|--\[=\[[\w\W]*?\]=\]|--\[==\[[\w\W]*?\]==\]|--\[===\[[\w\W]*?\]===\]|--\[(====+)\[[\w\W]*?\]\1\]|--.*$|\s)*[({"\'])`,
 			groups: 1,
 		},
 		{

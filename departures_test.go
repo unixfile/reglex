@@ -9,11 +9,13 @@ import (
 	"time"
 
 	"github.com/dlclark/regexp2/v2"
+	"github.com/unixfile/reglex/rt"
 )
 
-// Each departure matches what chroma's rule matches, with the groups its
-// emitter uses, at every position of every sample and of its lexers'
-// generated texts, wherever chroma's rule finishes in 100 ms.
+// Each departure, run as its lexer runs it, matches what chroma's rule
+// matches, with the groups its emitter uses, at every position of every
+// sample and of its lexers' generated texts, wherever chroma's rule
+// finishes in 100 ms.
 func TestDepartures(t *testing.T) {
 	pairs, samples := load()
 	for _, d := range departures {
@@ -47,29 +49,34 @@ func TestDepartures(t *testing.T) {
 			}
 			texts = append(texts, b.String())
 		}
-		if !used {
+		ours := ruleOf(pairs, d)
+		if !used || ours == nil {
 			t.Errorf("%v: no rule has the departure", d.lexers)
+			continue
 		}
 		theirs := regexp2.MustCompile(`\G(?m)(?:`+d.chroma+`)`, regexp2.OptionMaxBacktrackingStackSize(-1))
 		theirs.MatchTimeout = 100 * time.Millisecond
-		ours := regexp2.MustCompile(`\G(?m)(?:`+d.mine+`)`, regexp2.OptionMaxBacktrackingStackSize(-1))
-		ours.MatchTimeout = 100 * time.Millisecond
 		positions, matches, gaveUp, slow := 0, 0, 0, 0
 		for _, x := range texts {
 			text := []rune(lf(x))
+			m := &rt.M{Text: text}
 			for pos := range text {
 				a, err := theirs.FindRunesMatchStartingAt(text, pos)
 				if err != nil {
 					gaveUp++
 					continue
 				}
-				b, err := ours.FindRunesMatchStartingAt(text, pos)
-				if err != nil {
+				m.Reset(ours.Regs, pos)
+				ok := ours.Match(m, pos)
+				if m.Slow() {
 					slow++
 					continue
 				}
 				positions++
-				got, want := groupsOf(b, pos, d.groups), groupsOf(a, pos, d.groups)
+				got, want := "", groupsOf(a, pos, d.groups)
+				if ok {
+					got = regsOf(m, d.groups)
+				}
 				if got != "" {
 					matches++
 				}
@@ -90,8 +97,39 @@ func TestDepartures(t *testing.T) {
 // the first.
 var pieces = map[string][]string{
 	"Devicetree": {"a", "a", "b-c", " ", "\n", "\t", ",", "/*", "*/", "*", "/", "x", "=", ";", "_9"},
-	"Luau":       {"a", "a", ".", "b", " ", "\n", "--", "[[", "]]", "[=[", "]=]", "[", "]", "=", "(", "{", "\"", "'", "x"},
+	"Luau":       {"a", "a", ".", "b", " ", "\n", "--", "[[", "]]", "[=[", "]=]", "[===[", "]===]", "[====[", "]====]", "[", "]", "=", "(", "{", "\"", "'", "x"},
 	"Caddyfile":  {"<<EOF\n", "EOF", "EO", "E", "a", " ", "\t", "\n", "\n\n", "<<", "x\n"},
+}
+
+// regsOf gives the first n groups m holds, as groupsOf does.
+func regsOf(m *rt.M, n int) string {
+	s := ""
+	for g := range n {
+		from, to := m.Regs[2*g], m.Regs[2*g+1]
+		if from < 0 {
+			from, to = 0, 0
+		}
+		s += fmt.Sprintf("%q ", string(m.Text[from:to]))
+	}
+	return s
+}
+
+// ruleOf gives the rule of d's first lexer that holds the departure, as
+// the lexer runs it.
+func ruleOf(pairs []*pair, d departure) *rt.Rule {
+	for _, p := range pairs {
+		if p.mine.name != d.lexers[0] {
+			continue
+		}
+		for _, rs := range p.lexer().States {
+			for _, r := range rs {
+				if strings.Contains(r.Pattern, d.mine) {
+					return r
+				}
+			}
+		}
+	}
+	return nil
 }
 
 func groupsOf(m *regexp2.Match, pos, n int) string {
@@ -110,23 +148,33 @@ func groupsOf(m *regexp2.Match, pos, n int) string {
 var worst = map[string]func(n int) string{
 	"Devicetree": func(n int) string { return "a" + strings.Repeat(" , b /* c */ ", n) + "x" },
 	"Caddyfile":  func(n int) string { return "<<EOF\n" + strings.Repeat("a  \n \n", n) + "x" },
-	// Luau is left out: a long comment's body may end at any later ]],
-	// so 25 comments and no ( take over 5 s. See csi plan item 7.
+	"Luau":       func(n int) string { return "a " + strings.Repeat("--[[x]] ", n) + ";" },
 }
 
-// Each departure finishes its worst text of 2,000 parts in 100 ms.
+// Each departure finishes its worst text of 2,000 parts in 100 ms, run as
+// its lexer runs it: by the instructions, or with the tag gen by the
+// generated Go.
 func TestDepartureTime(t *testing.T) {
+	pairs, _ := load()
 	for _, d := range departures {
 		w, ok := worst[d.lexers[0]]
 		if !ok {
+			t.Errorf("%v: no worst text", d.lexers)
 			continue
 		}
-		re := regexp2.MustCompile(`\G(?m)(?:`+d.mine+`)`, regexp2.OptionMaxBacktrackingStackSize(-1))
-		re.MatchTimeout = 100 * time.Millisecond
-		start := time.Now()
-		if _, err := re.FindStringMatch(w(2000)); err != nil {
-			t.Errorf("%v: %v", d.lexers, err)
+		ru := ruleOf(pairs, d)
+		if ru == nil {
+			t.Errorf("%v: no rule has the departure", d.lexers)
+			continue
 		}
-		t.Logf("%v: %v", d.lexers, time.Since(start))
+		m := &rt.M{Text: []rune(w(2000))}
+		m.Reset(ru.Regs, 0)
+		start := time.Now()
+		ru.Match(m, 0)
+		took := time.Since(start)
+		if m.Slow() || took > 100*time.Millisecond {
+			t.Errorf("%v: %v, out of steps: %v", d.lexers, took, m.Slow())
+		}
+		t.Logf("%v: %v", d.lexers, took)
 	}
 }

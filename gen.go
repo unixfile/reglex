@@ -317,6 +317,9 @@ func (g *generator) table(name string, p *prog) {
 		if in.fold {
 			w.WriteString(", Fold: true")
 		}
+		if in.memo {
+			w.WriteString(", Memo: true")
+		}
 		if in.op == opChar {
 			set := g.set(in.class.runes())
 			fmt.Fprintf(w, ", Set: %s", set)
@@ -410,7 +413,7 @@ func (g *generator) entry(name string, p *prog, e int) {
 	var body bytes.Buffer
 	labels := map[int]bool{}
 	pushed := []int{}
-	usesC, usesTo, usesFound := false, false, false
+	usesC, usesTo, usesFound, usesScope := false, false, false, false
 	jump := func(from, to int) {
 		if next[from] != to {
 			labels[to] = true
@@ -484,6 +487,10 @@ func (g *generator) entry(name string, p *prog, e int) {
 			jump(pc, pc+1)
 		case opSplit:
 			body.WriteString("if m.Tick() {\nreturn 0, false\n}\n")
+			if in.memo {
+				usesScope = true
+				fmt.Fprintf(&body, "if m.Seen(%d, pos) {\ngoto fail\n}\n", pc)
+			}
 			fx, fy := first(p, in.x), first(p, in.y)
 			if fx != nil || fy != nil {
 				usesC = true
@@ -552,6 +559,9 @@ func (g *generator) entry(name string, p *prog, e int) {
 	w := &g.funcs
 	fmt.Fprintf(w, "func %s_%d(m *rt.M, pos int) (int, bool) {\n", name, e)
 	w.WriteString("t := m.Text\nbase, mark := len(m.Stack), m.Mark()\n_, _, _ = t, base, mark\n")
+	if usesScope {
+		w.WriteString("defer m.Leave(m.Enter())\n")
+	}
 	if usesC {
 		w.WriteString("var c rune\n")
 	}

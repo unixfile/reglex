@@ -32,13 +32,15 @@ States base, expression and closing_parenthesis_base. A dotted name followed by 
 
 ```
 chroma  [a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*(?=(?:(?:--\[(=*)\[[\w\W]*?\]\1\])|(?:--.*$)|\s+)*[({"\'])
-reglex  [a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*(?=(?:(?:--\[(=*)\[[\w\W]*?\]\1\])|(?:--.*$)|\s)*[({"\'])
+reglex  [a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*(?=(?:--\[\[[\w\W]*?\]\]|--\[=\[[\w\W]*?\]=\]|--\[==\[[\w\W]*?\]==\]|--\[===\[[\w\W]*?\]===\]|--\[(====+)\[[\w\W]*?\]\1\]|--.*$|\s)*[({"\'])
 ```
 
-chroma's star repeats `\s+`, so a run of blanks can be cut in any number of ways. reglex takes one blank a round. That finishes the texts chroma gave up on, but it is not linear. The body of a long comment may end at any later `]]`, so a run of long comments that no `(` follows still takes exponential time: 25 take over 5 s.
+chroma's star repeats `\s+`, so a run of blanks can be cut in any number of ways. reglex takes one blank a round. The body of a long comment may also end at any later close of its level, eg `]]`, so in chroma a run of long comments that no `(` follows takes exponential time: 25 take over 5 s.
+
+reglex writes out the levels from `[[` to `[===[`. Their bodies then read no group, so the VM's memory of failed splits, described in the README, tries each body once at each position. On 2026-12-18, on a Core i7-10510U, 8,000 comments of level 0 took 12 ms, and 8,000 rounds of levels 0, 1 and 3 took 54 ms. A level of four `=` or more still reads its group, so its body is tried once for each comment that opens it. 1,000 such comments run out of steps in about 30 ms, and the rule fails there.
 
 ## Checks
 
-`TestDepartures` compares each departure with chroma's rule in regexp2 at every position of the 720 samples, of the lexer's generated texts and of 3,000 short texts made from the rule's own parts, eg `/*`, `,` and `=` for Devicetree. On 2026-12-18 none differed, at about 2.7 million positions. `TestDepartureTime` gives Devicetree and Caddyfile a text of 2,000 parts that takes chroma's rule exponential time. Each finishes it in under 100 ms.
+`TestDepartures` compares each departure, run as its lexer runs it, with chroma's rule in regexp2 at every position of the 720 samples, of the lexer's generated texts and of 3,000 short texts made from the rule's own parts, eg `/*`, `,` and `=` for Devicetree. On 2026-12-18 none differed, at about 2.7 million positions. `TestDepartureTime` gives each departure a text of 2,000 parts that takes chroma's rule exponential time, and runs the rule as the lexer runs it: by the instructions, or with the tag `gen` by the generated Go. Each finishes it in under 100 ms.
 
 With the departures, reglex finishes all 18 texts that chroma gives up on.

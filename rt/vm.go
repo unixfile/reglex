@@ -19,12 +19,13 @@ const (
 )
 
 // Inst is one instruction. Back moves left, Not makes a look's body
-// fail, and Fold ignores case in same.
+// fail, Fold ignores case in same, and Memo makes a split fail where
+// its run has been before, see M.Seen.
 type Inst struct {
-	Op              Op
-	X, Y            int
-	Back, Not, Fold bool
-	Set             *Set
+	Op                    Op
+	X, Y                  int
+	Back, Not, Fold, Memo bool
+	Set                   *Set
 }
 
 // Prog is a rule's instructions, for a rule too large to write as code.
@@ -39,9 +40,11 @@ func (p *Prog) Match(m *M, pos int) bool {
 
 func (p *Prog) run(m *M, pc, pos int) (int, bool) {
 	base, mark := len(m.Stack), m.Mark()
+	noted := m.Enter()
 	t := m.Text
 	for {
 		if m.Tick() {
+			m.Leave(noted)
 			return 0, false
 		}
 		in := &p.Code[pc]
@@ -57,12 +60,16 @@ func (p *Prog) run(m *M, pc, pos int) (int, bool) {
 			}
 			pc++
 		case OpSplit:
+			if in.Memo && m.Seen(pc, pos) {
+				break
+			}
 			m.Push(in.Y, pos)
 			pc, ok = in.X, true
 		case OpJmp:
 			pc, ok = in.X, true
 		case OpMatch:
 			m.Stack = m.Stack[:base]
+			m.Leave(noted)
 			return pos, true
 		case OpSave:
 			m.Set(in.X, pos)
@@ -101,6 +108,7 @@ func (p *Prog) run(m *M, pc, pos int) (int, bool) {
 		if len(m.Stack) == base || m.Slow() {
 			m.Stack = m.Stack[:base]
 			m.Undo(mark)
+			m.Leave(noted)
 			return 0, false
 		}
 		b := m.Pop()

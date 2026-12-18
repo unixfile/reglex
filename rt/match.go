@@ -24,6 +24,8 @@ type M struct {
 	steps int
 	Limit int // steps a match may take, MaxSteps when 0
 	slow  bool
+	seen  [][]uint64 // a bitmap of positions for each split Seen noted
+	noted []uint64   // the splits and positions Seen noted, in order
 }
 
 // Reset readies m for a match of a rule with n registers at pos.
@@ -53,6 +55,49 @@ func (m *M) Tick() bool {
 		m.slow = true
 	}
 	return m.slow
+}
+
+// MemoAfter is the steps a match takes before Seen keeps count. A match
+// that ends sooner pays nothing for it.
+const MemoAfter = 10_000
+
+// Enter starts a run of a matcher's instructions: the match, or the body
+// of a look or a cut. Leave with its result ends the run and forgets what
+// Seen noted in it. A body runs once at a time, so the splits Seen notes
+// belong to one run.
+func (m *M) Enter() int { return len(m.noted) }
+
+// Leave ends the run that Enter gave mark.
+func (m *M) Leave(mark int) {
+	if len(m.noted) == mark {
+		return
+	}
+	for _, k := range m.noted[mark:] {
+		pc, pos := k>>32, uint32(k)
+		m.seen[pc][pos>>6] &^= 1 << (pos & 63)
+	}
+	m.noted = m.noted[:mark]
+}
+
+// Seen reports whether the run has come to the split at pc at pos before,
+// once the match has taken MemoAfter steps, and notes it.
+func (m *M) Seen(pc, pos int) bool {
+	if m.steps < MemoAfter {
+		return false
+	}
+	for len(m.seen) <= pc {
+		m.seen = append(m.seen, nil)
+	}
+	if len(m.seen[pc])*64 <= len(m.Text) {
+		m.seen[pc] = make([]uint64, len(m.Text)/64+1)
+	}
+	w, bit := &m.seen[pc][pos>>6], uint64(1)<<(pos&63)
+	if *w&bit != 0 {
+		return true
+	}
+	*w |= bit
+	m.noted = append(m.noted, uint64(pc)<<32|uint64(pos))
+	return false
 }
 
 // Push notes a way on to try if the current one fails.
