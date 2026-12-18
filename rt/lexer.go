@@ -210,7 +210,16 @@ func Coalesce(toks []chroma.Token) []chroma.Token {
 
 // Lex gives the tokens of text as chroma's loop does. It panics with a
 // Trouble where chroma panics.
-func (l *Lexer) Lex(r *Run, text, first string, nested bool) (out []chroma.Token) {
+func (l *Lexer) Lex(r *Run, text, first string, nested bool) []chroma.Token {
+	return l.lex(r, text, first, nested, nil)
+}
+
+// batch is how many tokens lex gathers before it hands them to flush.
+const batch = 512
+
+// lex is Lex. With flush, it hands the tokens over in batches as it goes,
+// stops when flush gives false, and gives the last batch.
+func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma.Token) bool) (out []chroma.Token) {
 	c := l.compile()
 	added := !nested && l.EnsureNL && !strings.HasSuffix(text, "\n")
 	if added {
@@ -227,7 +236,9 @@ func (l *Lexer) Lex(r *Run, text, first string, nested bool) (out []chroma.Token
 		end--
 	}
 	m := &M{Text: t, Limit: r.Limit}
-	if out == nil {
+	if flush != nil {
+		out = make([]chroma.Token, 0, 2*batch)
+	} else {
 		out = make([]chroma.Token, 0, len(t)/8+16)
 	}
 	top, ok := c.index[first]
@@ -238,6 +249,12 @@ func (l *Lexer) Lex(r *Run, text, first string, nested bool) (out []chroma.Token
 	var groups []string
 	pos, last, stuck := 0, -1, 0
 	for pos < end && len(stack) > 0 {
+		if flush != nil && len(out) >= batch {
+			if !flush(out) {
+				return nil
+			}
+			out = out[:0]
+		}
 		if pos != last {
 			last, stuck = pos, 0
 		} else if stuck++; stuck >= maxStuck {
@@ -397,16 +414,21 @@ func (l *Lexer) Tokenise(text string, opts ...chroma.TokeniseOption) (iter.Seq[c
 		text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
 	}
 	return func(yield func(chroma.Token) bool) {
-		var toks []chroma.Token
-		if o.State == "root" {
-			toks = l.Tokens(&Run{}, text, o.Nested)
-		} else {
-			toks = l.Lex(&Run{}, text, o.State, o.Nested)
-		}
-		for _, t := range toks {
-			if !yield(t) {
-				return
+		give := func(toks []chroma.Token) bool {
+			for _, t := range toks {
+				if !yield(t) {
+					return false
+				}
 			}
+			return true
+		}
+		switch {
+		case o.State != "root":
+			give(l.lex(&Run{}, text, o.State, o.Nested, give))
+		case l.Delegate == "":
+			give(l.lex(&Run{}, text, "root", o.Nested, give))
+		default:
+			give(l.Tokens(&Run{}, text, o.Nested))
 		}
 	}, nil
 }

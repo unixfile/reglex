@@ -41,33 +41,33 @@ The memory of failed splits, described in the README, came after these runs. On 
 
 The columns below time the generated lexers alone, in µs a line, on the same machine, pinned the same way, as medians of five runs of `BenchmarkFiles`. The first is master at 968a754, with the memory of failed splits.
 
-| Language | 968a754 | Rules by next character | Bytes | Automaton | Loops |
-|---|---|---|---|---|---|
-| Bash | 2.20 | 1.53 | 1.18 | 1.04 | 0.69 |
-| C | 4.17 | 2.76 | 2.69 | 1.25 | 0.84 |
-| C# | 1.73 | 1.32 | 1.08 | 0.86 | 0.48 |
-| C++ | 5.17 | 2.91 | 2.70 | 1.39 | 0.96 |
-| CSS | 5.42 | 4.77 | 4.92 | 1.33 | 1.15 |
-| Docker | 2.99 | 2.24 | 1.83 | 1.61 | 0.97 |
-| Go | 2.45 | 1.42 | 1.21 | 0.88 | 0.55 |
-| HTML | 2.52 | 2.19 | 1.76 | 1.41 | 1.11 |
-| Java | 2.20 | 1.33 | 1.18 | 0.95 | 0.57 |
-| JavaScript | 1.54 | 1.15 | 1.01 | 0.72 | 0.49 |
-| JSON | 1.35 | 1.16 | 0.95 | 0.79 | 0.49 |
-| Kotlin | 2.76 | 1.89 | 1.64 | 1.06 | 0.72 |
-| Lua | 1.88 | 1.42 | 1.22 | 0.76 | 0.58 |
-| Makefile | 2.72 | 2.06 | 1.65 | 1.48 | 0.86 |
-| Markdown | 13.0 | 5.28 | 4.90 | 2.59 | 2.18 |
-| MySQL | 3.06 | 2.45 | 2.06 | 1.27 | 0.87 |
-| Nix | 4.20 | 3.08 | 2.71 | 2.18 | 1.78 |
-| PHP | 1.52 | 0.95 | 0.77 | 0.71 | 0.44 |
-| Python | 4.70 | 2.37 | 2.16 | 1.03 | 0.67 |
-| Ruby | 6.07 | 3.12 | 2.90 | 0.98 | 0.67 |
-| Rust | 2.89 | 1.47 | 1.20 | 0.95 | 0.58 |
-| TOML | 1.38 | 1.10 | 0.95 | 0.62 | 0.42 |
-| TypeScript | 2.18 | 1.55 | 1.38 | 0.94 | 0.62 |
-| XML | 0.53 | 0.52 | 0.40 | 0.35 | 0.13 |
-| YAML | 0.88 | 0.77 | 0.66 | 0.60 | 0.33 |
+| Language | 968a754 | Rules by next character | Bytes | Automaton | Loops | Batches | Word lists |
+|---|---|---|---|---|---|---|---|
+| Bash | 2.20 | 1.53 | 1.18 | 1.04 | 0.69 | 0.64 | 0.63 |
+| C | 4.17 | 2.76 | 2.69 | 1.25 | 0.84 | 0.72 | 0.73 |
+| C# | 1.73 | 1.32 | 1.08 | 0.86 | 0.48 | 0.44 | 0.44 |
+| C++ | 5.17 | 2.91 | 2.70 | 1.39 | 0.96 | 0.84 | 0.85 |
+| CSS | 5.42 | 4.77 | 4.92 | 1.33 | 1.15 | 1.06 | 0.54 |
+| Docker | 2.99 | 2.24 | 1.83 | 1.61 | 0.97 | 0.94 | 0.93 |
+| Go | 2.45 | 1.42 | 1.21 | 0.88 | 0.55 | 0.49 | 0.49 |
+| HTML | 2.52 | 2.19 | 1.76 | 1.41 | 1.11 | 0.83 | 0.83 |
+| Java | 2.20 | 1.33 | 1.18 | 0.95 | 0.57 | 0.54 | 0.53 |
+| JavaScript | 1.54 | 1.15 | 1.01 | 0.72 | 0.49 | 0.45 | 0.45 |
+| JSON | 1.35 | 1.16 | 0.95 | 0.79 | 0.49 | 0.48 | 0.47 |
+| Kotlin | 2.76 | 1.89 | 1.64 | 1.06 | 0.72 | 0.60 | 0.60 |
+| Lua | 1.88 | 1.42 | 1.22 | 0.76 | 0.58 | 0.49 | 0.49 |
+| Makefile | 2.72 | 2.06 | 1.65 | 1.48 | 0.86 | 0.79 | 0.79 |
+| Markdown | 13.0 | 5.28 | 4.90 | 2.59 | 2.18 | 1.76 | 1.75 |
+| MySQL | 3.06 | 2.45 | 2.06 | 1.27 | 0.87 | 0.74 | 0.75 |
+| Nix | 4.20 | 3.08 | 2.71 | 2.18 | 1.78 | 1.40 | 1.39 |
+| PHP | 1.52 | 0.95 | 0.77 | 0.71 | 0.44 | 0.42 | 0.42 |
+| Python | 4.70 | 2.37 | 2.16 | 1.03 | 0.67 | 0.61 | 0.61 |
+| Ruby | 6.07 | 3.12 | 2.90 | 0.98 | 0.67 | 0.60 | 0.60 |
+| Rust | 2.89 | 1.47 | 1.20 | 0.95 | 0.58 | 0.52 | 0.51 |
+| TOML | 1.38 | 1.10 | 0.95 | 0.62 | 0.42 | 0.39 | 0.39 |
+| TypeScript | 2.18 | 1.55 | 1.38 | 0.94 | 0.62 | 0.57 | 0.57 |
+| XML | 0.53 | 0.52 | 0.40 | 0.35 | 0.13 | 0.12 | 0.12 |
+| YAML | 0.88 | 0.77 | 0.66 | 0.60 | 0.33 | 0.32 | 0.32 |
 
 ### Where the time went at 968a754
 
@@ -98,3 +98,11 @@ A greedy loop of one set, eg `[\w-]*` or `[^"]*`, gives characters back one at a
 Three smaller changes came with it. Go does not inline `Set.Has` or `M.Char`, as they are over its budget, so the generated code tests an ASCII character in place and calls them only past ASCII. The loop sizes its list of tokens from the text and gives a plain token without the emitter's switch. The instructions build their automata at a lexer's first use, which saves `load` about 40 s, one lexer after another.
 
 Of the time left, `BenchmarkFiles`' own `slices.Collect` of the tokens is about 15% for Python and HTML, on every side alike.
+
+### Batches
+
+`Tokenise` gave its tokens from a list of all of them, so a large text grew one list of many megabytes, which Go cleared on each growth: Markdown spent 29% of its time in `memclr`. `Tokenise` now lexes in batches of 512 tokens and hands each one over before it goes on, and it stops when its caller stops. `Tokens` still gives one list. `TestTokenise` checks that both give the same tokens, and the same first 600 when the caller stops there.
+
+### Word lists
+
+A rule of more than 2,000 instructions is too large to write as Go and ran as instructions, eg CSS's lists of property and value names. Such a rule is mostly word lists: parts of characters and splits with no loop and one way out. reglex now writes each such part as a trie of its words. A run walks the trie and goes on after each word that matches, in the order of the words, as the instructions try them. Where that leaves a rule of 2,000 instructions or fewer, it is written as Go. CSS's three such rules are now Go, and 18 lexers of 41 no longer have one. 23 keep 28 such rules, eg SCSS and SQL. A shorter rule keeps its lists as code: as tries, they made eg Java and JavaScript 11% slower and Python 6%.

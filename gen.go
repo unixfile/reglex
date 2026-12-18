@@ -103,6 +103,7 @@ func (c *class) runes() *runeSet {
 
 // generator writes one lexer as Go.
 type generator struct {
+	parts  map[int]*wordPart // the word lists of the rule being written
 	prefix string
 	out    bytes.Buffer
 	sets   map[string]string
@@ -381,7 +382,19 @@ func (g *generator) table(name string, p *prog) {
 // rule writes the matcher of p as the function name and one function for
 // each body of a look or cut.
 func (g *generator) rule(name string, p *prog) error {
+	// Word lists become tries only in a rule too large to write as code;
+	// as code, a short list's splits test the next character and run
+	// faster than a walk of a trie.
+	g.parts = nil
 	if len(p.code) > maxInline {
+		g.parts = wordParts(p)
+	}
+	size := len(p.code)
+	for _, w := range g.parts {
+		size -= len(w.inside)
+	}
+	if size > maxInline {
+		g.parts = nil
 		w := &g.funcs
 		fmt.Fprintf(w, "func %s(m *rt.M, pos int) bool {\n", name)
 		if f := first(p, 0); f != nil {
@@ -394,7 +407,7 @@ func (g *generator) rule(name string, p *prog) error {
 	entries := []int{0}
 	done := map[int]bool{0: true}
 	for i := 0; i < len(entries); i++ {
-		for _, pc := range reach(p, entries[i]) {
+		for _, pc := range reach(p, entries[i], g.parts) {
 			if in := &p.code[pc]; (in.op == opLook || in.op == opCut && !simpleCut(p, pc)) && !done[in.x] {
 				done[in.x] = true
 				entries = append(entries, in.x)
@@ -415,7 +428,7 @@ func (g *generator) rule(name string, p *prog) error {
 
 // reach lists the instructions a run from pc can come to, in order, not
 // counting the bodies of looks and cuts.
-func reach(p *prog, pc int) []int {
+func reach(p *prog, pc int, parts map[int]*wordPart) []int {
 	seen := map[int]bool{}
 	stack := []int{pc}
 	for len(stack) > 0 {
@@ -425,6 +438,10 @@ func reach(p *prog, pc int) []int {
 			continue
 		}
 		seen[pc] = true
+		if w := parts[pc]; w != nil {
+			stack = append(stack, w.exit)
+			continue
+		}
 		in := &p.code[pc]
 		switch in.op {
 		case opSplit:
@@ -451,7 +468,7 @@ func reach(p *prog, pc int) []int {
 
 // entry writes the run of p from e, as the VM's run does it.
 func (g *generator) entry(name string, p *prog, e int) {
-	pcs := reach(p, e)
+	pcs := reach(p, e, g.parts)
 	next := map[int]int{}
 	for i, pc := range pcs {
 		next[pc] = -1
@@ -463,7 +480,7 @@ func (g *generator) entry(name string, p *prog, e int) {
 	free := freeStart(p)
 	labels := map[int]bool{}
 	pushed := []int{}
-	usesC, usesTo, usesFound, usesScope := false, false, false, false
+	usesC, usesTo, usesFound, usesScope, usesEnds := false, false, false, false, false
 	jump := func(from, to int) {
 		if next[from] != to {
 			labels[to] = true
@@ -480,6 +497,10 @@ func (g *generator) entry(name string, p *prog, e int) {
 	// Instructions that anything but the one before can come to.
 	targets := map[int]bool{}
 	for _, pc := range pcs {
+		if w := g.parts[pc]; w != nil {
+			targets[w.exit] = true
+			continue
+		}
 		switch in := &p.code[pc]; in.op {
 		case opSplit:
 			targets[in.x], targets[in.y] = true, true
@@ -504,6 +525,17 @@ func (g *generator) entry(name string, p *prog, e int) {
 		fmt.Fprintf(&body, "L%d:\n", pc)
 		in := &p.code[pc]
 		// A run of characters is one test.
+		if w := g.parts[pc]; w != nil {
+			usesEnds = true
+			wname := fmt.Sprintf("%s_w%d", name, pc)
+			g.writeWords(wname, w)
+			if !slices.Contains(pushed, w.exit) {
+				pushed = append(pushed, w.exit)
+			}
+			labels[w.exit] = true
+			g.wordsCode(&body, wname, w)
+			continue
+		}
 		// A greedy loop of one set that need not give back takes all it
 		// can.
 		if possessive(p, pc) && i+1 < len(pcs) && pcs[i+1] == pc+1 {
@@ -660,6 +692,9 @@ func (g *generator) entry(name string, p *prog, e int) {
 	}
 	if usesTo {
 		w.WriteString("var to int\n")
+	}
+	if usesEnds {
+		w.WriteString("var ends []int\n")
 	}
 	if usesFound {
 		w.WriteString("var found bool\nvar before int\n_ = before\n")

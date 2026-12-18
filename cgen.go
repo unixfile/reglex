@@ -287,7 +287,7 @@ func (g *cgen) rule(name string, p *prog) error {
 	entries := []int{0}
 	done := map[int]bool{0: true}
 	for i := 0; i < len(entries); i++ {
-		for _, pc := range reach(p, entries[i]) {
+		for _, pc := range reach(p, entries[i], nil) {
 			if in := &p.code[pc]; (in.op == opLook || in.op == opCut) && !done[in.x] {
 				done[in.x] = true
 				entries = append(entries, in.x)
@@ -309,7 +309,7 @@ func (g *cgen) rule(name string, p *prog) error {
 // for each instruction a run comes to, goto for a jump, and a switch on
 // the instruction of a branch it goes back to.
 func (g *cgen) entry(name string, p *prog, e int) {
-	pcs := reach(p, e)
+	pcs := reach(p, e, nil)
 	next := map[int]int{}
 	for i, pc := range pcs {
 		next[pc] = -1

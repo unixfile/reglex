@@ -31,6 +31,10 @@ type M struct {
 	slow  bool
 	seen  [][]uint64 // a bitmap of positions for each split Seen noted
 	noted []uint64   // the splits and positions Seen noted, in order
+	// What Words.Ends works with.
+	found []wordEnd
+	walk  []wordAt
+	ends  []int
 }
 
 // Reset readies m for a match of a rule with n registers at pos.
