@@ -10,6 +10,8 @@ Three things make the code shorter or faster without changing what it matches:
 - A `split` becomes an `if` on the next character. For each branch reglex works out which characters the branch can take first. A branch that cannot take the next character is not tried, since it would fail at that character. A rule whose first character cannot be the next one is skipped before it starts.
 - Each character class is a set of exact ranges. reglex finds them by asking regexp2 about every character, since regexp2 mixes ranges with Unicode categories.
 
+Each state also gets an automaton, described in [speed.md](speed.md), written as tables of numbers.
+
 A rule of more than 2,000 instructions is written as its instructions, which `rt` runs as the VM does. Go's compiler took 63 s and 13 GB for Racket's largest rule, 34,514 instructions written as code. 54 rules are past the bound, nearly all long lists of words, eg keywords and built-in names.
 
-Written this way, the 320 lexers are 2,263,307 lines of Go. They build in 27 s on a Core Ultra 5 125H, 6 packages at a time, in under 3.5 GB.
+Written this way, with their automata, the 320 lexers are 3,013,621 lines of Go, 136 MB. On a Core Ultra 5 125H reglex writes them in 38 s, most of it building the automata, and writing, building 8 packages at a time and linking the test take 67 s. Before the automata they were 2,263,307 lines, which built in 27 s, 6 packages at a time, in under 3.5 GB.

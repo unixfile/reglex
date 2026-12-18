@@ -22,15 +22,15 @@ import (
 
 // pair is a language, translated and as chroma has it.
 type pair struct {
-	file  string
-	mine  *lexer
-	vm    *rt.Lexer // run by the instructions
-	gen   *rt.Lexer // generated, when the build has the generated lexers
-	nat   tokenizer // written as C, when the build has the C lexers
+	file string
+	mine *lexer
+	vm   *rt.Lexer // run by the instructions
+	gen  *rt.Lexer // generated, when the build has the generated lexers
+	nat  tokenizer // written as C, when the build has the C lexers
 	// natStates are the C lexer's rules, matching through C.
 	natStates map[string][]*rt.Rule
-	ref   chroma.Lexer
-	texts []string // its samples
+	ref       chroma.Lexer
+	texts     []string // its samples
 }
 
 // generated gives the generated lexer of a name. It is set when the
@@ -497,7 +497,7 @@ func TestRules(t *testing.T) {
 				}
 				mu.Lock()
 				rules++
-				matches += len(text)
+				matches += len(runes)
 				slowMine += sm
 				slowRef += sr
 				if problem != "" {

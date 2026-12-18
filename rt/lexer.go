@@ -18,6 +18,9 @@ type Lexer struct {
 	// Find gives the lexer a call names. When nil, chroma's registry
 	// gives it.
 	Find func(name string) Callee
+	// Automata gives a state the automaton that finds the first rule that
+	// may match. A state without one tries its rules in order.
+	Automata map[string]*DFA
 	// Conf is the config chroma's registry matches names and files by.
 	Conf *chroma.Config
 
@@ -244,14 +247,32 @@ func (l *Lexer) Lex(r *Run, text, first string, nested bool) (out []chroma.Token
 		var ru *crule
 		matched := false
 		next, size := m.Char(pos)
-		for _, ru = range c.states[state].candidates(next) {
+		st := c.states[state]
+		cands := st.candidates(next)
+		if st.dfa != nil {
+			// The automaton names the first rule that may match; the ones
+			// before it cannot.
+			w := st.dfa.Run(t, pos)
+			if w < 0 {
+				cands = nil
+			} else {
+				ru = st.rules[w]
+				m.Reset(ru.Regs, pos)
+				matched = ru.Match(m, pos)
+				if m.slow {
+					r.Slow = append(r.Slow, Slow{l.Name, c.names[state], ru.Pattern, text, pos})
+				}
+				for len(cands) > 0 && cands[0] <= w {
+					cands = cands[1:]
+				}
+			}
+		}
+		for i := 0; !matched && i < len(cands); i++ {
+			ru = st.rules[cands[i]]
 			m.Reset(ru.Regs, pos)
 			matched = ru.Match(m, pos)
 			if m.slow {
 				r.Slow = append(r.Slow, Slow{l.Name, c.names[state], ru.Pattern, text, pos})
-			}
-			if matched {
-				break
 			}
 		}
 		if !matched {

@@ -15,8 +15,9 @@ type compiled struct {
 // in every list.
 type cstate struct {
 	rules []*crule
-	ascii [128][]*crule
-	other []*crule // the rules for a character past ASCII
+	ascii [128][]int
+	other []int // the rules for a character past ASCII
+	dfa   *DFA
 }
 
 // crule is a rule with its moves by state number.
@@ -71,6 +72,7 @@ func (l *Lexer) compile() *compiled {
 				s.rules = append(s.rules, cr)
 			}
 			s.lists()
+			s.dfa = l.Automata[name]
 			c.states = append(c.states, s)
 		}
 		l.compiled = c
@@ -80,14 +82,14 @@ func (l *Lexer) compile() *compiled {
 
 // lists fills the rules for each next character, sharing equal lists.
 func (s *cstate) lists() {
-	shared := map[string][]*crule{}
-	pick := func(take func(*crule) bool) []*crule {
+	shared := map[string][]int{}
+	pick := func(take func(*crule) bool) []int {
 		var key []byte
-		var out []*crule
+		var out []int
 		for i, cr := range s.rules {
 			if take(cr) {
 				key = append(key, byte(i), byte(i>>8))
-				out = append(out, cr)
+				out = append(out, i)
 			}
 		}
 		if prev, ok := shared[string(key)]; ok {
@@ -102,8 +104,8 @@ func (s *cstate) lists() {
 	s.other = pick(func(cr *crule) bool { return cr.First == nil || len(cr.First.Ranges) > 0 })
 }
 
-// candidates are the rules of s that can match before c.
-func (s *cstate) candidates(c rune) []*crule {
+// candidates are the rules of s that can match before c, by index.
+func (s *cstate) candidates(c rune) []int {
 	if c >= 0 && c < 128 {
 		return s.ascii[c]
 	}

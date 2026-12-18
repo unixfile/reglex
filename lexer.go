@@ -498,7 +498,7 @@ func (l *lexer) expand(raw map[string][]*rule) error {
 
 // runtime gives the lexer to rt, each rule matched by match.
 func (l *lexer) runtime(match func(*rule) func(*rt.M, int) bool) *rt.Lexer {
-	out := &rt.Lexer{Name: l.name, Delegate: l.delegate, EnsureNL: l.ensureNL, States: map[string][]*rt.Rule{}}
+	out := &rt.Lexer{Name: l.name, Delegate: l.delegate, EnsureNL: l.ensureNL, States: map[string][]*rt.Rule{}, Automata: l.automata()}
 	done := map[*rule]*rt.Rule{}
 	for state, rules := range l.states {
 		out.States[state] = []*rt.Rule{}
@@ -533,3 +533,18 @@ func (e *emitter) runtime() *rt.Emitter {
 
 // vm matches a rule with its instructions.
 func vm(ru *rule) func(*rt.M, int) bool { return ru.prog.match }
+
+// automata builds the automaton of each state that has one.
+func (l *lexer) automata() map[string]*rt.DFA {
+	out := map[string]*rt.DFA{}
+	for state, rules := range l.states {
+		var progs []*prog
+		for _, ru := range rules {
+			progs = append(progs, ru.prog)
+		}
+		if d := newAutomaton(progs); d != nil {
+			out[state] = d
+		}
+	}
+	return out
+}

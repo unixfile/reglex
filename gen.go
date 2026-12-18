@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"unicode"
+
+	"github.com/unixfile/reglex/rt"
 )
 
 // runeSet is a set of characters: a bitmap of ASCII and sorted pairs of
@@ -142,7 +144,36 @@ func writeGo(l *lexer, pkg string) ([]byte, error) {
 		}
 		w.WriteString("},\n")
 	}
-	w.WriteString("\t},\n})\n\n")
+	w.WriteString("\t},\n")
+	// States with the same rules share an automaton.
+	autos := map[string]string{}
+	var autoNames []string
+	w.WriteString("\tAutomata: map[string]*rt.DFA{\n")
+	for _, s := range names {
+		var key strings.Builder
+		var progs []*prog
+		for _, ru := range l.states[s] {
+			fmt.Fprintf(&key, "%d,", ids[ru])
+			progs = append(progs, ru.prog)
+		}
+		name, ok := autos[key.String()]
+		if !ok {
+			d := newAutomaton(progs)
+			if d == nil {
+				autos[key.String()] = ""
+				continue
+			}
+			name = fmt.Sprintf("%s_a%d", g.prefix, len(autoNames))
+			autos[key.String()] = name
+			autoNames = append(autoNames, name)
+			writeDFA(&g.defs, name, d)
+		}
+		if name != "" {
+			fmt.Fprintf(w, "\t\t%q: %s,\n", s, name)
+		}
+	}
+	w.WriteString("\t},\n")
+	w.WriteString("})\n\n")
 	for i, ru := range order {
 		fmt.Fprintf(w, "var %s_r%d = &rt.Rule{\n\tPattern: %q,\n\tMatch: %s_m%d,\n\tRegs: %d,\n\tGroups: %d,\n", g.prefix, i, ru.pattern, g.prefix, i, ru.prog.regs, ru.prog.groups)
 		if len(ru.moves) > 0 {
@@ -629,4 +660,47 @@ func (g *generator) entry(name string, p *prog, e int) {
 		fmt.Fprintf(w, "case %d:\ngoto L%d\n", pc, pc)
 	}
 	w.WriteString("}\npanic(\"reglex: no such branch\")\n}\n\n")
+}
+
+// writeDFA writes d as the variable name.
+func writeDFA(w *bytes.Buffer, name string, d *rt.DFA) {
+	nums := func(field string, n int, at func(i int) int64) {
+		if n == 0 {
+			return
+		}
+		fmt.Fprintf(w, "\t%s: ", field)
+		switch field {
+		case "ASCII":
+			w.WriteString("[128]uint16{")
+		case "Ranges":
+			w.WriteString("[]rune{")
+		case "Win":
+			w.WriteString("[]int16{")
+		case "Off":
+			w.WriteString("[]uint32{")
+		case "Tmpl":
+			w.WriteString("[]int32{")
+		default:
+			w.WriteString("[]uint16{")
+		}
+		for i := range n {
+			if i%32 == 0 {
+				w.WriteString("\n")
+			}
+			fmt.Fprintf(w, "%d,", at(i))
+		}
+		w.WriteString("\n},\n")
+	}
+	fmt.Fprintf(w, "var %s = &rt.DFA{\n\tEnd: %d,\n\tOther: %d,\n", name, d.End, d.Other)
+	nums("ASCII", 128, func(i int) int64 { return int64(d.ASCII[i]) })
+	nums("Ranges", len(d.Ranges), func(i int) int64 { return int64(d.Ranges[i]) })
+	nums("RangeClass", len(d.RangeClass), func(i int) int64 { return int64(d.RangeClass[i]) })
+	nums("Start", len(d.Start), func(i int) int64 { return int64(d.Start[i]) })
+	nums("Win", len(d.Win), func(i int) int64 { return int64(d.Win[i]) })
+	nums("Off", len(d.Off), func(i int) int64 { return int64(d.Off[i]) })
+	nums("Keys", len(d.Keys), func(i int) int64 { return int64(d.Keys[i]) })
+	nums("Next", len(d.Next), func(i int) int64 { return int64(d.Next[i]) })
+	nums("Tmpl", len(d.Tmpl), func(i int) int64 { return int64(d.Tmpl[i]) })
+	nums("Dense", len(d.Dense), func(i int) int64 { return int64(d.Dense[i]) })
+	w.WriteString("}\n\n")
 }

@@ -41,33 +41,33 @@ The memory of failed splits, described in the README, came after these runs. On 
 
 The columns below time the generated lexers alone, in µs a line, on the same machine, pinned the same way, as medians of five runs of `BenchmarkFiles`. The first is master at 968a754, with the memory of failed splits.
 
-| Language | 968a754 | Rules by next character | Bytes |
-|---|---|---|---|
-| Bash | 2.20 | 1.53 | 1.18 |
-| C | 4.17 | 2.76 | 2.69 |
-| C# | 1.73 | 1.32 | 1.08 |
-| C++ | 5.17 | 2.91 | 2.70 |
-| CSS | 5.42 | 4.77 | 4.92 |
-| Docker | 2.99 | 2.24 | 1.83 |
-| Go | 2.45 | 1.42 | 1.21 |
-| HTML | 2.52 | 2.19 | 1.76 |
-| Java | 2.20 | 1.33 | 1.18 |
-| JavaScript | 1.54 | 1.15 | 1.01 |
-| JSON | 1.35 | 1.16 | 0.95 |
-| Kotlin | 2.76 | 1.89 | 1.64 |
-| Lua | 1.88 | 1.42 | 1.22 |
-| Makefile | 2.72 | 2.06 | 1.65 |
-| Markdown | 13.0 | 5.28 | 4.90 |
-| MySQL | 3.06 | 2.45 | 2.06 |
-| Nix | 4.20 | 3.08 | 2.71 |
-| PHP | 1.52 | 0.95 | 0.77 |
-| Python | 4.70 | 2.37 | 2.16 |
-| Ruby | 6.07 | 3.12 | 2.90 |
-| Rust | 2.89 | 1.47 | 1.20 |
-| TOML | 1.38 | 1.10 | 0.95 |
-| TypeScript | 2.18 | 1.55 | 1.38 |
-| XML | 0.53 | 0.52 | 0.40 |
-| YAML | 0.88 | 0.77 | 0.66 |
+| Language | 968a754 | Rules by next character | Bytes | Automaton |
+|---|---|---|---|---|
+| Bash | 2.20 | 1.53 | 1.18 | 1.04 |
+| C | 4.17 | 2.76 | 2.69 | 1.25 |
+| C# | 1.73 | 1.32 | 1.08 | 0.86 |
+| C++ | 5.17 | 2.91 | 2.70 | 1.39 |
+| CSS | 5.42 | 4.77 | 4.92 | 1.33 |
+| Docker | 2.99 | 2.24 | 1.83 | 1.61 |
+| Go | 2.45 | 1.42 | 1.21 | 0.88 |
+| HTML | 2.52 | 2.19 | 1.76 | 1.41 |
+| Java | 2.20 | 1.33 | 1.18 | 0.95 |
+| JavaScript | 1.54 | 1.15 | 1.01 | 0.72 |
+| JSON | 1.35 | 1.16 | 0.95 | 0.79 |
+| Kotlin | 2.76 | 1.89 | 1.64 | 1.06 |
+| Lua | 1.88 | 1.42 | 1.22 | 0.76 |
+| Makefile | 2.72 | 2.06 | 1.65 | 1.48 |
+| Markdown | 13.0 | 5.28 | 4.90 | 2.59 |
+| MySQL | 3.06 | 2.45 | 2.06 | 1.27 |
+| Nix | 4.20 | 3.08 | 2.71 | 2.18 |
+| PHP | 1.52 | 0.95 | 0.77 | 0.71 |
+| Python | 4.70 | 2.37 | 2.16 | 1.03 |
+| Ruby | 6.07 | 3.12 | 2.90 | 0.98 |
+| Rust | 2.89 | 1.47 | 1.20 | 0.95 |
+| TOML | 1.38 | 1.10 | 0.95 | 0.62 |
+| TypeScript | 2.18 | 1.55 | 1.38 | 0.94 |
+| XML | 0.53 | 0.52 | 0.40 | 0.35 |
+| YAML | 0.88 | 0.77 | 0.66 | 0.60 |
 
 ### Where the time went at 968a754
 
@@ -80,3 +80,13 @@ Each state keeps, for each ASCII character and for the rest, the list of its rul
 ### Bytes
 
 The text stays a string, and a position counts bytes. A group's text is a slice of it, with no copy. A test of a set without characters past ASCII reads one byte; any other test decodes the character there. Text that is not valid UTF-8 is first turned into characters and back, as regexp2 reads it, so each bad byte gives U+FFFD in the tokens, as in chroma.
+
+### An automaton for each state
+
+Each state gets an automaton, which reglex builds as it writes the lexer. From a position it reads the text once and gives the first of the state's rules that may match there, or none. The loop runs that rule. If the rule fails, the loop tries the later rules in order, so the tokens are those of trying every rule in order.
+
+The automaton runs the instructions of all the state's rules at once, as sets of threads, one character at a time. Where a rule's instructions do what an automaton cannot, it allows more than the rule does, never less. A look whose body is more than one character passes. An atomic group may backtrack. A backreference matches anything. A look of one character, the starts and ends of lines and of the text, and the edges of words are decided exactly, from the characters on either side. A rule that is ruled out cannot match, and a rule that is named may still fail.
+
+The automaton stops as soon as one rule is left before the best one found, and names that rule. It does not read through a long match, eg a string or a comment, that the rule's matcher reads anyway.
+
+Characters fall into classes, so that two characters share a class when every set in the rules holds both or neither. A state of the automaton is a row of next states by class. Most rows send nearly every class to a state that reads no further, eg the rule for a name, so they share a template and list only the few other classes, eg the next letters of a keyword. An automaton of more than 6,000 states is not built; 5 states of 2,102 have none and try their rules in order. Julia's are the largest: 13 states with 6,726 rows in 133 classes.
