@@ -1,0 +1,279 @@
+/* reglex's C runtime: the state a matcher works in, and chroma's loop of
+   states, its delegation and emitters. It does what package rt does. */
+#ifndef REGLEX_H
+#define REGLEX_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+
+/* Steps one match may take by default, where chroma allows 2 s. */
+#define RX_MAX_STEPS 5000000
+/* Steps a match takes before rx_seen keeps count. */
+#define RX_MEMO_AFTER 10000
+
+/* A set of characters: a bitmap of ASCII and sorted pairs of first and
+   last for the rest. */
+typedef struct rx_set {
+	uint64_t ascii[2];
+	const int32_t *ranges;
+	int32_t nranges; /* int32s in ranges, twice the pairs */
+} rx_set;
+
+typedef struct rx_branch {
+	int32_t pc, pos, trail;
+} rx_branch;
+
+typedef struct rx_change {
+	int32_t reg, old;
+} rx_change;
+
+/* What a matcher works on: the text, the position the rule starts at, and
+   the registers of its groups and saves. */
+typedef struct rx_m {
+	const int32_t *text;
+	int32_t n, start;
+	int32_t *regs;
+	int32_t nregs, capregs;
+	rx_branch *stack;
+	int32_t nstack, capstack;
+	rx_change *trail;
+	int32_t ntrail, captrail;
+	int64_t steps, limit; /* limit 0 is RX_MAX_STEPS */
+	int slow;
+	uint64_t **seen; /* a bitmap of positions for each split rx_seen noted */
+	int32_t *seenwords;
+	int32_t nseen;
+	uint64_t *noted;
+	int32_t nnoted, capnoted;
+} rx_m;
+
+/* A matcher runs a rule at pos on m, reset to the rule's registers, and
+   leaves the groups in m->regs. */
+typedef int (*rx_matchfn)(rx_m *m, int32_t pos);
+
+/* The instructions, for a rule too large to write as code. */
+enum { RX_CHAR, RX_SPLIT, RX_JMP, RX_MATCH, RX_SAVE, RX_CAP, RX_MOVED, RX_LOOK, RX_CUT, RX_SAME, RX_AT };
+
+typedef struct rx_inst {
+	uint8_t op, back, not_, fold, memo;
+	int32_t x, y;
+	const rx_set *set;
+} rx_inst;
+
+int rx_prog_match(const rx_inst *code, rx_m *m, int32_t pos);
+
+/* Places for rx_at. */
+enum { RX_LINE_START, RX_LINE_END, RX_TEXT_START, RX_TEXT_END, RX_LAST_LINE_END, RX_RULE_START, RX_WORD_EDGE, RX_NO_WORD_EDGE };
+
+enum { RX_TOKEN, RX_BYGROUPS, RX_USING, RX_USINGSELF, RX_USINGBYGROUP };
+
+/* A change of the stack of states: drop pop states, or push state, or the
+   state the rule is in again when state is -1. A move from a pop element,
+   check, is trouble on an empty stack. */
+typedef struct rx_move {
+	int32_t state, pop;
+	uint8_t check;
+} rx_move;
+
+/* What a match gives its groups. */
+typedef struct rx_emitter {
+	uint8_t kind;
+	int32_t type;
+	const char *name; /* the lexer of using */
+	int32_t state;    /* the state of usingself */
+	const struct rx_emitter *const *kids;
+	int32_t nkids;
+	int32_t lexer, code; /* usingbygroup's groups */
+	const int32_t *remap; /* pairs of token types, from and to */
+	int32_t nremap;
+} rx_emitter;
+
+typedef struct rx_rule {
+	rx_matchfn match;
+	int32_t regs, groups;
+	const rx_move *moves;
+	int32_t nmoves;
+	const rx_emitter *emit;
+} rx_rule;
+
+/* A state; nrules is -1 for a state a move names that the file lacks. */
+typedef struct rx_state {
+	const char *name;
+	const rx_rule *const *rules;
+	int32_t nrules;
+} rx_state;
+
+typedef struct rx_lexer {
+	const char *name;
+	const char *delegate; /* the lexer that lexes this one's Other tokens */
+	uint8_t ensure_nl;
+	const rx_state *states;
+	int32_t nstates, root;
+} rx_lexer;
+
+/* A token: a type and the text from start to end of buffer buf. Buffer 0
+   is the text rx_tokens was given. */
+typedef struct rx_token {
+	int32_t type, buf, start, end;
+} rx_token;
+
+typedef struct rx_buf {
+	int32_t *text;
+	int32_t n;
+	uint8_t owned;
+} rx_buf;
+
+typedef struct rx_toks {
+	rx_token *t;
+	int32_t n, cap;
+} rx_toks;
+
+/* A match that ran out of steps, in the text from start to end of buf. */
+typedef struct rx_slow {
+	const rx_lexer *lexer;
+	int32_t state, rule, pos, buf, start, end;
+} rx_slow;
+
+struct rx_run;
+
+/* A resolver gives the lexer a call names: a lexer here, or a lexer of
+   the host as a number of its own. It returns 0 when there is none. */
+typedef int (*rx_resolver)(const char *name, void *ctx, const rx_lexer **lexer, int32_t *host);
+
+/* A host lexer lexes text and gives its tokens with rx_add_values. It
+   returns 0, or not 0 for trouble. */
+typedef int (*rx_hostlex)(int32_t host, const int32_t *text, int32_t n, int nested, struct rx_run *r, rx_toks *out, void *ctx);
+
+/* What the lexers of one text share, and what they give. */
+typedef struct rx_run {
+	int64_t limit; /* steps a match may take, RX_MAX_STEPS when 0 */
+	rx_resolver resolve; /* rx_find_lexer when NULL */
+	rx_hostlex hostlex;
+	void *ctx;
+	rx_buf *bufs;
+	int32_t nbufs, capbufs;
+	rx_slow *slow;
+	int32_t nslow, capslow;
+	const char *trouble; /* where chroma panics, eg "no such lexer" */
+	rx_toks out;
+} rx_run;
+
+/* rx_tokens lexes text from the root state, through the delegate when the
+   lexer names one, into r->out. It returns 0, or -1 with r->trouble set.
+   r keeps a pointer to text until rx_run_free. */
+int rx_tokens(rx_run *r, const rx_lexer *l, const int32_t *text, int32_t n, int nested);
+void rx_run_free(rx_run *r);
+
+/* rx_add_values gives a host lexer's tokens: their types and lengths, and
+   their texts one after the other. */
+void rx_add_values(rx_run *r, rx_toks *out, int32_t ntok, const int32_t *types, const int32_t *lens, const int32_t *text);
+
+/* rx_match runs one rule at pos on a text of its own, and writes its
+   groups' registers to regs. It returns 1 on a match, and sets *slow when
+   the match ran out of steps. */
+int rx_match(const rx_rule *ru, const int32_t *text, int32_t n, int32_t pos, int64_t limit, int32_t *regs, int *slow);
+
+/* The lexers reglex wrote, by name. */
+extern const rx_lexer *const rx_lexers[];
+extern const int32_t rx_nlexers;
+const rx_lexer *rx_find_lexer(const char *name);
+
+/* Tables reglex writes from Go's: token types, \w and lower case. */
+extern const int32_t rx_type_error, rx_type_other, rx_type_ignore;
+extern const int32_t rx_word_ranges[];
+extern const int32_t rx_nword_ranges;
+extern const int32_t rx_lower[]; /* triples: first, last, delta */
+extern const int32_t rx_nlower;
+
+/* The helpers generated matchers call. */
+
+void rx_grow_stack(rx_m *m);
+void rx_grow_trail(rx_m *m);
+int rx_seen_slow(rx_m *m, int32_t pc, int32_t pos);
+void rx_leave(rx_m *m, int32_t mark);
+int32_t rx_same(rx_m *m, int32_t n, int back, int fold, int32_t pos);
+int rx_in_ranges(int32_t r, const int32_t *ranges, int32_t n);
+int rx_is_word_char(int32_t r);
+int32_t rx_to_lower(int32_t r);
+
+static inline int rx_has(const rx_set *s, int32_t r) {
+	if ((uint32_t)r < 128)
+		return (s->ascii[r >> 6] >> (r & 63)) & 1;
+	return r >= 0 && rx_in_ranges(r, s->ranges, s->nranges);
+}
+
+static inline int rx_tick(rx_m *m) {
+	m->steps++;
+	if (m->steps > (m->limit ? m->limit : RX_MAX_STEPS))
+		m->slow = 1;
+	return m->slow;
+}
+
+static inline int32_t rx_next(rx_m *m, int32_t pos) { return pos < m->n ? m->text[pos] : -1; }
+
+static inline void rx_push(rx_m *m, int32_t pc, int32_t pos) {
+	if (m->nstack == m->capstack)
+		rx_grow_stack(m);
+	rx_branch *b = &m->stack[m->nstack++];
+	b->pc = pc, b->pos = pos, b->trail = m->ntrail;
+}
+
+static inline int32_t rx_mark(rx_m *m) { return m->ntrail; }
+
+static inline void rx_undo(rx_m *m, int32_t to) {
+	for (int32_t i = m->ntrail - 1; i >= to; i--)
+		m->regs[m->trail[i].reg] = m->trail[i].old;
+	m->ntrail = to;
+}
+
+static inline rx_branch rx_pop(rx_m *m) {
+	rx_branch b = m->stack[--m->nstack];
+	rx_undo(m, b.trail);
+	return b;
+}
+
+static inline void rx_set_reg(rx_m *m, int32_t reg, int32_t v) {
+	if (m->ntrail == m->captrail)
+		rx_grow_trail(m);
+	rx_change *c = &m->trail[m->ntrail++];
+	c->reg = reg, c->old = m->regs[reg];
+	m->regs[reg] = v;
+}
+
+static inline void rx_group(rx_m *m, int32_t n, int32_t from, int32_t pos) {
+	int32_t f = m->regs[from];
+	rx_set_reg(m, 2 * n, f < pos ? f : pos);
+	rx_set_reg(m, 2 * n + 1, f > pos ? f : pos);
+}
+
+static inline int32_t rx_enter(rx_m *m) { return m->nnoted; }
+
+static inline int rx_seen(rx_m *m, int32_t pc, int32_t pos) {
+	if (m->steps < RX_MEMO_AFTER)
+		return 0;
+	return rx_seen_slow(m, pc, pos);
+}
+
+static inline int rx_at(rx_m *m, int where, int32_t pos) {
+	const int32_t *t = m->text;
+	int32_t n = m->n;
+	switch (where) {
+	case RX_LINE_START:
+		return pos == 0 || t[pos - 1] == '\n';
+	case RX_LINE_END:
+		return pos == n || t[pos] == '\n';
+	case RX_TEXT_START:
+		return pos == 0;
+	case RX_TEXT_END:
+		return pos == n;
+	case RX_LAST_LINE_END:
+		return pos == n || (pos == n - 1 && t[pos] == '\n');
+	case RX_RULE_START:
+		return pos == m->start;
+	}
+	int edge = (pos > 0 && rx_is_word_char(t[pos - 1])) != (pos < n && rx_is_word_char(t[pos]));
+	return edge == (where == RX_WORD_EDGE);
+}
+
+#endif

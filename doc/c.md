@@ -1,0 +1,37 @@
+# Lexers as C
+
+reglex writes each lexer as C as well as Go. The C runs without Go: `crt/` holds the runtime, `reglex.h` and `rt.c`, which do what package `rt` does. That covers the state a matcher works in, chroma's loop of states, its delegation and emitters, and the instructions of a rule too large to write as code. Any language can call the lexers through the C ABI, and Clang can compile them to wasm.
+
+Each rule becomes C in the shape of the Go that `doc/go.md` describes. Every instruction a run can come to has a label, a jump is a `goto`, and a run that fails takes the last branch off the stack and goes back to it through a `switch` on its instruction. Go's `goto` and C's are the same here, so the two backends share their analyses: the runs of characters, the first characters of each branch and the exact sets.
+
+A token is a type, chroma's `TokenType` number, and a span of a buffer. Buffer 0 is the text `rx_tokens` was given. The runtime adds a buffer for each text it makes: one with a newline added for a lexer that ensures one, the Other text it gives a delegate, and the tokens of a host's lexer. A text is an array of code points, `int32_t`, so a span counts characters.
+
+A call to a lexer goes through `rx_run.resolve`, which gives a lexer of the library or a host's lexer by a number of its own. Without a resolver, `rx_find_lexer` finds a lexer of the library by its name. The host lexes its texts through `rx_run.hostlex`, eg chroma's lexers written in Go, such as HTTP.
+
+Where chroma panics, eg on a call to a lexer that does not exist, `rx_tokens` returns -1 and sets `rx_run.trouble`.
+
+## Building and checking
+
+```
+REGLEX_C=$PWD/clexers go test -count=1 -run '^TestWriteC$' -timeout 1800s .
+go test -tags c -count=1 -v -timeout 3600s .
+```
+
+The first writes every lexer to `clexers/`, which `.gitignore` keeps out of git, with `tables.c`, the token types and Unicode tables the runtime takes from Go and chroma, and `all.c`, the list of lexers. It builds them and `crt/rt.c` into `clexers/libreglex.a` with `CC`, by default `cc`. The second runs the four checks on the C lexers through package `native`, the cgo glue, with chroma's lexers written in Go as the host's.
+
+The 320 lexers are 2,167,573 lines of C and 31 MB of code. gcc 12 builds them with `-O2` in 6 min 40 s on 8 threads of a Core Ultra 5 125H.
+
+## Against chroma v3.1.1, 2026-12-18
+
+The four checks run on the C lexers with the tag `c`. No output differs from chroma.
+
+| Check | Comparisons | Differ | Left out |
+|---|---|---|---|
+| each language on its own samples | 720 | 0 | 0 |
+| each language on every language's samples, 250 MB | 233,280 | 0 | 25 |
+| each language on texts generated from its own rules | 48,000 | 0 | 0 |
+| each rule at each position of a text, with its groups | 8,580,157 | 0 | 0 |
+
+The 25 left out are texts chroma gives up on under the load of a full run, as `doc/checks.md` describes. On two of them, a C match ran out of steps too: Fortran's string rule on a WebAssembly text and JSONata's `'(\\|\\'|[^'])*'` on a TLA+ text.
+
+On the 720 samples, one run after another on all 8 threads of a Core Ultra 5 125H, chroma takes 1.59 s, the instructions 0.78 s, the generated Go 0.54 s and the generated C 0.41 s. The 54 rules written as instructions run in the C runtime's VM, as they run in Go's.

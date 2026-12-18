@@ -26,6 +26,9 @@ type pair struct {
 	mine  *lexer
 	vm    *rt.Lexer // run by the instructions
 	gen   *rt.Lexer // generated, when the build has the generated lexers
+	nat   tokenizer // written as C, when the build has the C lexers
+	// natStates are the C lexer's rules, matching through C.
+	natStates map[string][]*rt.Rule
 	ref   chroma.Lexer
 	texts []string // its samples
 }
@@ -34,12 +37,37 @@ type pair struct {
 // build has the generated lexers, and then every check runs on them.
 var generated func(file string) *rt.Lexer
 
-// lexer is the side of p the checks compare with chroma.
+// lexer is the side of p the checks compare with chroma, of those Go runs.
 func (p *pair) lexer() *rt.Lexer {
 	if generated != nil {
 		return p.gen
 	}
 	return p.vm
+}
+
+// tokenizer lexes a text as rt.Lexer's Tokens does.
+type tokenizer interface {
+	Tokens(r *rt.Run, text string, nested bool) []chroma.Token
+}
+
+// cSideOf sets the C side of p, when the build has the C lexers, and then
+// every check runs on it.
+var cSideOf func(p *pair, byName map[string]*pair)
+
+// tok is the side of p the checks compare with chroma.
+func (p *pair) tok() tokenizer {
+	if p.nat != nil {
+		return p.nat
+	}
+	return p.lexer()
+}
+
+// states are the rules of the side of p the checks compare with chroma.
+func (p *pair) states() map[string][]*rt.Rule {
+	if p.natStates != nil {
+		return p.natStates
+	}
+	return p.lexer().States
 }
 
 type sample struct{ file, text string }
@@ -102,6 +130,9 @@ var load = sync.OnceValues(func() ([]*pair, []sample) {
 		return nil
 	})
 	for _, p := range pairs {
+		if cSideOf != nil {
+			cSideOf(p, byName)
+		}
 		p.vm.Find = finder(byName, func(q *pair) *rt.Lexer { return q.vm })
 		if p.gen != nil {
 			p.gen.Find = finder(byName, func(q *pair) *rt.Lexer { return q.gen })
@@ -112,43 +143,62 @@ var load = sync.OnceValues(func() ([]*pair, []sample) {
 
 // finder gives a lexer's calls to the side of each pair that side gives,
 // where chroma's registry gives a lexer read from an XML file, else to
-// chroma's. A lexer chroma writes in Go has a type of its lexers package,
-// eg Plan 9 rc, which also has an XML file.
+// chroma's.
 func finder(byName map[string]*pair, side func(*pair) *rt.Lexer) func(string) rt.Callee {
-	core := reflect.TypeFor[chroma.RegexLexer]().PkgPath()
 	return func(name string) rt.Callee {
-		l := lexers.GlobalLexerRegistry.Get(name)
-		if l == nil {
-			return nil
-		}
-		if q := byName[l.Config().Name]; q != nil && reflect.TypeOf(l).Elem().PkgPath() == core {
+		q, l := resolve(byName, name)
+		switch {
+		case q != nil:
 			return func(r *rt.Run, text string, nested bool) []chroma.Token {
 				if !nested {
 					text = lf(text)
 				}
 				return side(q).Tokens(r, text, nested)
 			}
+		case l != nil:
+			return func(_ *rt.Run, text string, nested bool) []chroma.Token {
+				return chromaTokens(l, text, nested)
+			}
 		}
-		return func(_ *rt.Run, text string, nested bool) []chroma.Token {
-			var o []chroma.TokeniseOption
-			if nested {
-				o = append(o, func(o *chroma.TokeniseOptions) {
-					o.State, o.Nested, o.EnsureLF = "root", true, false
-				})
-			}
-			it, err := l.Tokenise(text, o...)
-			if err != nil {
-				panic(err)
-			}
-			var out []chroma.Token
-			for t := range it {
-				if t.Type != chroma.Ignore {
-					out = append(out, t)
-				}
-			}
-			return out
+		return nil
+	}
+}
+
+// resolve gives the pair of the lexer chroma's registry gives for name,
+// when it is read from an XML file, else chroma's lexer, or neither. A
+// lexer chroma writes in Go has a type of its lexers package, eg Plan 9
+// rc, which also has an XML file.
+func resolve(byName map[string]*pair, name string) (*pair, chroma.Lexer) {
+	l := lexers.GlobalLexerRegistry.Get(name)
+	if l == nil {
+		return nil, nil
+	}
+	core := reflect.TypeFor[chroma.RegexLexer]().PkgPath()
+	if q := byName[l.Config().Name]; q != nil && reflect.TypeOf(l).Elem().PkgPath() == core {
+		return q, nil
+	}
+	return nil, l
+}
+
+// chromaTokens lexes text with chroma's lexer l, as a call does.
+func chromaTokens(l chroma.Lexer, text string, nested bool) []chroma.Token {
+	var o []chroma.TokeniseOption
+	if nested {
+		o = append(o, func(o *chroma.TokeniseOptions) {
+			o.State, o.Nested, o.EnsureLF = "root", true, false
+		})
+	}
+	it, err := l.Tokenise(text, o...)
+	if err != nil {
+		panic(err)
+	}
+	var out []chroma.Token
+	for t := range it {
+		if t.Type != chroma.Ignore {
+			out = append(out, t)
 		}
 	}
+	return out
 }
 
 func lf(s string) string {
@@ -181,7 +231,7 @@ func merge(toks []chroma.Token) []chroma.Token {
 // trouble is a lexing that has no tokens to compare.
 type trouble string
 
-func mineOf(l *rt.Lexer, text string, limit int) (toks []chroma.Token, r rt.Run, t trouble) {
+func mineOf(l tokenizer, text string, limit int) (toks []chroma.Token, r rt.Run, t trouble) {
 	r.Limit = limit
 	defer func() {
 		if e := recover(); e != nil {
@@ -232,7 +282,7 @@ func refOf(l chroma.Lexer, text string) (toks []chroma.Token, t trouble) {
 // "chroma gives up". Where only mine runs out, it runs again without a
 // bound.
 func verdict(p *pair, text string) (string, string, []rt.Slow) {
-	mine, r, t := mineOf(p.lexer(), text, 0)
+	mine, r, t := mineOf(p.tok(), text, 0)
 	ref, rerr := refOf(p.ref, text)
 	if strings.Contains(string(rerr), "match timeout") {
 		if len(r.Slow) > 0 {
@@ -241,7 +291,7 @@ func verdict(p *pair, text string) (string, string, []rt.Slow) {
 		return "chroma gives up", "", nil
 	}
 	if len(r.Slow) > 0 {
-		mine, _, t = mineOf(p.lexer(), text, math.MaxInt)
+		mine, _, t = mineOf(p.tok(), text, math.MaxInt)
 	}
 	if t != "" || rerr != "" {
 		if t != "" && rerr != "" {
@@ -324,7 +374,7 @@ func BenchmarkSamples(b *testing.B) {
 				for _, p := range pairs {
 					for _, x := range p.texts {
 						if side == "mine" {
-							mineOf(p.lexer(), x, 0)
+							mineOf(p.tok(), x, 0)
 						} else {
 							refOf(p.ref, x)
 						}
@@ -398,7 +448,7 @@ func TestRules(t *testing.T) {
 		m := &rt.M{Text: text}
 		for state, rs := range p.mine.states {
 			for i, ru := range rs {
-				match := p.lexer().States[state][i]
+				match := p.states()[state][i]
 				if seen[ru.pattern] {
 					continue
 				}

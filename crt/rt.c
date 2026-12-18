@@ -1,0 +1,659 @@
+/* reglex's C runtime, as package rt does it in Go. */
+#include "reglex.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+/* How often chroma's loop stays at one position before it gives the
+   character there as an error and moves on. */
+#define MAX_STUCK 1000
+
+static void *grow(void *p, int32_t *cap, size_t size) {
+	int32_t c = *cap ? 2 * *cap : 16;
+	p = realloc(p, (size_t)c * size);
+	if (!p)
+		abort();
+	*cap = c;
+	return p;
+}
+
+void rx_grow_stack(rx_m *m) { m->stack = grow(m->stack, &m->capstack, sizeof *m->stack); }
+
+void rx_grow_trail(rx_m *m) { m->trail = grow(m->trail, &m->captrail, sizeof *m->trail); }
+
+static void m_init(rx_m *m, const int32_t *text, int32_t n, int64_t limit) {
+	memset(m, 0, sizeof *m);
+	m->text = text, m->n = n, m->limit = limit;
+}
+
+static void m_free(rx_m *m) {
+	for (int32_t i = 0; i < m->nseen; i++)
+		free(m->seen[i]);
+	free(m->seen), free(m->seenwords), free(m->noted);
+	free(m->regs), free(m->stack), free(m->trail);
+}
+
+/* m_reset readies m for a match of a rule with n registers at pos. */
+static void m_reset(rx_m *m, int32_t n, int32_t pos) {
+	m->start = pos, m->steps = 0, m->slow = 0;
+	m->nstack = 0, m->ntrail = 0;
+	if (n > m->capregs) {
+		m->regs = realloc(m->regs, (size_t)n * sizeof *m->regs);
+		if (!m->regs)
+			abort();
+		m->capregs = n;
+	}
+	m->nregs = n;
+	for (int32_t i = 0; i < n; i++)
+		m->regs[i] = -1;
+}
+
+void rx_leave(rx_m *m, int32_t mark) {
+	for (int32_t i = mark; i < m->nnoted; i++) {
+		uint64_t k = m->noted[i];
+		uint32_t pc = (uint32_t)(k >> 32), pos = (uint32_t)k;
+		m->seen[pc][pos >> 6] &= ~((uint64_t)1 << (pos & 63));
+	}
+	m->nnoted = mark;
+}
+
+int rx_seen_slow(rx_m *m, int32_t pc, int32_t pos) {
+	if (pc >= m->nseen) {
+		int32_t n = pc + 1;
+		m->seen = realloc(m->seen, (size_t)n * sizeof *m->seen);
+		m->seenwords = realloc(m->seenwords, (size_t)n * sizeof *m->seenwords);
+		if (!m->seen || !m->seenwords)
+			abort();
+		for (int32_t i = m->nseen; i < n; i++)
+			m->seen[i] = NULL, m->seenwords[i] = 0;
+		m->nseen = n;
+	}
+	if ((int64_t)m->seenwords[pc] * 64 <= m->n) {
+		free(m->seen[pc]);
+		m->seenwords[pc] = m->n / 64 + 1;
+		m->seen[pc] = calloc((size_t)m->seenwords[pc], sizeof(uint64_t));
+		if (!m->seen[pc])
+			abort();
+	}
+	uint64_t *w = &m->seen[pc][pos >> 6], bit = (uint64_t)1 << (pos & 63);
+	if (*w & bit)
+		return 1;
+	*w |= bit;
+	if (m->nnoted == m->capnoted)
+		m->noted = grow(m->noted, &m->capnoted, sizeof *m->noted);
+	m->noted[m->nnoted++] = (uint64_t)(uint32_t)pc << 32 | (uint32_t)pos;
+	return 0;
+}
+
+int rx_in_ranges(int32_t r, const int32_t *ranges, int32_t n) {
+	int32_t lo = 0, hi = n / 2;
+	while (lo < hi) {
+		int32_t mid = (int32_t)((uint32_t)(lo + hi) >> 1);
+		if (ranges[2 * mid] <= r)
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+	return lo > 0 && r <= ranges[2 * lo - 1];
+}
+
+int rx_is_word_char(int32_t r) { return rx_in_ranges(r, rx_word_ranges, rx_nword_ranges); }
+
+int32_t rx_to_lower(int32_t r) {
+	int32_t lo = 0, hi = rx_nlower;
+	while (lo < hi) {
+		int32_t mid = (int32_t)((uint32_t)(lo + hi) >> 1);
+		const int32_t *e = &rx_lower[3 * mid];
+		if (r < e[0])
+			hi = mid;
+		else if (r > e[1])
+			lo = mid + 1;
+		else
+			return r + e[2];
+	}
+	return r;
+}
+
+int32_t rx_same(rx_m *m, int32_t n, int back, int fold, int32_t pos) {
+	int32_t from = m->regs[2 * n], to = m->regs[2 * n + 1];
+	if (from < 0)
+		return -1;
+	int32_t k = to - from, at = pos, next = pos + k;
+	if (back)
+		at = pos - k, next = pos - k;
+	if (at < 0 || at + k > m->n)
+		return -1;
+	const int32_t *t = m->text;
+	for (int32_t i = 0; i < k; i++) {
+		int32_t a = t[from + i], b = t[at + i];
+		if (a != b && !(fold && rx_to_lower(a) == rx_to_lower(b)))
+			return -1;
+	}
+	return next;
+}
+
+static int32_t prog_run(const rx_inst *code, rx_m *m, int32_t pc, int32_t pos) {
+	int32_t base = m->nstack, mark = rx_mark(m), noted = rx_enter(m);
+	const int32_t *t = m->text;
+	for (;;) {
+		if (rx_tick(m)) {
+			rx_leave(m, noted);
+			return -1;
+		}
+		const rx_inst *in = &code[pc];
+		int ok = 0;
+		switch (in->op) {
+		case RX_CHAR:
+			if (in->back) {
+				if ((ok = pos > 0 && rx_has(in->set, t[pos - 1])))
+					pos--;
+			} else if ((ok = pos < m->n && rx_has(in->set, t[pos])))
+				pos++;
+			pc++;
+			break;
+		case RX_SPLIT:
+			if (in->memo && rx_seen(m, pc, pos))
+				break;
+			rx_push(m, in->y, pos);
+			pc = in->x, ok = 1;
+			break;
+		case RX_JMP:
+			pc = in->x, ok = 1;
+			break;
+		case RX_MATCH:
+			m->nstack = base;
+			rx_leave(m, noted);
+			return pos;
+		case RX_SAVE:
+			rx_set_reg(m, in->x, pos);
+			pc++, ok = 1;
+			break;
+		case RX_CAP:
+			rx_group(m, in->x, in->y, pos);
+			pc++, ok = 1;
+			break;
+		case RX_MOVED:
+			ok = 1;
+			if (pos != m->regs[in->x])
+				pc = in->y;
+			else
+				pc++;
+			break;
+		case RX_LOOK: {
+			int32_t before = rx_mark(m);
+			int found = prog_run(code, m, in->x, pos) >= 0;
+			if (found && in->not_)
+				rx_undo(m, before);
+			pc = in->y, ok = found != in->not_;
+			break;
+		}
+		case RX_CUT: {
+			int32_t to = prog_run(code, m, in->x, pos);
+			if (to >= 0)
+				pc = in->y, pos = to, ok = 1;
+			break;
+		}
+		case RX_SAME: {
+			int32_t p = rx_same(m, in->x, in->back, in->fold, pos);
+			if (p >= 0)
+				pos = p, ok = 1;
+			pc++;
+			break;
+		}
+		case RX_AT:
+			ok = rx_at(m, in->x, pos);
+			pc++;
+			break;
+		}
+		if (ok)
+			continue;
+		if (m->nstack == base || m->slow) {
+			m->nstack = base;
+			rx_undo(m, mark);
+			rx_leave(m, noted);
+			return -1;
+		}
+		rx_branch b = rx_pop(m);
+		pc = b.pc, pos = b.pos;
+	}
+}
+
+int rx_prog_match(const rx_inst *code, rx_m *m, int32_t pos) { return prog_run(code, m, 0, pos) >= 0; }
+
+int rx_match(const rx_rule *ru, const int32_t *text, int32_t n, int32_t pos, int64_t limit, int32_t *regs, int *slow) {
+	rx_m m;
+	m_init(&m, text, n, limit);
+	m_reset(&m, ru->regs, pos);
+	int ok = ru->match(&m, pos);
+	memcpy(regs, m.regs, (size_t)ru->regs * sizeof *regs);
+	*slow = m.slow;
+	m_free(&m);
+	return ok;
+}
+
+const rx_lexer *rx_find_lexer(const char *name) {
+	for (int32_t i = 0; i < rx_nlexers; i++)
+		if (strcmp(rx_lexers[i]->name, name) == 0)
+			return rx_lexers[i];
+	return NULL;
+}
+
+/* The loop of states. */
+
+typedef struct view {
+	int32_t buf, start, end;
+} view;
+
+typedef struct callee {
+	const rx_lexer *l;
+	int32_t host;
+} callee;
+
+static void tok(rx_toks *v, int32_t type, int32_t buf, int32_t start, int32_t end) {
+	if (v->n == v->cap)
+		v->t = grow(v->t, &v->cap, sizeof *v->t);
+	rx_token *t = &v->t[v->n++];
+	t->type = type, t->buf = buf, t->start = start, t->end = end;
+}
+
+static void toks_append(rx_toks *v, const rx_toks *w) {
+	for (int32_t i = 0; i < w->n; i++)
+		tok(v, w->t[i].type, w->t[i].buf, w->t[i].start, w->t[i].end);
+}
+
+static int32_t add_buf(rx_run *r, int32_t *text, int32_t n, int owned) {
+	if (r->nbufs == r->capbufs)
+		r->bufs = grow(r->bufs, &r->capbufs, sizeof *r->bufs);
+	rx_buf *b = &r->bufs[r->nbufs];
+	b->text = text, b->n = n, b->owned = (uint8_t)owned;
+	return r->nbufs++;
+}
+
+static int32_t *new_text(int32_t n) {
+	int32_t *t = malloc((size_t)(n ? n : 1) * sizeof *t);
+	if (!t)
+		abort();
+	return t;
+}
+
+static const int32_t *text_of(rx_run *r, view v) { return r->bufs[v.buf].text + v.start; }
+
+void rx_add_values(rx_run *r, rx_toks *out, int32_t ntok, const int32_t *types, const int32_t *lens, const int32_t *text) {
+	int32_t total = 0;
+	for (int32_t i = 0; i < ntok; i++)
+		total += lens[i];
+	int32_t *t = new_text(total);
+	memcpy(t, text, (size_t)total * sizeof *t);
+	int32_t buf = add_buf(r, t, total, 1), at = 0;
+	for (int32_t i = 0; i < ntok; i++) {
+		tok(out, types[i], buf, at, at + lens[i]);
+		at += lens[i];
+	}
+}
+
+static int utf8_len(int32_t c) {
+	if (c < 0x80)
+		return 1;
+	if (c < 0x800)
+		return 2;
+	if (c < 0x10000)
+		return 3;
+	return 4;
+}
+
+/* utf8 writes text as a NUL-terminated string of its own. */
+static char *utf8(const int32_t *t, int32_t n) {
+	size_t size = 1;
+	for (int32_t i = 0; i < n; i++)
+		size += (size_t)utf8_len(t[i]);
+	char *s = malloc(size), *p = s;
+	if (!s)
+		abort();
+	for (int32_t i = 0; i < n; i++) {
+		uint32_t c = (uint32_t)t[i];
+		if (c < 0x80)
+			*p++ = (char)c;
+		else if (c < 0x800)
+			*p++ = (char)(0xC0 | c >> 6), *p++ = (char)(0x80 | (c & 0x3F));
+		else if (c < 0x10000)
+			*p++ = (char)(0xE0 | c >> 12), *p++ = (char)(0x80 | (c >> 6 & 0x3F)), *p++ = (char)(0x80 | (c & 0x3F));
+		else
+			*p++ = (char)(0xF0 | c >> 18), *p++ = (char)(0x80 | (c >> 12 & 0x3F)), *p++ = (char)(0x80 | (c >> 6 & 0x3F)), *p++ = (char)(0x80 | (c & 0x3F));
+	}
+	*p = 0;
+	return s;
+}
+
+static int find(rx_run *r, const char *name, callee *c) {
+	c->l = NULL, c->host = -1;
+	if (r->resolve)
+		return r->resolve(name, r->ctx, &c->l, &c->host);
+	c->l = rx_find_lexer(name);
+	return c->l != NULL;
+}
+
+static void tokens(rx_run *r, const rx_lexer *l, view text, int nested, rx_toks *out);
+
+/* call lexes text with c, as chroma's registry gives a lexer: a text that
+   is not nested has its line ends made \n. */
+static void call(rx_run *r, callee c, view text, int nested, rx_toks *out) {
+	int32_t n = text.end - text.start;
+	if (c.l) {
+		if (!nested) {
+			const int32_t *t = text_of(r, text);
+			int cr = 0;
+			for (int32_t i = 0; i < n && !cr; i++)
+				cr = t[i] == '\r';
+			if (cr) {
+				int32_t *u = new_text(n), k = 0;
+				for (int32_t i = 0; i < n; i++) {
+					if (t[i] == '\r' && i + 1 < n && t[i + 1] == '\n')
+						continue;
+					u[k++] = t[i] == '\r' ? '\n' : t[i];
+				}
+				text.buf = add_buf(r, u, k, 1), text.start = 0, text.end = k;
+			}
+		}
+		tokens(r, c.l, text, nested, out);
+		return;
+	}
+	if (!r->hostlex || r->hostlex(c.host, text_of(r, text), n, nested, r, out, r->ctx))
+		r->trouble = r->trouble ? r->trouble : "host";
+}
+
+static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nested, rx_toks *out);
+
+static void emit(rx_run *r, const rx_lexer *l, const rx_emitter *e, const view *groups, int32_t ngroups, rx_toks *out) {
+	switch (e->kind) {
+	case RX_TOKEN:
+		if (e->type != rx_type_ignore)
+			tok(out, e->type, groups[0].buf, groups[0].start, groups[0].end);
+		return;
+	case RX_USINGSELF:
+		lex(r, l, groups[0], e->state, 1, out);
+		return;
+	case RX_USING: {
+		callee c;
+		if (!find(r, e->name, &c)) {
+			r->trouble = "no such lexer";
+			return;
+		}
+		rx_toks sub = {0};
+		call(r, c, groups[0], 1, &sub);
+		for (int32_t i = 0; i < sub.n; i++) {
+			rx_token t = sub.t[i];
+			for (int32_t k = 0; k < e->nremap; k++)
+				if (t.type == e->remap[2 * k]) {
+					t.type = e->remap[2 * k + 1];
+					break;
+				}
+			if (t.type != rx_type_ignore)
+				tok(out, t.type, t.buf, t.start, t.end);
+		}
+		free(sub.t);
+		return;
+	}
+	}
+	if (e->nkids != ngroups - 1) {
+		tok(out, rx_type_error, groups[0].buf, groups[0].start, groups[0].end);
+		return;
+	}
+	callee sub = {0};
+	int has = 0;
+	if (e->kind == RX_USINGBYGROUP) {
+		char *name = utf8(NULL, 0);
+		if (e->lexer < ngroups) {
+			free(name);
+			view g = groups[e->lexer];
+			name = utf8(text_of(r, g), g.end - g.start);
+		}
+		has = find(r, name, &sub);
+		free(name);
+	}
+	for (int32_t i = 0; i < e->nkids && !r->trouble; i++) {
+		if (has && i == e->code - 1)
+			call(r, sub, groups[i + 1], 0, out);
+		else
+			emit(r, l, e->kids[i], &groups[i + 1], 1, out);
+	}
+}
+
+static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nested, rx_toks *out) {
+	int32_t n = text.end - text.start;
+	const int32_t *t = text_of(r, text);
+	int32_t end = n;
+	if (!nested && l->ensure_nl && !(n > 0 && t[n - 1] == '\n')) {
+		int32_t *u = new_text(n + 1);
+		memcpy(u, t, (size_t)n * sizeof *u);
+		u[n] = '\n';
+		text.buf = add_buf(r, u, n + 1, 1), text.start = 0, text.end = n + 1;
+		t = u, n++;
+	}
+	int32_t base = text.start, buf = text.buf;
+	rx_m m;
+	m_init(&m, t, n, r->limit);
+	int32_t *stack = NULL, nstack = 0, capstack = 0;
+	stack = grow(stack, &capstack, sizeof *stack);
+	stack[nstack++] = first;
+	view *groups = NULL;
+	int32_t capgroups = 0;
+	int32_t pos = 0, last = -1, stuck = 0;
+	while (pos < end && nstack > 0 && !r->trouble) {
+		if (pos != last)
+			last = pos, stuck = 0;
+		else if (++stuck >= MAX_STUCK) {
+			tok(out, rx_type_error, buf, base + pos, base + pos + 1);
+			pos++, stuck = 0;
+			continue;
+		}
+		int32_t state = stack[nstack - 1];
+		const rx_state *st = &l->states[state];
+		if (st->nrules < 0) {
+			r->trouble = "unknown state";
+			break;
+		}
+		const rx_rule *ru = NULL;
+		int matched = 0;
+		for (int32_t i = 0; i < st->nrules; i++) {
+			ru = st->rules[i];
+			m_reset(&m, ru->regs, pos);
+			matched = ru->match(&m, pos);
+			if (m.slow) {
+				if (r->nslow == r->capslow)
+					r->slow = grow(r->slow, &r->capslow, sizeof *r->slow);
+				rx_slow *s = &r->slow[r->nslow++];
+				s->lexer = l, s->state = state, s->rule = i, s->pos = pos;
+				s->buf = buf, s->start = base, s->end = base + n;
+			}
+			if (matched)
+				break;
+		}
+		if (!matched) {
+			if (t[pos] == '\n' && state != first) {
+				nstack = 0;
+				stack[nstack++] = first;
+				continue;
+			}
+			tok(out, rx_type_error, buf, base + pos, base + pos + 1);
+			pos++;
+			continue;
+		}
+		int32_t *regs = m.regs;
+		pos = regs[1];
+		int32_t depth = nstack;
+		for (int32_t i = 0; i < ru->nmoves; i++) {
+			const rx_move *mv = &ru->moves[i];
+			if (mv->check && nstack == 0) {
+				r->trouble = "pop of an empty stack";
+				break;
+			}
+			if (mv->pop > 0)
+				nstack -= mv->pop < nstack ? mv->pop : nstack;
+			else if (mv->check)
+				;
+			else {
+				if (nstack == capstack)
+					stack = grow(stack, &capstack, sizeof *stack);
+				stack[nstack++] = mv->state < 0 ? state : mv->state;
+			}
+		}
+		if (r->trouble)
+			break;
+		/* A match of nothing that leaves the state as it was would never
+		   move on, so chroma takes one character as an error. */
+		if (regs[1] == regs[0] && nstack == depth && stack[nstack - 1] == state) {
+			tok(out, rx_type_error, buf, base + pos, base + pos + 1);
+			pos++;
+		}
+		if (ru->emit) {
+			if (ru->groups > capgroups) {
+				capgroups = ru->groups;
+				groups = realloc(groups, (size_t)capgroups * sizeof *groups);
+				if (!groups)
+					abort();
+			}
+			for (int32_t i = 0; i < ru->groups; i++) {
+				groups[i].buf = buf;
+				if (regs[2 * i] >= 0)
+					groups[i].start = base + regs[2 * i], groups[i].end = base + regs[2 * i + 1];
+				else
+					groups[i].start = groups[i].end = base;
+			}
+			emit(r, l, ru->emit, groups, ru->groups, out);
+		}
+	}
+	if (!r->trouble && pos < end && nstack == 0)
+		tok(out, rx_type_error, buf, base + pos, base + end);
+	free(groups);
+	free(stack);
+	m_free(&m);
+}
+
+/* coalesce joins tokens of one type that follow each other in one
+   buffer, as chroma does before it delegates, and drops empty ones. */
+static void coalesce(rx_run *r, rx_toks *v) {
+	int32_t n = 0, bytes = 0;
+	for (int32_t i = 0; i < v->n; i++) {
+		rx_token t = v->t[i];
+		if (t.start == t.end)
+			continue;
+		int32_t tb = 0;
+		const int32_t *s = r->bufs[t.buf].text;
+		for (int32_t k = t.start; k < t.end; k++)
+			tb += utf8_len(s[k]);
+		if (n > 0) {
+			rx_token *p = &v->t[n - 1];
+			if (p->type == t.type && p->buf == t.buf && p->end == t.start && bytes < 8192) {
+				p->end = t.end;
+				bytes += tb;
+				continue;
+			}
+		}
+		v->t[n++] = t;
+		bytes = tb;
+	}
+	v->n = n;
+}
+
+static int32_t root_of(const rx_lexer *l) { return l->root; }
+
+/* tokens lexes text from the root state, through the delegate when the
+   lexer names one. */
+static void tokens(rx_run *r, const rx_lexer *l, view text, int nested, rx_toks *out) {
+	if (!l->delegate) {
+		lex(r, l, text, root_of(l), nested, out);
+		return;
+	}
+	callee root;
+	if (!find(r, l->delegate, &root)) {
+		r->trouble = "no such lexer";
+		return;
+	}
+	rx_toks lang = {0}, rest = {0};
+	lex(r, l, text, root_of(l), nested, &lang);
+	if (r->trouble)
+		goto done;
+	coalesce(r, &lang);
+	int mixed = 0;
+	int32_t total = 0;
+	for (int32_t i = 0; i < lang.n; i++) {
+		if (lang.t[i].type == rx_type_other)
+			total += lang.t[i].end - lang.t[i].start;
+		else
+			mixed = 1;
+	}
+	if (!mixed) {
+		call(r, root, text, nested, out);
+		goto done;
+	}
+	int32_t *b = new_text(total), k = 0;
+	for (int32_t i = 0; i < lang.n; i++)
+		if (lang.t[i].type == rx_type_other) {
+			const int32_t *s = r->bufs[lang.t[i].buf].text;
+			for (int32_t j = lang.t[i].start; j < lang.t[i].end; j++)
+				b[k++] = s[j];
+		}
+	view bv = {add_buf(r, b, total, 1), 0, total};
+	call(r, root, bv, nested, &rest);
+	if (r->trouble)
+		goto done;
+	coalesce(r, &rest);
+	/* Each Other token takes its types from the root lexer's tokens of
+	   the Other text, cut to its length. */
+	rx_token cur = {0}, pending = {0};
+	int32_t next = 0;
+	for (int32_t i = 0; i < lang.n; i++) {
+		rx_token t = lang.t[i];
+		if (t.type != rx_type_other) {
+			if (pending.end > pending.start) {
+				tok(out, pending.type, pending.buf, pending.start, pending.end);
+				pending.start = pending.end = 0;
+			}
+			tok(out, t.type, t.buf, t.start, t.end);
+			continue;
+		}
+		for (int32_t left = t.end - t.start; left > 0;) {
+			if (cur.end == cur.start) {
+				if (next == rest.n)
+					break;
+				cur = rest.t[next++];
+				continue;
+			}
+			int32_t n = cur.end - cur.start;
+			if (left < n)
+				n = left;
+			if (pending.end == pending.start)
+				pending = cur, pending.end = cur.start + n;
+			else
+				pending.end += n;
+			cur.start += n;
+			left -= n;
+			if (cur.end == cur.start) {
+				tok(out, pending.type, pending.buf, pending.start, pending.end);
+				pending.start = pending.end = 0;
+			}
+		}
+	}
+	if (pending.end > pending.start)
+		tok(out, pending.type, pending.buf, pending.start, pending.end);
+done:
+	free(lang.t);
+	free(rest.t);
+}
+
+int rx_tokens(rx_run *r, const rx_lexer *l, const int32_t *text, int32_t n, int nested) {
+	int32_t buf = add_buf(r, (int32_t *)text, n, 0);
+	view v = {buf, 0, n};
+	tokens(r, l, v, nested, &r->out);
+	return r->trouble ? -1 : 0;
+}
+
+void rx_run_free(rx_run *r) {
+	for (int32_t i = 0; i < r->nbufs; i++)
+		if (r->bufs[i].owned)
+			free(r->bufs[i].text);
+	free(r->bufs), free(r->slow), free(r->out.t);
+	r->bufs = NULL, r->slow = NULL, r->out.t = NULL;
+	r->nbufs = r->capbufs = r->nslow = r->capslow = 0;
+	r->out.n = r->out.cap = 0;
+}

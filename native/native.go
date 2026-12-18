@@ -1,0 +1,234 @@
+//go:build c
+
+// Package native runs the lexers reglex writes as C, from Go: the library
+// that TestWriteC builds in clexers/ with the runtime in crt/.
+package native
+
+/*
+#cgo CFLAGS: -I${SRCDIR}/../crt
+#cgo LDFLAGS: ${SRCDIR}/../clexers/libreglex.a
+#include "reglex.h"
+#include <stdlib.h>
+#include <string.h>
+
+void rx_go_setup(rx_run *r, void *ctx, int64_t limit);
+*/
+import "C"
+
+import (
+	"math"
+	"runtime/cgo"
+	"sync"
+	"unsafe"
+
+	"github.com/alecthomas/chroma/v3"
+	"github.com/unixfile/reglex/rt"
+)
+
+// Lexer is a lexer of the library.
+type Lexer struct {
+	p    *C.rx_lexer
+	Name string
+
+	once   sync.Once
+	states map[string][]*rt.Rule
+}
+
+var (
+	mu     sync.Mutex
+	byName map[string]*Lexer
+)
+
+// Get gives the lexer of that name, or nil.
+func Get(name string) *Lexer {
+	mu.Lock()
+	defer mu.Unlock()
+	if byName == nil {
+		byName = map[string]*Lexer{}
+		for _, p := range unsafe.Slice((**C.rx_lexer)(unsafe.Pointer(&C.rx_lexers)), int(C.rx_nlexers)) {
+			n := C.GoString(p.name)
+			byName[n] = &Lexer{p: p, Name: n}
+		}
+	}
+	return byName[name]
+}
+
+// Host lexes the text of a call that no lexer of the library takes.
+type Host func(text string, nested bool) []chroma.Token
+
+// Finder gives the lexer a call names: one of the library's, or a host's,
+// or neither.
+type Finder func(name string) (*Lexer, Host)
+
+// Slow is a match that ran out of steps: the rule at index Rule of State.
+type Slow struct {
+	Lexer, State string
+	Rule, Pos    int
+	Text         string
+}
+
+type call struct {
+	find     Finder
+	hosts    []Host
+	panicked any
+}
+
+//export goResolve
+func goResolve(name *C.char, ctx unsafe.Pointer, lexer **C.rx_lexer, host *C.int32_t) C.int {
+	c := (*(*cgo.Handle)(ctx)).Value().(*call)
+	l, h := c.find(C.GoString(name))
+	switch {
+	case l != nil:
+		*lexer = l.p
+	case h != nil:
+		*host = C.int32_t(len(c.hosts))
+		c.hosts = append(c.hosts, h)
+	default:
+		return 0
+	}
+	return 1
+}
+
+//export goHostLex
+func goHostLex(host C.int32_t, text *C.int32_t, n C.int32_t, nested C.int, r *C.rx_run, out *C.rx_toks, ctx unsafe.Pointer) (failed C.int) {
+	c := (*(*cgo.Handle)(ctx)).Value().(*call)
+	defer func() {
+		if e := recover(); e != nil {
+			c.panicked = e
+			failed = 1
+		}
+	}()
+	toks := c.hosts[host](runes(text, n), nested != 0)
+	if len(toks) == 0 {
+		return 0
+	}
+	types := make([]C.int32_t, len(toks))
+	lens := make([]C.int32_t, len(toks))
+	var all []rune
+	for i, t := range toks {
+		rs := []rune(t.Value)
+		types[i], lens[i] = C.int32_t(t.Type), C.int32_t(len(rs))
+		all = append(all, rs...)
+	}
+	if len(all) == 0 {
+		all = []rune{0}
+	}
+	C.rx_add_values(r, out, C.int32_t(len(toks)), &types[0], &lens[0], (*C.int32_t)(unsafe.Pointer(&all[0])))
+	return 0
+}
+
+func runes(p *C.int32_t, n C.int32_t) string {
+	if n == 0 {
+		return ""
+	}
+	return string(unsafe.Slice((*rune)(unsafe.Pointer(p)), int(n)))
+}
+
+// Tokens lexes text from the root state, as rt.Lexer's Tokens does, with
+// calls to other lexers given by find. limit bounds the steps of a match,
+// rt.MaxSteps when 0. It gives the tokens, the matches that ran out of
+// steps, and where chroma would panic, the trouble. A host's panic is
+// panicked again.
+func (l *Lexer) Tokens(text string, nested bool, limit int, find Finder) ([]chroma.Token, []Slow, string) {
+	rs := []rune(text)
+	ct := (*C.int32_t)(C.malloc(C.size_t(4 * max(len(rs), 1))))
+	defer C.free(unsafe.Pointer(ct))
+	if len(rs) > 0 {
+		copy(unsafe.Slice((*rune)(unsafe.Pointer(ct)), len(rs)), rs)
+	}
+	c := &call{find: find}
+	h := cgo.NewHandle(c)
+	defer h.Delete()
+	hp := (*cgo.Handle)(C.malloc(C.size_t(unsafe.Sizeof(h))))
+	defer C.free(unsafe.Pointer(hp))
+	*hp = h
+	lim := int64(limit)
+	if limit == math.MaxInt {
+		lim = math.MaxInt64
+	}
+	var r C.rx_run
+	C.rx_go_setup(&r, unsafe.Pointer(hp), C.int64_t(lim))
+	defer C.rx_run_free(&r)
+	rc := C.rx_tokens(&r, l.p, ct, C.int32_t(len(rs)), b2c(nested))
+	if c.panicked != nil {
+		panic(c.panicked)
+	}
+	bufs := unsafe.Slice(r.bufs, int(r.nbufs))
+	value := func(buf, start, end C.int32_t) string {
+		if end <= start {
+			return ""
+		}
+		b := bufs[buf]
+		all := unsafe.Slice((*rune)(unsafe.Pointer(b.text)), int(b.n))
+		return string(all[start:end])
+	}
+	var slow []Slow
+	for _, s := range unsafe.Slice(r.slow, int(r.nslow)) {
+		st := unsafe.Slice(s.lexer.states, int(s.lexer.nstates))
+		slow = append(slow, Slow{
+			Lexer: C.GoString(s.lexer.name), State: C.GoString(st[s.state].name),
+			Rule: int(s.rule), Pos: int(s.pos), Text: value(s.buf, s.start, s.end),
+		})
+	}
+	if rc != 0 {
+		return nil, slow, C.GoString(r.trouble)
+	}
+	toks := make([]chroma.Token, 0, int(r.out.n))
+	for _, t := range unsafe.Slice(r.out.t, int(r.out.n)) {
+		toks = append(toks, chroma.Token{Type: chroma.TokenType(t._type), Value: value(t.buf, t.start, t.end)})
+	}
+	return toks, slow, ""
+}
+
+func b2c(b bool) C.int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// States gives the lexer's rules by state, each matching through the C
+// matcher on the text of the rt.M it is given.
+func (l *Lexer) States() map[string][]*rt.Rule {
+	l.once.Do(func() {
+		l.states = map[string][]*rt.Rule{}
+		for _, s := range unsafe.Slice(l.p.states, int(l.p.nstates)) {
+			if s.nrules < 0 {
+				continue
+			}
+			var rules []*rt.Rule
+			if s.nrules > 0 {
+				for _, ru := range unsafe.Slice(s.rules, int(s.nrules)) {
+					rules = append(rules, rule(ru))
+				}
+			}
+			l.states[C.GoString(s.name)] = rules
+		}
+	})
+	return l.states
+}
+
+func rule(ru *C.rx_rule) *rt.Rule {
+	n := int(ru.regs)
+	return &rt.Rule{
+		Regs:   n,
+		Groups: int(ru.groups),
+		Match: func(m *rt.M, pos int) bool {
+			regs := make([]C.int32_t, max(n, 1))
+			var slow C.int
+			lim := int64(m.Limit)
+			text := m.Text
+			if len(text) == 0 {
+				text = []rune{0}
+			}
+			ok := C.rx_match(ru, (*C.int32_t)(unsafe.Pointer(&text[0])), C.int32_t(len(m.Text)), C.int32_t(pos), C.int64_t(lim), &regs[0], &slow) != 0
+			for i := range n {
+				m.Regs[i] = int(regs[i])
+			}
+			if slow != 0 {
+				m.SetSlow()
+			}
+			return ok
+		},
+	}
+}
