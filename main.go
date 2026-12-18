@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -19,22 +21,113 @@ var atNames = []string{"line-start", "line-end", "text-start", "text-end", "last
 const usage = `Usage:
   reglex [-C DIR] < FILE
   reglex gen [-C DIR] [--package=NAME] < FILE
-  reglex dump [-C DIR] OUT
-  reglex c [-C DIR] OUT
+  reglex dump [-C DIR] [--] OUT
+  reglex c [-C DIR] [--] OUT
   reglex -h | --help
+  reglex -V | --version
 
-Reads one of chroma's XML lexer files and prints its instructions, or
-with gen, a Go file of the lexer for package NAME [default: lexers].
-With dump, writes the instructions of every XML file in DIR to
-OUT/NAME.rlx, where NAME.xml is the XML file. With c, writes every XML
-file in DIR as C to OUT/NAME.c, with the runtime, so that OUT builds
-alone.
+Reads one of chroma's XML lexer files on stdin and prints its
+instructions, or with gen, the lexer as Go. With dump, writes the
+instructions of every XML file in DIR to OUT/NAME.rlx, where NAME.xml is
+the XML file. With c, writes every XML file in DIR as C to OUT/NAME.c,
+with the runtime, so that OUT builds alone. An import in an XML file
+names another lexer, which reglex finds in DIR.
 
 Options:
   -C DIR          Find XML files in DIR [default: .].
-  --package=NAME  Name the Go package.
+  --package=NAME  Name the Go package that gen writes [default: lexers].
   -h --help       Show this screen.
+  -V --version    Show where and from which commit reglex was built.
 `
+
+// args is a command line, parsed.
+type args struct {
+	cmd, dir, pkg, out string
+	help, version      bool
+}
+
+// parseArgs parses a command line after the program's name, as usage
+// describes it, or gives the trouble.
+func parseArgs(argv []string) (args, error) {
+	a := args{dir: ".", pkg: "lexers"}
+	var words []string
+	pkgSet := false
+	for i := 0; i < len(argv); i++ {
+		w := argv[i]
+		name, value, eq := strings.Cut(w, "=")
+		switch {
+		case w == "--":
+			words = append(words, argv[i+1:]...)
+			i = len(argv)
+		case w == "-C" || name == "--package":
+			if !eq {
+				if i+1 == len(argv) {
+					return a, fmt.Errorf("%s needs a value", name)
+				}
+				i++
+				value = argv[i]
+			}
+			if w == "-C" {
+				a.dir = value
+			} else {
+				a.pkg, pkgSet = value, true
+			}
+		case strings.HasPrefix(w, "-C"):
+			a.dir = w[2:]
+		case w == "-h" || w == "--help":
+			a.help = true
+		case w == "-V" || w == "--version":
+			a.version = true
+		case strings.HasPrefix(w, "-") && w != "-":
+			return a, fmt.Errorf("unknown flag: %s", w)
+		default:
+			words = append(words, w)
+		}
+	}
+	if a.help || a.version {
+		return a, nil
+	}
+	if len(words) > 0 && slices.Contains([]string{"gen", "dump", "c"}, words[0]) {
+		a.cmd, words = words[0], words[1:]
+	}
+	if a.cmd == "dump" || a.cmd == "c" {
+		if len(words) == 0 {
+			return a, errors.New("no directory to write to")
+		}
+		a.out, words = words[0], words[1:]
+	}
+	switch {
+	case len(words) > 0:
+		return a, fmt.Errorf("unknown argument: %s", words[0])
+	case pkgSet && a.cmd != "gen":
+		return a, errors.New("--package names the Go package, which only gen writes")
+	case a.dir == "":
+		return a, errors.New("-C needs a directory")
+	case a.pkg == "":
+		return a, errors.New("--package needs a name")
+	}
+	return a, nil
+}
+
+// versionText gives where and from which commit reglex was built, in
+// keyval.
+func versionText() string {
+	url, rev, version := "unknown", "unknown", "unknown"
+	if info, ok := debug.ReadBuildInfo(); ok {
+		if info.Main.Path != "" {
+			url = "https://" + info.Main.Path
+		}
+		if info.Main.Version != "" {
+			version = info.Main.Version
+		}
+		for _, s := range info.Settings {
+			if s.Key == "vcs.revision" {
+				rev = s.Value
+			}
+		}
+	}
+	return "url=" + url + "\nrev=" + rev + "\nversion=" + version + "\n"
+}
 
 func fatal(code syscall.Errno, format string, a ...any) {
 	report(code, format, a...)
@@ -50,49 +143,38 @@ func errnoOf(err error) syscall.Errno {
 }
 
 func main() {
-	args := os.Args[1:]
-	cmd := ""
-	if len(args) > 0 && (args[0] == "gen" || args[0] == "dump" || args[0] == "c") {
-		cmd, args = args[0], args[1:]
+	a, err := parseArgs(os.Args[1:])
+	if err != nil {
+		usageError(err.Error())
 	}
-	dir, pkg, out := ".", "lexers", ""
-	for len(args) > 0 {
-		switch a := args[0]; {
-		case a == "-C" && len(args) > 1:
-			dir, args = args[1], args[1:]
-		case cmd == "gen" && strings.HasPrefix(a, "--package="):
-			pkg = strings.TrimPrefix(a, "--package=")
-		case a == "-h" || a == "--help":
-			fmt.Print(usage)
-			return
-		case (cmd == "dump" || cmd == "c") && out == "" && !strings.HasPrefix(a, "-"):
-			out = a
-		default:
-			fmt.Fprint(os.Stderr, usage)
-			fatal(syscall.EINVAL, "unknown argument: %s", a)
-		}
-		args = args[1:]
+	switch {
+	case a.help:
+		fmt.Print(usage)
+		return
+	case a.version:
+		fmt.Print(versionText())
+		return
 	}
-	if cmd == "dump" || cmd == "c" {
-		if out == "" {
-			fmt.Fprint(os.Stderr, usage)
-			fatal(syscall.EINVAL, "no directory to write to")
-		}
+	if a.cmd == "dump" || a.cmd == "c" {
 		all := dumpAll
-		if cmd == "c" {
+		if a.cmd == "c" {
 			all = cAll
 		}
-		if code := all(dir, out); code != 0 {
+		if code := all(a.dir, a.out); code != 0 {
 			os.Exit(int(code))
 		}
 		return
 	}
-	l, err := readLexer(os.Stdin, dirImporter(dir))
+	// reglex would wait on a terminal for input never meant for it.
+	if isTerminal(os.Stdin) {
+		usageError("no XML file on stdin: pipe one in, eg reglex < go.xml")
+	}
+	l, err := readLexer(os.Stdin, dirImporter(a.dir))
 	if err != nil {
 		fatal(syscall.EINVAL, "%v", err)
 	}
-	if cmd == "gen" {
-		src, err := writeGo(l, pkg)
+	if a.cmd == "gen" {
+		src, err := writeGo(l, a.pkg)
 		if err != nil {
 			fatal(syscall.EINVAL, "%v", err)
 		}
@@ -165,6 +247,24 @@ func cAll(dir, out string) syscall.Errno {
 		return errnoOf(err)
 	}
 	return code
+}
+
+// usageError reports msg as E22, prints the usage text and exits.
+func usageError(msg string) {
+	report(syscall.EINVAL, "%s", msg)
+	fmt.Fprint(os.Stderr, usage)
+	os.Exit(int(syscall.EINVAL))
+}
+
+// isTerminal reports whether f is a character device other than
+// /dev/null, eg a terminal.
+func isTerminal(f *os.File) bool {
+	fi, err := f.Stat()
+	if err != nil || fi.Mode()&os.ModeCharDevice == 0 {
+		return false
+	}
+	null, err := os.Stat(os.DevNull)
+	return err != nil || !os.SameFile(fi, null)
 }
 
 func report(errno syscall.Errno, format string, a ...any) {

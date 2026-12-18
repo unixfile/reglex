@@ -1,0 +1,113 @@
+package main
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestParseArgs(t *testing.T) {
+	for _, tc := range []struct {
+		line string
+		want args
+	}{
+		{"", args{dir: ".", pkg: "lexers"}},
+		{"-C x", args{dir: "x", pkg: "lexers"}},
+		{"-Cx", args{dir: "x", pkg: "lexers"}},
+		{"gen --package=p -C x", args{cmd: "gen", dir: "x", pkg: "p"}},
+		{"gen --package p", args{cmd: "gen", dir: ".", pkg: "p"}},
+		{"-C x gen", args{cmd: "gen", dir: "x", pkg: "lexers"}},
+		{"dump out", args{cmd: "dump", dir: ".", pkg: "lexers", out: "out"}},
+		{"c -C x -- -out", args{cmd: "c", dir: "x", pkg: "lexers", out: "-out"}},
+		{"-h", args{dir: ".", pkg: "lexers", help: true}},
+		{"dump --help", args{dir: ".", pkg: "lexers", help: true}},
+		{"--version", args{dir: ".", pkg: "lexers", version: true}},
+	} {
+		got, err := parseArgs(strings.Fields(tc.line))
+		if err != nil {
+			t.Errorf("%q: %v", tc.line, err)
+		} else if got != tc.want {
+			t.Errorf("%q: got %+v, want %+v", tc.line, got, tc.want)
+		}
+	}
+}
+
+func TestParseArgsFails(t *testing.T) {
+	for _, tc := range []struct{ line, want string }{
+		{"-x", "unknown flag: -x"},
+		{"-status", "unknown flag: -status"},
+		{"-C", "-C needs a value"},
+		{"gen --package", "--package needs a value"},
+		{"gen --package=", "--package needs a name"},
+		{"--package=p", "--package names the Go package, which only gen writes"},
+		{"dump", "no directory to write to"},
+		{"dump a b", "unknown argument: b"},
+		{"gen out", "unknown argument: out"},
+		{"lex", "unknown argument: lex"},
+	} {
+		_, err := parseArgs(strings.Fields(tc.line))
+		if err == nil || err.Error() != tc.want {
+			t.Errorf("%q: got %v, want %s", tc.line, err, tc.want)
+		}
+	}
+}
+
+// TestUsageIsDocopt checks the help with docopt-ng, and that it accepts
+// the command lines reglex takes. docopt cannot say that FILE comes on
+// stdin, so the check drops "< FILE".
+func TestUsageIsDocopt(t *testing.T) {
+	uv, err := exec.LookPath("uv")
+	if err != nil {
+		t.Skip("uv is not installed")
+	}
+	path := filepath.Join(t.TempDir(), "usage")
+	if err := os.WriteFile(path, []byte(strings.ReplaceAll(usage, " < FILE", "")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(uv, "run", "--quiet", "--script", "testdata/docopt-check.py", path)
+	cmd.Stdin = strings.NewReader("\n-C x\ngen\ngen --package=p -C x\ngen --package p\ndump out\nc -C x -- -out\n-h\n--help\n-V\n--version\n")
+	out, err := cmd.CombinedOutput()
+	var ee *exec.ExitError
+	switch {
+	case err == nil:
+	case errors.As(err, &ee) && ee.ExitCode() == 22:
+		t.Errorf("docopt-ng:\n%s", out)
+	default:
+		t.Skipf("uv could not run docopt-ng: %v\n%s", err, out)
+	}
+}
+
+func TestIsTerminal(t *testing.T) {
+	null, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer null.Close()
+	file, err := os.Open("main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	defer w.Close()
+	for _, f := range []*os.File{null, file, r} {
+		if isTerminal(f) {
+			t.Errorf("%s is a terminal", f.Name())
+		}
+	}
+	pty, err := os.OpenFile("/dev/ptmx", os.O_RDWR, 0)
+	if err != nil {
+		t.Skipf("no pty: %v", err)
+	}
+	defer pty.Close()
+	if !isTerminal(pty) {
+		t.Error("/dev/ptmx is not a terminal")
+	}
+}

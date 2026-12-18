@@ -17,6 +17,33 @@ A match that has taken 10,000 steps starts to remember where it has failed. regl
 
 ## Run
 
+`reglex -h` prints:
+
+```
+Usage:
+  reglex [-C DIR] < FILE
+  reglex gen [-C DIR] [--package=NAME] < FILE
+  reglex dump [-C DIR] [--] OUT
+  reglex c [-C DIR] [--] OUT
+  reglex -h | --help
+  reglex -V | --version
+
+Reads one of chroma's XML lexer files on stdin and prints its
+instructions, or with gen, the lexer as Go. With dump, writes the
+instructions of every XML file in DIR to OUT/NAME.rlx, where NAME.xml is
+the XML file. With c, writes every XML file in DIR as C to OUT/NAME.c,
+with the runtime, so that OUT builds alone. An import in an XML file
+names another lexer, which reglex finds in DIR.
+
+Options:
+  -C DIR          Find XML files in DIR [default: .].
+  --package=NAME  Name the Go package that gen writes [default: lexers].
+  -h --help       Show this screen.
+  -V --version    Show where and from which commit reglex was built.
+```
+
+A test parses the help with docopt-ng, the maintained Python docopt parser, run through `uv`. It skips when `uv` is missing.
+
 ```
 go run . -C DIR < blade.xml
 go run . gen -C DIR < blade.xml > blade.go
