@@ -217,13 +217,30 @@ func rule(ru *C.rx_rule) *rt.Rule {
 			regs := make([]C.int32_t, max(n, 1))
 			var slow C.int
 			lim := int64(m.Limit)
-			text := m.Text
+			// The C matcher counts characters, rt counts bytes.
+			var text []rune
+			var at []int
+			start := 0
+			for b, r := range m.Text {
+				if b == pos {
+					start = len(text)
+				}
+				text = append(text, r)
+				at = append(at, b)
+			}
+			if pos == len(m.Text) {
+				start = len(text)
+			}
+			at = append(at, len(m.Text))
+			size := len(text)
 			if len(text) == 0 {
 				text = []rune{0}
 			}
-			ok := C.rx_match(ru, (*C.int32_t)(unsafe.Pointer(&text[0])), C.int32_t(len(m.Text)), C.int32_t(pos), C.int64_t(lim), &regs[0], &slow) != 0
+			ok := C.rx_match(ru, (*C.int32_t)(unsafe.Pointer(&text[0])), C.int32_t(size), C.int32_t(start), C.int64_t(lim), &regs[0], &slow) != 0
 			for i := range n {
-				m.Regs[i] = int(regs[i])
+				if m.Regs[i] = int(regs[i]); regs[i] >= 0 {
+					m.Regs[i] = at[regs[i]]
+				}
 			}
 			if slow != 0 {
 				m.SetSlow()

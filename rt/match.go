@@ -2,7 +2,11 @@
 // and the state a rule's matcher works in.
 package rt
 
-import "unicode"
+import (
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
 
 // MaxSteps bounds one match by default, where chroma allows 2 s.
 const MaxSteps = 5_000_000
@@ -14,9 +18,10 @@ type Branch struct{ PC, Pos, Trail int }
 type change struct{ reg, old int }
 
 // M is what a matcher works on: the text, the position the rule starts
-// at, and the registers of its groups and saves.
+// at, and the registers of its groups and saves. The text is valid UTF-8,
+// and positions are in bytes, each at the start of a character.
 type M struct {
-	Text  []rune
+	Text  string
 	Start int
 	Regs  []int
 	Stack []Branch
@@ -32,9 +37,21 @@ type M struct {
 func (m *M) Reset(n, pos int) {
 	m.Start, m.steps, m.slow = pos, 0, false
 	m.Stack, m.trail = m.Stack[:0], m.trail[:0]
-	m.Regs = m.Regs[:0]
-	for range n {
-		m.Regs = append(m.Regs, -1)
+	if cap(m.Regs) < n {
+		m.Regs = make([]int, n, 2*n)
+	}
+	m.Regs = m.Regs[:n]
+	for i := copy(m.Regs, unset[:]); i < n; i++ {
+		m.Regs[i] = -1
+	}
+}
+
+// unset is a row of registers that are not set, which Reset copies.
+var unset [64]int
+
+func init() {
+	for i := range unset {
+		unset[i] = -1
 	}
 }
 
@@ -137,27 +154,52 @@ func (m *M) Undo(to int) {
 	m.trail = m.trail[:to]
 }
 
-// Same matches the text of group n again at pos, leftwards if back.
+// Same matches the text of group n again at pos, leftwards if back. A
+// group of k characters matches k characters, compared one by one.
 func (m *M) Same(n int, back, fold bool, pos int) (int, bool) {
 	from, to := m.Regs[2*n], m.Regs[2*n+1]
 	if from < 0 {
 		return pos, false
 	}
-	k := to - from
-	at, next := pos, pos+k
-	if back {
-		at, next = pos-k, pos-k
-	}
-	if at < 0 || at+k > len(m.Text) {
-		return pos, false
-	}
-	for i := range k {
-		a, b := m.Text[from+i], m.Text[at+i]
-		if a != b && !(fold && unicode.ToLower(a) == unicode.ToLower(b)) {
+	t, g := m.Text, m.Text[from:to]
+	if !fold {
+		k := len(g)
+		if back {
+			if pos-k < 0 || t[pos-k:pos] != g {
+				return pos, false
+			}
+			return pos - k, true
+		}
+		if !strings.HasPrefix(t[pos:], g) {
 			return pos, false
 		}
+		return pos + k, true
 	}
-	return next, true
+	at := pos
+	if back {
+		for range utf8.RuneCountInString(g) {
+			if at == 0 {
+				return pos, false
+			}
+			_, size := utf8.DecodeLastRuneInString(t[:at])
+			at -= size
+		}
+	}
+	i := at
+	for _, a := range g {
+		if i >= len(t) {
+			return pos, false
+		}
+		b, size := utf8.DecodeRuneInString(t[i:])
+		if a != b && unicode.ToLower(a) != unicode.ToLower(b) {
+			return pos, false
+		}
+		i += size
+	}
+	if back {
+		return at, true
+	}
+	return i, true
 }
 
 // Places for At.
@@ -189,16 +231,45 @@ func (m *M) At(where, pos int) bool {
 	case RuleStart:
 		return pos == m.Start
 	}
-	edge := (pos > 0 && IsWordChar(t[pos-1])) != (pos < len(t) && IsWordChar(t[pos]))
+	prev, _ := m.Before(pos)
+	edge := IsWordChar(prev) != IsWordChar(m.Next(pos))
 	return edge == (where == WordEdge)
 }
 
 // Next is the character at pos, or -1 past the end.
 func (m *M) Next(pos int) rune {
 	if pos < len(m.Text) {
-		return m.Text[pos]
+		if c := m.Text[pos]; c < utf8.RuneSelf {
+			return rune(c)
+		}
+		r, _ := utf8.DecodeRuneInString(m.Text[pos:])
+		return r
 	}
 	return -1
+}
+
+// Char is the character at pos and its length in bytes, or -1 and 0
+// past the end.
+func (m *M) Char(pos int) (rune, int) {
+	if pos < len(m.Text) {
+		if c := m.Text[pos]; c < utf8.RuneSelf {
+			return rune(c), 1
+		}
+		return utf8.DecodeRuneInString(m.Text[pos:])
+	}
+	return -1, 0
+}
+
+// Before is the character that ends at pos and its length in bytes, or
+// -1 and 0 at the start.
+func (m *M) Before(pos int) (rune, int) {
+	if pos > 0 {
+		if c := m.Text[pos-1]; c < utf8.RuneSelf {
+			return rune(c), 1
+		}
+		return utf8.DecodeLastRuneInString(m.Text[:pos])
+	}
+	return -1, 0
 }
 
 // InRanges reports whether r lies in one of the ranges, given as sorted
@@ -216,8 +287,11 @@ func InRanges(r rune, ranges []rune) bool {
 	return lo > 0 && r <= ranges[2*lo-1]
 }
 
-// IsWordChar is regexp2's test for \w and \b.
+// IsWordChar is regexp2's test for \w and \b. It is false for -1.
 func IsWordChar(r rune) bool {
+	if r < utf8.RuneSelf {
+		return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_'
+	}
 	return unicode.In(r, unicode.L, unicode.Mn, unicode.Nd, unicode.Pc) || r == '\u200D' || r == '\u200C'
 }
 
@@ -236,14 +310,11 @@ func (s *Set) Has(r rune) bool {
 	return r >= 0 && InRanges(r, s.Ranges)
 }
 
-// Lit reports whether the text at pos starts with s.
-func (m *M) Lit(pos int, s string) bool {
-	t := m.Text
-	for _, r := range s {
-		if pos >= len(t) || t[pos] != r {
-			return false
-		}
-		pos++
-	}
-	return true
+// HasByte reports whether the character that starts with byte c is in
+// s, for a set without characters past ASCII.
+func (s *Set) HasByte(c byte) bool {
+	return c < utf8.RuneSelf && s.ASCII[c>>6]&(1<<(c&63)) != 0
 }
+
+// Lit reports whether the text at pos starts with s.
+func (m *M) Lit(pos int, s string) bool { return strings.HasPrefix(m.Text[pos:], s) }

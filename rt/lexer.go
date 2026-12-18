@@ -3,6 +3,8 @@ package rt
 import (
 	"iter"
 	"strings"
+	"sync"
+	"unicode/utf8"
 
 	"github.com/alecthomas/chroma/v3"
 )
@@ -21,6 +23,8 @@ type Lexer struct {
 
 	registry *chroma.LexerRegistry
 	analyser func(text string) float32
+	once     sync.Once
+	compiled *compiled
 }
 
 // Callee lexes the text of a group for another lexer.
@@ -37,6 +41,9 @@ type Rule struct {
 	Groups int
 	Moves  []Move
 	Emit   *Emitter
+	// First holds every character a match can start with, or is nil when
+	// that is not known. The loop tries the rule only before one of them.
+	First *Set
 }
 
 // Move changes the stack of states: it pushes State, pushes the state
@@ -198,86 +205,101 @@ func Coalesce(toks []chroma.Token) []chroma.Token {
 // Lex gives the tokens of text as chroma's loop does. It panics with a
 // Trouble where chroma panics.
 func (l *Lexer) Lex(r *Run, text, first string, nested bool) (out []chroma.Token) {
+	c := l.compile()
 	added := !nested && l.EnsureNL && !strings.HasSuffix(text, "\n")
 	if added {
 		text += "\n"
 	}
-	t := []rune(text)
+	// regexp2 reads the text as characters, each byte of bad UTF-8 as
+	// U+FFFD, so the tokens hold U+FFFD there too.
+	if !utf8.ValidString(text) {
+		text = string([]rune(text))
+	}
+	t := text
 	end := len(t)
 	if added {
 		end--
 	}
 	m := &M{Text: t, Limit: r.Limit}
-	stack := []string{first}
+	top, ok := c.index[first]
+	if !ok {
+		top = moveUnknown
+	}
+	stack := []int{top}
+	var groups []string
 	pos, last, stuck := 0, -1, 0
 	for pos < end && len(stack) > 0 {
 		if pos != last {
 			last, stuck = pos, 0
 		} else if stuck++; stuck >= maxStuck {
-			out = append(out, chroma.Token{Type: chroma.Error, Value: string(t[pos])})
-			pos, stuck = pos+1, 0
+			_, n := m.Char(pos)
+			out = append(out, chroma.Token{Type: chroma.Error, Value: t[pos : pos+n]})
+			pos, stuck = pos+n, 0
 			continue
 		}
 		state := stack[len(stack)-1]
-		rules, ok := l.States[state]
-		if !ok {
+		if state < 0 {
 			panic(Trouble("unknown state"))
 		}
-		var ru *Rule
+		var ru *crule
 		matched := false
-		for _, ru = range rules {
+		next, size := m.Char(pos)
+		for _, ru = range c.states[state].candidates(next) {
 			m.Reset(ru.Regs, pos)
 			matched = ru.Match(m, pos)
-			if m.Slow() {
-				r.Slow = append(r.Slow, Slow{l.Name, state, ru.Pattern, text, pos})
+			if m.slow {
+				r.Slow = append(r.Slow, Slow{l.Name, c.names[state], ru.Pattern, text, pos})
 			}
 			if matched {
 				break
 			}
 		}
 		if !matched {
-			if t[pos] == '\n' && state != first {
-				stack = []string{first}
+			if next == '\n' && state != top {
+				stack = append(stack[:0], top)
 				continue
 			}
-			out = append(out, chroma.Token{Type: chroma.Error, Value: string(t[pos])})
-			pos++
+			out = append(out, chroma.Token{Type: chroma.Error, Value: t[pos : pos+size]})
+			pos += size
 			continue
 		}
 		regs := m.Regs
 		pos = regs[1]
 		depth := len(stack)
-		for _, mv := range ru.Moves {
+		for _, mv := range ru.moves {
 			switch {
-			case mv.Check && len(stack) == 0:
+			case mv.check && len(stack) == 0:
 				panic(Trouble("pop of an empty stack"))
-			case mv.Pop > 0:
-				stack = stack[:len(stack)-min(mv.Pop, len(stack))]
-			case mv.Check:
-			case mv.State == "":
+			case mv.pop > 0:
+				stack = stack[:len(stack)-min(mv.pop, len(stack))]
+			case mv.check:
+			case mv.state == moveSame:
 				stack = append(stack, state)
 			default:
-				stack = append(stack, mv.State)
+				stack = append(stack, mv.state)
 			}
 		}
 		// A match of nothing that leaves the state as it was would never
 		// move on, so chroma takes one character as an error.
 		if regs[1] == regs[0] && len(stack) == depth && stack[len(stack)-1] == state {
-			out = append(out, chroma.Token{Type: chroma.Error, Value: string(t[pos])})
-			pos++
+			_, n := m.Char(pos)
+			out = append(out, chroma.Token{Type: chroma.Error, Value: t[pos : pos+n]})
+			pos += n
 		}
 		if ru.Emit != nil {
-			groups := make([]string, ru.Groups)
-			for i := range groups {
+			groups = groups[:0]
+			for i := range ru.Groups {
+				g := ""
 				if regs[2*i] >= 0 {
-					groups[i] = string(t[regs[2*i]:regs[2*i+1]])
+					g = t[regs[2*i]:regs[2*i+1]]
 				}
+				groups = append(groups, g)
 			}
 			out = l.emit(r, out, ru.Emit, groups)
 		}
 	}
 	if pos < end && len(stack) == 0 {
-		out = append(out, chroma.Token{Type: chroma.Error, Value: string(t[pos:end])})
+		out = append(out, chroma.Token{Type: chroma.Error, Value: t[pos:end]})
 	}
 	return out
 }

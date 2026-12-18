@@ -152,6 +152,9 @@ func writeGo(l *lexer, pkg string) ([]byte, error) {
 			}
 			w.WriteString("},\n")
 		}
+		if f := first(ru.prog, 0); f != nil {
+			fmt.Fprintf(w, "\tFirst: %s,\n", g.set(f))
+		}
 		if ru.emit != nil {
 			w.WriteString("\tEmit: ")
 			writeEmitter(w, ru.emit)
@@ -230,6 +233,18 @@ func (g *generator) test(s *runeSet, c string) string {
 		g.defs.WriteString("}\n")
 	}
 	return name + ".Has(" + c + ")"
+}
+
+// byteTest gives the Go test of byte b, the first byte of a character,
+// in s, a set without characters past ASCII.
+func (g *generator) byteTest(s *runeSet, b string) string {
+	if s.empty() {
+		return "false"
+	}
+	if s.chars() != nil {
+		return g.test(s, b)
+	}
+	return g.set(s) + ".HasByte(" + b + ")"
 }
 
 // firstCap bounds the instructions first looks through.
@@ -446,6 +461,8 @@ func (g *generator) entry(name string, p *prog, e int) {
 		in := &p.code[pc]
 		return in.op == opChar && !in.back
 	}
+	// A set without characters past ASCII is tested on one byte.
+	asciiOnly := func(pc int) bool { return len(p.code[pc].class.runes().ranges) == 0 }
 	literal := func(pc int) bool {
 		in := &p.code[pc]
 		return forward(pc) && in.set == nil && in.named == nil && !in.other && in.ch >= 0
@@ -455,25 +472,36 @@ func (g *generator) entry(name string, p *prog, e int) {
 		fmt.Fprintf(&body, "L%d:\n", pc)
 		in := &p.code[pc]
 		// A run of characters is one test.
+		// A run of literal characters, or of sets without characters past
+		// ASCII, is one test.
 		if n := 1; forward(pc) {
-			for i+n < len(pcs) && pcs[i+n] == pc+n && forward(pc+n) && !targets[pc+n] {
+			kind := func(pc int) int {
+				switch {
+				case literal(pc):
+					return 1
+				case asciiOnly(pc):
+					return 2
+				}
+				return 0
+			}
+			k0 := kind(pc)
+			for k0 != 0 && i+n < len(pcs) && pcs[i+n] == pc+n && forward(pc+n) && !targets[pc+n] && kind(pc+n) == k0 {
 				n++
 			}
 			if n > 1 {
-				lit := true
 				var tests []string
 				var chars []rune
 				for k := range n {
-					lit = lit && literal(pc+k)
 					chars = append(chars, p.code[pc+k].ch)
-					tests = append(tests, g.test(p.code[pc+k].class.runes(), fmt.Sprintf("t[pos+%d]", k)))
+					tests = append(tests, g.byteTest(p.code[pc+k].class.runes(), fmt.Sprintf("t[pos+%d]", k)))
 				}
-				if lit {
+				if k0 == 1 {
 					fmt.Fprintf(&body, "if !m.Lit(pos, %q) {\ngoto fail\n}\n", string(chars))
+					fmt.Fprintf(&body, "pos += %d\n", len(string(chars)))
 				} else {
 					fmt.Fprintf(&body, "if pos+%d > len(t) || !(%s) {\ngoto fail\n}\n", n, strings.Join(tests, " && "))
+					fmt.Fprintf(&body, "pos += %d\n", n)
 				}
-				fmt.Fprintf(&body, "pos += %d\n", n)
 				i += n - 1
 				jump(pcs[i], pcs[i]+1)
 				continue
@@ -482,10 +510,17 @@ func (g *generator) entry(name string, p *prog, e int) {
 		switch in.op {
 		case opChar:
 			s := in.class.runes()
-			if in.back {
-				fmt.Fprintf(&body, "if pos == 0 || !%s {\ngoto fail\n}\npos--\n", g.test(s, "t[pos-1]"))
-			} else {
-				fmt.Fprintf(&body, "if pos >= len(t) || !%s {\ngoto fail\n}\npos++\n", g.test(s, "t[pos]"))
+			switch {
+			case len(s.ranges) == 0 && in.back:
+				fmt.Fprintf(&body, "if pos == 0 || !%s {\ngoto fail\n}\npos--\n", g.byteTest(s, "t[pos-1]"))
+			case len(s.ranges) == 0:
+				fmt.Fprintf(&body, "if pos >= len(t) || !%s {\ngoto fail\n}\npos++\n", g.byteTest(s, "t[pos]"))
+			case in.back:
+				usesC = true
+				fmt.Fprintf(&body, "if c, n = m.Before(pos); n == 0 || !%s {\ngoto fail\n}\npos -= n\n", g.test(s, "c"))
+			default:
+				usesC = true
+				fmt.Fprintf(&body, "if c, n = m.Char(pos); n == 0 || !%s {\ngoto fail\n}\npos += n\n", g.test(s, "c"))
 			}
 			jump(pc, pc+1)
 		case opSplit:
@@ -566,7 +601,7 @@ func (g *generator) entry(name string, p *prog, e int) {
 		w.WriteString("defer m.Leave(m.Enter())\n")
 	}
 	if usesC {
-		w.WriteString("var c rune\n")
+		w.WriteString("var c rune\nvar n int\n_ = n\n")
 	}
 	if usesTo {
 		w.WriteString("var to int\n")

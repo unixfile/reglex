@@ -442,8 +442,9 @@ func TestRules(t *testing.T) {
 	matches, rules, slowMine, slowRef := 0, 0, 0, 0
 	bad := map[string]string{}
 	each(pairs, func(p *pair) {
-		text := []rune(lf(strings.Join(p.texts, "\n")))
-		text = append(text[:min(len(text), 1500):min(len(text), 1500)], []rune(odd)...)
+		runes := []rune(lf(strings.Join(p.texts, "\n")))
+		runes = append(runes[:min(len(runes), 1500):min(len(runes), 1500)], []rune(odd)...)
+		text := string(runes)
 		seen := map[string]bool{}
 		m := &rt.M{Text: text}
 		for state, rs := range p.mine.states {
@@ -457,7 +458,7 @@ func TestRules(t *testing.T) {
 				re := regexp2.MustCompile(ru.pattern, regexp2.OptionMaxBacktrackingStackSize(-1))
 				re.MatchTimeout = 250 * time.Millisecond
 				sm, sr, problem := 0, 0, ""
-				for pos := range text {
+				for i, pos := range starts(text) {
 					m.Reset(match.Regs, pos)
 					var regs []int
 					if match.Match(m, pos) {
@@ -472,26 +473,26 @@ func TestRules(t *testing.T) {
 						got = ""
 						for i := 0; i < len(regs); i += 2 {
 							if regs[i] >= 0 {
-								got += fmt.Sprintf("%q ", string(text[regs[i]:regs[i+1]]))
+								got += fmt.Sprintf("%q ", text[regs[i]:regs[i+1]])
 							} else {
 								got += `"" `
 							}
 						}
 					}
 					want := "none"
-					mt, err := re.FindRunesMatchStartingAt(text, pos)
+					mt, err := re.FindRunesMatchStartingAt(runes, i)
 					if err != nil {
 						sr++
 						break
 					}
-					if mt != nil && mt.RuneIndex == pos {
+					if mt != nil && mt.RuneIndex == i {
 						want = ""
 						for _, g := range mt.Groups() {
 							want += fmt.Sprintf("%q ", g.String())
 						}
 					}
 					if got != want && problem == "" {
-						problem = fmt.Sprintf("%s: %.200s\n    at %.40q: got %.200s, want %.200s", state, ru.pattern, string(text[pos:]), got, want)
+						problem = fmt.Sprintf("%s: %.200s\n    at %.40q: got %.200s, want %.200s", state, ru.pattern, text[pos:], got, want)
 					}
 				}
 				mu.Lock()
@@ -517,4 +518,13 @@ func TestRules(t *testing.T) {
 	if len(bad) > 0 {
 		t.Errorf("%d rules differ", len(bad))
 	}
+}
+
+// starts gives the byte offset of each character of text, in order.
+func starts(text string) []int {
+	out := make([]int, 0, len(text))
+	for pos := range text {
+		out = append(out, pos)
+	}
+	return out
 }

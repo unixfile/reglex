@@ -58,10 +58,11 @@ func TestDepartures(t *testing.T) {
 		theirs.MatchTimeout = 100 * time.Millisecond
 		positions, matches, gaveUp, slow := 0, 0, 0, 0
 		for _, x := range texts {
-			text := []rune(lf(x))
+			runes := []rune(lf(x))
+			text := string(runes)
 			m := &rt.M{Text: text}
-			for pos := range text {
-				a, err := theirs.FindRunesMatchStartingAt(text, pos)
+			for i, pos := range starts(text) {
+				a, err := theirs.FindRunesMatchStartingAt(runes, i)
 				if err != nil {
 					gaveUp++
 					continue
@@ -73,7 +74,7 @@ func TestDepartures(t *testing.T) {
 					continue
 				}
 				positions++
-				got, want := "", groupsOf(a, pos, d.groups)
+				got, want := "", groupsOf(a, i, d.groups)
 				if ok {
 					got = regsOf(m, d.groups)
 				}
@@ -109,7 +110,7 @@ func regsOf(m *rt.M, n int) string {
 		if from < 0 {
 			from, to = 0, 0
 		}
-		s += fmt.Sprintf("%q ", string(m.Text[from:to]))
+		s += fmt.Sprintf("%q ", m.Text[from:to])
 	}
 	return s
 }
@@ -167,7 +168,7 @@ func TestDepartureTime(t *testing.T) {
 			t.Errorf("%v: no rule has the departure", d.lexers)
 			continue
 		}
-		m := &rt.M{Text: []rune(w(2000))}
+		m := &rt.M{Text: w(2000)}
 		m.Reset(ru.Regs, 0)
 		start := time.Now()
 		ru.Match(m, 0)

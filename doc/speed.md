@@ -36,3 +36,47 @@ These are medians of five runs on 2026-12-18, on the performance cores of a Core
 
 
 The memory of failed splits, described in the README, came after these runs. On the same machine it left the instructions at 0.97 to 1.03 times these times and the generated lexers at 0.99 to 1.11, median 1.03. Long matches pay more: `TestCross`, which runs a match without a bound on its steps where chroma gives up, took 442 s on the instructions against 331 s before, and 49 s on the generated lexers against 45 s.
+
+## Making the generated lexers faster
+
+The columns below time the generated lexers alone, in µs a line, on the same machine, pinned the same way, as medians of five runs of `BenchmarkFiles`. The first is master at 968a754, with the memory of failed splits.
+
+| Language | 968a754 | Rules by next character | Bytes |
+|---|---|---|---|
+| Bash | 2.20 | 1.53 | 1.18 |
+| C | 4.17 | 2.76 | 2.69 |
+| C# | 1.73 | 1.32 | 1.08 |
+| C++ | 5.17 | 2.91 | 2.70 |
+| CSS | 5.42 | 4.77 | 4.92 |
+| Docker | 2.99 | 2.24 | 1.83 |
+| Go | 2.45 | 1.42 | 1.21 |
+| HTML | 2.52 | 2.19 | 1.76 |
+| Java | 2.20 | 1.33 | 1.18 |
+| JavaScript | 1.54 | 1.15 | 1.01 |
+| JSON | 1.35 | 1.16 | 0.95 |
+| Kotlin | 2.76 | 1.89 | 1.64 |
+| Lua | 1.88 | 1.42 | 1.22 |
+| Makefile | 2.72 | 2.06 | 1.65 |
+| Markdown | 13.0 | 5.28 | 4.90 |
+| MySQL | 3.06 | 2.45 | 2.06 |
+| Nix | 4.20 | 3.08 | 2.71 |
+| PHP | 1.52 | 0.95 | 0.77 |
+| Python | 4.70 | 2.37 | 2.16 |
+| Ruby | 6.07 | 3.12 | 2.90 |
+| Rust | 2.89 | 1.47 | 1.20 |
+| TOML | 1.38 | 1.10 | 0.95 |
+| TypeScript | 2.18 | 1.55 | 1.38 |
+| XML | 0.53 | 0.52 | 0.40 |
+| YAML | 0.88 | 0.77 | 0.66 |
+
+### Where the time went at 968a754
+
+A CPU profile of `BenchmarkFiles` on Python, Markdown and Ruby put 27% to 36% of the time in `M.Reset`. The loop tried every rule of the state at each position, and each try reset the rule's registers one by one before the rule's first test failed. Python's root state has 53 rules. CSS spent half its time in `Prog.run`: its long word lists run as instructions. The rest went to garbage collection, the `[]rune` copy of the text, a `string` copy of each group and the lookup of the state by name.
+
+### Rules by next character
+
+Each state keeps, for each ASCII character and for the rest, the list of its rules whose first character can be that one. A rule whose first character is not known is in every list. The loop tries only the list for the next character. States are numbered, so the stack holds numbers and a move needs no map. Reset copies the registers from a row of -1.
+
+### Bytes
+
+The text stays a string, and a position counts bytes. A group's text is a slice of it, with no copy. A test of a set without characters past ASCII reads one byte; any other test decodes the character there. Text that is not valid UTF-8 is first turned into characters and back, as regexp2 reads it, so each bad byte gives U+FFFD in the tokens, as in chroma.

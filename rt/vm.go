@@ -41,7 +41,6 @@ func (p *Prog) Match(m *M, pos int) bool {
 func (p *Prog) run(m *M, pc, pos int) (int, bool) {
 	base, mark := len(m.Stack), m.Mark()
 	noted := m.Enter()
-	t := m.Text
 	for {
 		if m.Tick() {
 			m.Leave(noted)
@@ -52,11 +51,15 @@ func (p *Prog) run(m *M, pc, pos int) (int, bool) {
 		switch in.Op {
 		case OpChar:
 			if in.Back {
-				if ok = pos > 0 && in.Set.Has(t[pos-1]); ok {
-					pos--
+				c, n := m.Before(pos)
+				if ok = n > 0 && in.Set.Has(c); ok {
+					pos -= n
 				}
-			} else if ok = pos < len(t) && in.Set.Has(t[pos]); ok {
-				pos++
+			} else {
+				c, n := m.Char(pos)
+				if ok = n > 0 && in.Set.Has(c); ok {
+					pos += n
+				}
 			}
 			pc++
 		case OpSplit:
