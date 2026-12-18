@@ -65,6 +65,9 @@ var load = sync.OnceValues(func() ([]*pair, []sample) {
 			fmt.Printf("%s: not translated: %v\n", filepath.Base(f), err)
 			continue
 		}
+		if os.Getenv("REGLEX_PARSED") != "" {
+			mine = reparse(mine)
+		}
 		ref := chroma.MustNewXMLLexer(os.DirFS(dir), "embedded/"+filepath.Base(f))
 		ref.SetRegistry(lexers.GlobalLexerRegistry)
 		p := &pair{file: strings.TrimSuffix(filepath.Base(f), ".xml"), mine: mine, vm: mine.runtime(vm), ref: ref}

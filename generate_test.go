@@ -10,7 +10,7 @@ import (
 var rare = []rune("é\u200d\u0130\u0131ßλЖ中😀\u00a0\u2028«»→")
 
 func (c *class) pick(rnd *rand.Rand) rune {
-	if c.set == nil && !c.other {
+	if c.set == nil && c.named == nil && !c.other {
 		return max(c.ch, ' ')
 	}
 	if rnd.IntN(12) == 0 {
@@ -33,6 +33,9 @@ func (c *class) pick(rnd *rand.Rand) rune {
 		if cs := c.set.GetSetChars(50); len(cs) > 0 {
 			return cs[rnd.IntN(len(cs))]
 		}
+	}
+	if c.named != nil && len(c.named.runes.ranges) > 0 {
+		return c.named.runes.ranges[0]
 	}
 	for _, r := range rare {
 		if c.has(r) {

@@ -3,155 +3,161 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
-	"slices"
+	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 )
 
 var atNames = []string{"line-start", "line-end", "text-start", "text-end", "last-line-end", "rule-start", "word-edge", "no-word-edge"}
 
-func (c *class) String() string {
-	switch {
-	case c.set != nil:
-		return c.set.String()
-	case c.other:
-		return fmt.Sprintf("not %q", c.ch)
-	case c.ch < 0:
-		return "none"
-	}
-	return fmt.Sprintf("%q", c.ch)
-}
-
-func (in *inst) String() string {
-	s := ""
-	switch in.op {
-	case opChar:
-		s = "char " + in.class.String()
-	case opSplit:
-		s = fmt.Sprintf("split %d, %d", in.x, in.y)
-	case opJmp:
-		s = fmt.Sprintf("jmp %d", in.x)
-	case opMatch:
-		s = "match"
-	case opSave:
-		s = fmt.Sprintf("save r%d", in.x)
-	case opCap:
-		s = fmt.Sprintf("group %d from r%d", in.x, in.y)
-	case opMoved:
-		s = fmt.Sprintf("moved r%d, %d", in.x, in.y)
-	case opLook:
-		s = fmt.Sprintf("look %d, %d", in.x, in.y)
-		if in.not {
-			s = fmt.Sprintf("look-not %d, %d", in.x, in.y)
-		}
-	case opCut:
-		s = fmt.Sprintf("cut %d, %d", in.x, in.y)
-	case opSame:
-		s = fmt.Sprintf("same %d", in.x)
-	case opAt:
-		s = "at " + atNames[in.x]
-	}
-	if in.back {
-		s += " back"
-	}
-	if in.fold {
-		s += " fold"
-	}
-	return s
-}
-
-func (e *emitter) print(group int) {
-	switch e.kind {
-	case "token":
-		fmt.Printf("    emit %d %s\n", group, e.typ)
-	case "usingself":
-		fmt.Printf("    call %d self %s\n", group, e.name)
-	case "using":
-		fmt.Printf("    call %d %s\n", group, e.name)
-	default:
-		for i, k := range e.kids {
-			if e.kind == "usingbygroup" && i == e.code-1 {
-				fmt.Printf("    call %d named-by %d, else\n", i+1, e.lexer)
-			}
-			k.print(i + 1)
-		}
-	}
-}
-
 const usage = `Usage:
   reglex [-C DIR] < FILE
   reglex gen [-C DIR] [--package=NAME] < FILE
+  reglex dump [-C DIR] OUT
+  reglex -h | --help
 
 Reads one of chroma's XML lexer files and prints its instructions, or
 with gen, a Go file of the lexer for package NAME [default: lexers].
+With dump, writes the instructions of every XML file in DIR to
+OUT/NAME.rlx, where NAME.xml is the XML file.
 
 Options:
-  -C DIR          Find imported lexers among the XML files in DIR.
+  -C DIR          Find XML files in DIR [default: .].
   --package=NAME  Name the Go package.
+  -h --help       Show this screen.
 `
+
+func fatal(code syscall.Errno, format string, a ...any) {
+	fmt.Fprintf(os.Stderr, "E%d: %s\n", code, fmt.Sprintf(format, a...))
+	os.Exit(int(code))
+}
+
+func errnoOf(err error) syscall.Errno {
+	var e syscall.Errno
+	if errors.As(err, &e) {
+		return e
+	}
+	return syscall.EIO
+}
 
 func main() {
 	args := os.Args[1:]
-	gen := len(args) > 0 && args[0] == "gen"
-	if gen {
-		args = args[1:]
+	cmd := ""
+	if len(args) > 0 && (args[0] == "gen" || args[0] == "dump") {
+		cmd, args = args[0], args[1:]
 	}
-	dir, pkg := ".", "lexers"
+	dir, pkg, out := ".", "lexers", ""
 	for len(args) > 0 {
 		switch a := args[0]; {
 		case a == "-C" && len(args) > 1:
 			dir, args = args[1], args[1:]
-		case gen && strings.HasPrefix(a, "--package="):
+		case cmd == "gen" && strings.HasPrefix(a, "--package="):
 			pkg = strings.TrimPrefix(a, "--package=")
 		case a == "-h" || a == "--help":
 			fmt.Print(usage)
 			return
+		case cmd == "dump" && out == "" && !strings.HasPrefix(a, "-"):
+			out = a
 		default:
-			fmt.Fprintf(os.Stderr, "E%d: unknown argument: %s\n%s", syscall.EINVAL, a, usage)
-			os.Exit(int(syscall.EINVAL))
+			fmt.Fprint(os.Stderr, usage)
+			fatal(syscall.EINVAL, "unknown argument: %s", a)
 		}
 		args = args[1:]
 	}
+	if cmd == "dump" {
+		if out == "" {
+			fmt.Fprint(os.Stderr, usage)
+			fatal(syscall.EINVAL, "no directory to write to")
+		}
+		dumpAll(dir, out)
+		return
+	}
 	l, err := readLexer(os.Stdin, dirImporter(dir))
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "E%d: %v\n", syscall.EINVAL, err)
-		os.Exit(int(syscall.EINVAL))
+		fatal(syscall.EINVAL, "%v", err)
 	}
-	if gen {
+	if cmd == "gen" {
 		src, err := writeGo(l, pkg)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "E%d: %v\n", syscall.EINVAL, err)
-			os.Exit(int(syscall.EINVAL))
+			fatal(syscall.EINVAL, "%v", err)
 		}
 		os.Stdout.Write(src)
 		return
 	}
-	names := []string{}
-	for s := range l.states {
-		names = append(names, s)
+	if err := writeDump(os.Stdout, l); err != nil {
+		fatal(errnoOf(err), "%v", err)
 	}
-	slices.Sort(names)
-	for _, s := range names {
-		fmt.Printf("state %s\n", s)
-		for _, ru := range l.states[s] {
-			fmt.Printf("  rule %s\n", strings.ReplaceAll(ru.pattern, "\n", `\n`))
-			for i := range ru.prog.code {
-				fmt.Printf("%4d  %s\n", i, &ru.prog.code[i])
-			}
-			for _, mv := range ru.moves {
-				if mv.pop > 0 {
-					fmt.Printf("    pop %d\n", mv.pop)
-				} else if mv.state == "" {
-					fmt.Printf("    push %s\n", s)
-				} else {
-					fmt.Printf("    push %s\n", mv.state)
+}
+
+// dumpAll writes the listing of every XML file in dir under out. A file
+// that does not translate is reported and the rest are written.
+func dumpAll(dir, out string) {
+	files, err := filepath.Glob(filepath.Join(dir, "*.xml"))
+	if err != nil {
+		fatal(syscall.EINVAL, "%v", err)
+	}
+	if len(files) == 0 {
+		fatal(syscall.ENOENT, "no XML files in %s", dir)
+	}
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		fatal(errnoOf(err), "%v", err)
+	}
+	imp := dirImporter(dir)
+	var mu sync.Mutex
+	var code syscall.Errno
+	c := make(chan string)
+	var wg sync.WaitGroup
+	for range runtime.NumCPU() {
+		wg.Go(func() {
+			for f := range c {
+				if errno, err := dumpOne(f, out, imp); err != nil {
+					mu.Lock()
+					fmt.Fprintf(os.Stderr, "E%d: %s: %v\n", errno, filepath.Base(f), err)
+					code = errno
+					mu.Unlock()
 				}
 			}
-			if ru.emit != nil {
-				ru.emit.print(0)
-			}
-		}
+		})
 	}
+	for _, f := range files {
+		c <- f
+	}
+	close(c)
+	wg.Wait()
+	if code != 0 {
+		os.Exit(int(code))
+	}
+}
+
+func dumpOne(file, out string, imp importer) (syscall.Errno, error) {
+	r, err := os.Open(file)
+	if err != nil {
+		return errnoOf(err), err
+	}
+	defer r.Close()
+	l, err := readLexer(r, imp)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return syscall.ENOENT, err
+		}
+		return syscall.EINVAL, err
+	}
+	w, err := os.Create(filepath.Join(out, strings.TrimSuffix(filepath.Base(file), ".xml")+".rlx"))
+	if err != nil {
+		return errnoOf(err), err
+	}
+	if err := writeDump(w, l); err != nil {
+		w.Close()
+		return errnoOf(err), err
+	}
+	if err := w.Close(); err != nil {
+		return errnoOf(err), err
+	}
+	return 0, nil
 }

@@ -42,11 +42,13 @@ type inst struct {
 	class
 }
 
-// class is a set of characters: ch, all but ch, or a set of regexp2's.
+// class is a set of characters: ch, all but ch, a set of regexp2's, or a
+// set read from a listing.
 type class struct {
 	ch    rune
 	other bool
 	set   *syntax.CharSet
+	named *namedSet
 	ascii [2]uint64
 }
 
@@ -63,6 +65,9 @@ func newClass(ch rune, other bool, set *syntax.CharSet) class {
 func (c *class) slow(r rune) bool {
 	if c.set != nil {
 		return c.set.CharIn(r)
+	}
+	if c.named != nil {
+		return r >= 0 && rt.InRanges(r, c.named.runes.ranges)
 	}
 	return (r == c.ch) != c.other
 }

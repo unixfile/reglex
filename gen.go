@@ -61,6 +61,9 @@ func (s *runeSet) chars() []rune {
 var classSets sync.Map
 
 func (c *class) runes() *runeSet {
+	if c.named != nil {
+		return c.named.runes
+	}
 	k := fmt.Sprintf("%d %v %v", c.ch, c.other, c.set)
 	if s, ok := classSets.Load(k); ok {
 		return s.(*runeSet)
@@ -445,7 +448,7 @@ func (g *generator) entry(name string, p *prog, e int) {
 	}
 	literal := func(pc int) bool {
 		in := &p.code[pc]
-		return forward(pc) && in.set == nil && !in.other && in.ch >= 0
+		return forward(pc) && in.set == nil && in.named == nil && !in.other && in.ch >= 0
 	}
 	for i := 0; i < len(pcs); i++ {
 		pc := pcs[i]

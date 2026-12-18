@@ -20,17 +20,22 @@ A match that has taken 10,000 steps starts to remember where it has failed. regl
 ```
 go run . -C DIR < blade.xml
 go run . gen -C DIR < blade.xml > blade.go
+go run . dump -C DIR dump
 go test -count=1 -v -timeout 1800s .
 go test -run '^$' -bench Samples .
 ```
 
 The first prints a lexer's instructions, and the second writes it as Go, for a package named with `--package=NAME`, by default `lexers`. An import in the file names another lexer, which reglex finds among the XML files in `DIR`, by default the current directory. The XML files are in the module cache, under `github.com/alecthomas/chroma/v3@v3.1.1/lexers/embedded`.
 
-The third compares the instructions with chroma, which takes about 12 minutes on 8 threads. The last times them against chroma. To time them on files of your own, one per language, name their directory, eg hueview's `testdata/bench`; with the tag `gen` the generated Go is timed too:
+The third writes the instructions of every XML file in `DIR` to `dump/NAME.rlx`, which `.gitignore` keeps out of git. A change in chroma or in reglex shows as a `diff -r` of two dumps. All 320 take 8 s and 31 MB.
+
+The fourth compares the instructions with chroma, which takes about 12 minutes on 8 threads. The last times them against chroma. To time them on files of your own, one per language, name their directory, eg hueview's `testdata/bench`; with the tag `gen` the generated Go is timed too:
 
 ```
 REGLEX_BENCH=DIR go test -run '^$' -bench Files .
 ```
+
+With `REGLEX_PARSED=1` the same tests run on lexers read back from their listings, which checks that a listing holds the whole lexer.
 
 To check the generated Go instead, write every lexer into `lexers/`, then run the same tests with the tag `gen`:
 
@@ -43,4 +48,5 @@ go test -tags gen -count=1 -v -timeout 1800s .
 
 - [doc/checks.md](doc/checks.md): what the checks compare, their result against chroma v3.1.1, and the texts they leave out
 - [doc/go.md](doc/go.md): how reglex writes a lexer as Go
+- [doc/dump.md](doc/dump.md): the format of the instruction listing, for a reader outside reglex
 - [doc/departures.md](doc/departures.md): the three rules reglex writes differently from chroma, and why
