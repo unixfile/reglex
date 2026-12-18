@@ -116,6 +116,43 @@ The loop compared the emitter's kind as a string for each token, and after the n
 The generated lexers now take 2.8 to 10.5 times less time than at 968a754, least for YAML and most for Ruby and CSS, and 10 to 45 times less than chroma v3.1.1 in the first table. Against hueview's own lexers in that table, Kotlin is as fast, 10 languages are within 2 times, 11 within 2.7 times, and JSON, HTML and Markdown take 3.1, 3.7 and 4.8 times as long. What is left is spread out: the loop's work per token, the automaton, the matchers and the reset of registers. A profile of Markdown shows no part of the lexer over 13%, and the last two steps gained under 10%.
 
 A trail that notes each register once after each way back made every language 2% to 8% slower, and a cache of nested lexers by name gained under 4%; neither was kept.
+
+### Why JSON, HTML and Markdown lag
+
+Measured on the same machine, pinned the same way, as medians of five runs, with reglex at 30a08e6 and hueview at 82e0329. "Collected" is `BenchmarkFiles`, whose `slices.Collect` grows its list one token at a time. "Drained" runs the same iterator and keeps nothing. hueview's `Spans` is its lexer without the list of tokens that `Tokens` builds.
+
+| | JSON | HTML | Markdown |
+|---|---|---|---|
+| Bytes | 56,817 | 24,341 | 40,701 |
+| reglex tokens | 6,351 | 9,288 | 29,242 |
+| of them empty | 0 | 3,546 | 53 |
+| merged, and hueview's | 6,041 | 4,927 | 892 |
+| reglex collected, µs a line | 0.462 | 0.806 | 1.66 |
+| reglex drained | 0.373 | 0.448 | 0.946 |
+| hueview `Tokens` | 0.156 | 0.237 | 0.348 |
+| hueview `Spans` | 0.126 | 0.178 | 0.345 |
+
+chroma v3.1.1 gives the same tokens as reglex, the empty ones included. Merged, they are hueview's. The collection takes 19% of reglex's time on JSON and 44% on HTML and Markdown; hueview's list takes 19%, 25% and 1%.
+
+CPU profiles of the drained runs, with each sample counted under the innermost of these parts:
+
+| Part | JSON | HTML | Markdown |
+|---|---|---|---|
+| Matchers | 62% | 36% | 25% |
+| Loop | 18% | 26% | 36% |
+| Automaton | 10% | 12% | 18% |
+| Reset of registers | 7% | 5% | 15% |
+| `emit` | 0% | 14% | 1% |
+| Hand-over to the caller | 3% | 6% | 6% |
+
+Each file lags for a reason of its own. Three what-ifs, made in a copy and not kept, show how much each reason costs.
+
+Markdown makes 33 times hueview's tokens. chroma's inline state ends in `.|\n`, so each character of plain text is a token: 28,729 of the 29,242. Each is a round of the loop, with the automaton, a reset and a match, at about 33 ns. A rule before it that takes a run of characters no earlier rule can start, `` (?:[^\s\\<`@#!\[]|[^\S\n](?![*_~]))+ ``, gave the same merged tokens on this file and on chroma's four samples, in 2,104 tokens. It took 0.422 µs a line, 1.2 times hueview. 51 of chroma's 320 files have a rule that takes any one character, eg Makefile, Nix and YAML.
+
+JSON makes as many tokens as hueview, and 62% of its time goes to the matchers, mostly the string rule `"(\\\\|\\"|[^"])*"`. It captures its group at each character, which writes three registers and notes each on the trail. The rule gives one token, so nothing reads the group. Without those writes JSON took 0.354 µs a line, 23% less, and 2.3 times hueview. Each character of a string still costs three tests of one set and two step counts. Of the generated rules that give one token, 2,687 of 9,856 capture a group that no backreference reads; a rule that several states include counts once for each.
+
+HTML makes 1.9 times hueview's tokens, and 38% of its tokens are empty: groups such as `(\s*)` in its bygroups rules give a token even when they match nothing. `emit` walks the emitter's tree for each group, at 14% of the time. Dropping empty tokens and merging neighbours of one type in `Tokenise`, before it hands them over, took HTML from 0.806 to 0.653 µs a line, 2.8 times hueview. The same merge took Markdown from 1.66 to 0.93 and JSON from 0.462 to 0.476.
+
 ### The C lexers
 
 None of this reached `reglex c`. Four of the steps would carry over to `crt`. The automata are tables, so the C lexers can share them as generated data and run them with a loop of the same shape. Rules by next character and the emitter kinds are changes to the loop alone. Plain loops and word lists are found in the instructions, in `possessive.go` and `words.go`, before Go is written, so the C writer could use them as they are. Doing them in the instructions themselves, as new operations, would also speed the instructions run in Go.
