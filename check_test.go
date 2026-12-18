@@ -98,48 +98,55 @@ var load = sync.OnceValues(func() ([]*pair, []sample) {
 		}
 		return nil
 	})
-	// A call goes to the translated lexer where chroma's registry gives
-	// one read from an XML file, else to chroma's. A lexer chroma writes
-	// in Go has a type of its lexers package, eg Plan 9 rc, which also has
-	// an XML file.
-	core := reflect.TypeFor[chroma.RegexLexer]().PkgPath()
 	for _, p := range pairs {
-		p.lexer().Find = func(name string) rt.Callee {
-			l := lexers.GlobalLexerRegistry.Get(name)
-			if l == nil {
-				return nil
-			}
-			if q := byName[l.Config().Name]; q != nil && reflect.TypeOf(l).Elem().PkgPath() == core {
-				return func(r *rt.Run, text string, nested bool) []chroma.Token {
-					if !nested {
-						text = lf(text)
-					}
-					return q.lexer().Tokens(r, text, nested)
-				}
-			}
-			return func(_ *rt.Run, text string, nested bool) []chroma.Token {
-				var o []chroma.TokeniseOption
-				if nested {
-					o = append(o, func(o *chroma.TokeniseOptions) {
-						o.State, o.Nested, o.EnsureLF = "root", true, false
-					})
-				}
-				it, err := l.Tokenise(text, o...)
-				if err != nil {
-					panic(err)
-				}
-				var out []chroma.Token
-				for t := range it {
-					if t.Type != chroma.Ignore {
-						out = append(out, t)
-					}
-				}
-				return out
-			}
+		p.vm.Find = finder(byName, func(q *pair) *rt.Lexer { return q.vm })
+		if p.gen != nil {
+			p.gen.Find = finder(byName, func(q *pair) *rt.Lexer { return q.gen })
 		}
 	}
 	return pairs, samples
 })
+
+// finder gives a lexer's calls to the side of each pair that side gives,
+// where chroma's registry gives a lexer read from an XML file, else to
+// chroma's. A lexer chroma writes in Go has a type of its lexers package,
+// eg Plan 9 rc, which also has an XML file.
+func finder(byName map[string]*pair, side func(*pair) *rt.Lexer) func(string) rt.Callee {
+	core := reflect.TypeFor[chroma.RegexLexer]().PkgPath()
+	return func(name string) rt.Callee {
+		l := lexers.GlobalLexerRegistry.Get(name)
+		if l == nil {
+			return nil
+		}
+		if q := byName[l.Config().Name]; q != nil && reflect.TypeOf(l).Elem().PkgPath() == core {
+			return func(r *rt.Run, text string, nested bool) []chroma.Token {
+				if !nested {
+					text = lf(text)
+				}
+				return side(q).Tokens(r, text, nested)
+			}
+		}
+		return func(_ *rt.Run, text string, nested bool) []chroma.Token {
+			var o []chroma.TokeniseOption
+			if nested {
+				o = append(o, func(o *chroma.TokeniseOptions) {
+					o.State, o.Nested, o.EnsureLF = "root", true, false
+				})
+			}
+			it, err := l.Tokenise(text, o...)
+			if err != nil {
+				panic(err)
+			}
+			var out []chroma.Token
+			for t := range it {
+				if t.Type != chroma.Ignore {
+					out = append(out, t)
+				}
+			}
+			return out
+		}
+	}
+}
 
 func lf(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
