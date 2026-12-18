@@ -21,6 +21,7 @@ A match that has taken 10,000 steps starts to remember where it has failed. regl
 go run . -C DIR < blade.xml
 go run . gen -C DIR < blade.xml > blade.go
 go run . dump -C DIR dump
+go run . c -C DIR OUT
 go test -count=1 -v -timeout 1800s .
 go test -run '^$' -bench Samples .
 ```
@@ -29,7 +30,9 @@ The first prints a lexer's instructions, and the second writes it as Go, for a p
 
 The third writes the instructions of every XML file in `DIR` to `dump/NAME.rlx`, which `.gitignore` keeps out of git. A change in chroma or in reglex shows as a `diff -r` of two dumps. All 320 take 8 s and 31 MB.
 
-The fourth compares the instructions with chroma, which takes about 12 minutes on 8 threads. The last times them against chroma. To time them on files of your own, one per language, name their directory, eg hueview's `testdata/bench`; with the tag `gen` the generated Go is timed too:
+The fourth writes every lexer as C to `OUT`, with a runtime in C, so `OUT` builds with a C compiler alone; [doc/c.md](doc/c.md) says how.
+
+The fifth compares the instructions with chroma, which takes about 12 minutes on 8 threads. The last times them against chroma. To time them on files of your own, one per language, name their directory, eg hueview's `testdata/bench`; with the tag `gen` the generated Go is timed too:
 
 ```
 REGLEX_BENCH=DIR go test -run '^$' -bench Files .

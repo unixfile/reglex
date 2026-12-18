@@ -2,7 +2,11 @@ package main
 
 import (
 	"bytes"
+	"embed"
 	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"unicode"
@@ -537,4 +541,43 @@ func writeCRegistry(idents []string) []byte {
 	}
 	fmt.Fprintf(&b, "};\nconst int32_t rx_nlexers = %d;\n", len(idents))
 	return b.Bytes()
+}
+
+//go:embed crt/reglex.h crt/rt.c
+var crtFiles embed.FS
+
+// cReserved are the C names of the files writeCRuntime writes, which no
+// lexer's C may take.
+var cReserved = map[string]bool{"tables": true, "all": true, "rt": true}
+
+// writeCLexer writes l, read from the XML file named file.xml, as
+// out/NAME.c, NAME its C name, and gives its C identifier.
+func writeCLexer(out, file string, l *lexer) (string, error) {
+	id := cIdent(file)
+	src, err := writeC(l, id)
+	if err != nil {
+		return "", err
+	}
+	return id, os.WriteFile(filepath.Join(out, cName(file)+".c"), src, 0o644)
+}
+
+// writeCRuntime writes into out what the lexers of idents need besides
+// their own C: the runtime, its tables and the registry, so out builds
+// with a C compiler alone.
+func writeCRuntime(out string, idents []string) error {
+	idents = slices.Sorted(slices.Values(idents))
+	files := map[string][]byte{"tables.c": writeCTables(), "all.c": writeCRegistry(idents)}
+	for _, name := range []string{"reglex.h", "rt.c"} {
+		b, err := crtFiles.ReadFile("crt/" + name)
+		if err != nil {
+			return err
+		}
+		files[name] = b
+	}
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		if err := os.WriteFile(filepath.Join(out, name), files[name], 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
 }

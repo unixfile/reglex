@@ -10,14 +10,25 @@ A call to a lexer goes through `rx_run.resolve`, which gives a lexer of the libr
 
 Where chroma panics, eg on a call to a lexer that does not exist, `rx_tokens` returns -1 and sets `rx_run.trouble`.
 
-## Building and checking
+## Writing
+
+```
+reglex c -C DIR OUT
+cc -std=c11 -O2 -c OUT/*.c
+```
+
+`reglex c` writes every XML file in `DIR` as `OUT/NAME.c`, where `NAME.xml` is the file and `NAME` is made a C name, eg `c_.c` for `c#.xml`. Beside them it writes `tables.c`, the token types and Unicode tables the runtime takes from the Go and chroma that reglex was built with, and `all.c`, the list of the lexers written, which `rx_find_lexer` searches. It copies the runtime, `reglex.h` and `rt.c`, so `OUT` builds with a C compiler and nothing of reglex. reglex does not compile: the compiler, its flags and the target, eg wasm, are the caller's.
+
+A file that does not translate is reported and the rest are written, as with `dump`. So is a file whose C name another file or the runtime already has, eg `rt.xml`; the first in order is written. All 320 take 13 s.
+
+## Checking
 
 ```
 REGLEX_C=$PWD/clexers go test -count=1 -run '^TestWriteC$' -timeout 1800s .
 go test -tags c -count=1 -v -timeout 3600s .
 ```
 
-The first writes every lexer to `clexers/`, which `.gitignore` keeps out of git, with `tables.c`, the token types and Unicode tables the runtime takes from Go and chroma, and `all.c`, the list of lexers. It builds them and `crt/rt.c` into `clexers/libreglex.a` with `CC`, by default `cc`. The second runs the four checks on the C lexers through package `native`, the cgo glue, with chroma's lexers written in Go as the host's.
+The first writes the same tree as `reglex c` to `clexers/`, which `.gitignore` keeps out of git, and builds it into `clexers/libreglex.a` with `CC`, by default `cc`. The second runs the four checks on the C lexers through package `native`, the cgo glue, with chroma's lexers written in Go as the host's.
 
 The 320 lexers are 2,167,573 lines of C and 31 MB of code. gcc 12 builds them with `-O2` in 6 min 40 s on 8 threads of a Core Ultra 5 125H.
 
