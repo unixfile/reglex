@@ -24,7 +24,11 @@ go test -run '^$' -bench Samples .
 
 The first prints a lexer's instructions, and the second writes it as Go, for a package named with `--package=NAME`, by default `lexers`. An import in the file names another lexer, which reglex finds among the XML files in `DIR`, by default the current directory. The XML files are in the module cache, under `github.com/alecthomas/chroma/v3@v3.1.1/lexers/embedded`.
 
-The third compares the instructions with chroma, which takes about 12 minutes on 8 threads. The last times them against chroma.
+The third compares the instructions with chroma, which takes about 12 minutes on 8 threads. The last times them against chroma. To time them on files of your own, one per language, name their directory, eg hueview's `testdata/bench`; with the tag `gen` the generated Go is timed too:
+
+```
+REGLEX_BENCH=DIR go test -run '^$' -bench Files .
+```
 
 To check the generated Go instead, write every lexer into `lexers/`, then run the same tests with the tag `gen`:
 
