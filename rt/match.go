@@ -99,9 +99,10 @@ func (m *M) Leave(mark int) {
 // Seen reports whether the run has come to the split at pc at pos before,
 // once the match has taken MemoAfter steps, and notes it.
 func (m *M) Seen(pc, pos int) bool {
-	if m.steps < MemoAfter {
-		return false
-	}
+	return m.steps >= MemoAfter && m.seenSlow(pc, pos)
+}
+
+func (m *M) seenSlow(pc, pos int) bool {
 	for len(m.seen) <= pc {
 		m.seen = append(m.seen, nil)
 	}
@@ -238,10 +239,14 @@ func (m *M) At(where, pos int) bool {
 
 // Next is the character at pos, or -1 past the end.
 func (m *M) Next(pos int) rune {
+	if pos < len(m.Text) && m.Text[pos] < utf8.RuneSelf {
+		return rune(m.Text[pos])
+	}
+	return m.nextSlow(pos)
+}
+
+func (m *M) nextSlow(pos int) rune {
 	if pos < len(m.Text) {
-		if c := m.Text[pos]; c < utf8.RuneSelf {
-			return rune(c)
-		}
 		r, _ := utf8.DecodeRuneInString(m.Text[pos:])
 		return r
 	}
@@ -251,10 +256,15 @@ func (m *M) Next(pos int) rune {
 // Char is the character at pos and its length in bytes, or -1 and 0
 // past the end.
 func (m *M) Char(pos int) (rune, int) {
+	if pos < len(m.Text) && m.Text[pos] < utf8.RuneSelf {
+		return rune(m.Text[pos]), 1
+	}
+	return m.CharWide(pos)
+}
+
+// CharWide is Char where the character at pos is not ASCII.
+func (m *M) CharWide(pos int) (rune, int) {
 	if pos < len(m.Text) {
-		if c := m.Text[pos]; c < utf8.RuneSelf {
-			return rune(c), 1
-		}
 		return utf8.DecodeRuneInString(m.Text[pos:])
 	}
 	return -1, 0
@@ -305,10 +315,13 @@ type Set struct {
 // Has reports whether r is in s. It is false for -1, past the end.
 func (s *Set) Has(r rune) bool {
 	if uint32(r) < 128 {
-		return s.ASCII[r>>6]&(1<<(r&63)) != 0
+		return s.ASCII[(r>>6)&1]>>(r&63)&1 != 0
 	}
-	return r >= 0 && InRanges(r, s.Ranges)
+	return s.HasWide(r)
 }
+
+// HasWide is Has for a character past ASCII, or -1.
+func (s *Set) HasWide(r rune) bool { return r >= 0 && InRanges(r, s.Ranges) }
 
 // HasByte reports whether the character that starts with byte c is in
 // s, for a set without characters past ASCII.

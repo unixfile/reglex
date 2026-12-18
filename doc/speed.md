@@ -41,33 +41,33 @@ The memory of failed splits, described in the README, came after these runs. On 
 
 The columns below time the generated lexers alone, in µs a line, on the same machine, pinned the same way, as medians of five runs of `BenchmarkFiles`. The first is master at 968a754, with the memory of failed splits.
 
-| Language | 968a754 | Rules by next character | Bytes | Automaton |
-|---|---|---|---|---|
-| Bash | 2.20 | 1.53 | 1.18 | 1.04 |
-| C | 4.17 | 2.76 | 2.69 | 1.25 |
-| C# | 1.73 | 1.32 | 1.08 | 0.86 |
-| C++ | 5.17 | 2.91 | 2.70 | 1.39 |
-| CSS | 5.42 | 4.77 | 4.92 | 1.33 |
-| Docker | 2.99 | 2.24 | 1.83 | 1.61 |
-| Go | 2.45 | 1.42 | 1.21 | 0.88 |
-| HTML | 2.52 | 2.19 | 1.76 | 1.41 |
-| Java | 2.20 | 1.33 | 1.18 | 0.95 |
-| JavaScript | 1.54 | 1.15 | 1.01 | 0.72 |
-| JSON | 1.35 | 1.16 | 0.95 | 0.79 |
-| Kotlin | 2.76 | 1.89 | 1.64 | 1.06 |
-| Lua | 1.88 | 1.42 | 1.22 | 0.76 |
-| Makefile | 2.72 | 2.06 | 1.65 | 1.48 |
-| Markdown | 13.0 | 5.28 | 4.90 | 2.59 |
-| MySQL | 3.06 | 2.45 | 2.06 | 1.27 |
-| Nix | 4.20 | 3.08 | 2.71 | 2.18 |
-| PHP | 1.52 | 0.95 | 0.77 | 0.71 |
-| Python | 4.70 | 2.37 | 2.16 | 1.03 |
-| Ruby | 6.07 | 3.12 | 2.90 | 0.98 |
-| Rust | 2.89 | 1.47 | 1.20 | 0.95 |
-| TOML | 1.38 | 1.10 | 0.95 | 0.62 |
-| TypeScript | 2.18 | 1.55 | 1.38 | 0.94 |
-| XML | 0.53 | 0.52 | 0.40 | 0.35 |
-| YAML | 0.88 | 0.77 | 0.66 | 0.60 |
+| Language | 968a754 | Rules by next character | Bytes | Automaton | Loops |
+|---|---|---|---|---|---|
+| Bash | 2.20 | 1.53 | 1.18 | 1.04 | 0.69 |
+| C | 4.17 | 2.76 | 2.69 | 1.25 | 0.84 |
+| C# | 1.73 | 1.32 | 1.08 | 0.86 | 0.48 |
+| C++ | 5.17 | 2.91 | 2.70 | 1.39 | 0.96 |
+| CSS | 5.42 | 4.77 | 4.92 | 1.33 | 1.15 |
+| Docker | 2.99 | 2.24 | 1.83 | 1.61 | 0.97 |
+| Go | 2.45 | 1.42 | 1.21 | 0.88 | 0.55 |
+| HTML | 2.52 | 2.19 | 1.76 | 1.41 | 1.11 |
+| Java | 2.20 | 1.33 | 1.18 | 0.95 | 0.57 |
+| JavaScript | 1.54 | 1.15 | 1.01 | 0.72 | 0.49 |
+| JSON | 1.35 | 1.16 | 0.95 | 0.79 | 0.49 |
+| Kotlin | 2.76 | 1.89 | 1.64 | 1.06 | 0.72 |
+| Lua | 1.88 | 1.42 | 1.22 | 0.76 | 0.58 |
+| Makefile | 2.72 | 2.06 | 1.65 | 1.48 | 0.86 |
+| Markdown | 13.0 | 5.28 | 4.90 | 2.59 | 2.18 |
+| MySQL | 3.06 | 2.45 | 2.06 | 1.27 | 0.87 |
+| Nix | 4.20 | 3.08 | 2.71 | 2.18 | 1.78 |
+| PHP | 1.52 | 0.95 | 0.77 | 0.71 | 0.44 |
+| Python | 4.70 | 2.37 | 2.16 | 1.03 | 0.67 |
+| Ruby | 6.07 | 3.12 | 2.90 | 0.98 | 0.67 |
+| Rust | 2.89 | 1.47 | 1.20 | 0.95 | 0.58 |
+| TOML | 1.38 | 1.10 | 0.95 | 0.62 | 0.42 |
+| TypeScript | 2.18 | 1.55 | 1.38 | 0.94 | 0.62 |
+| XML | 0.53 | 0.52 | 0.40 | 0.35 | 0.13 |
+| YAML | 0.88 | 0.77 | 0.66 | 0.60 | 0.33 |
 
 ### Where the time went at 968a754
 
@@ -90,3 +90,11 @@ The automaton runs the instructions of all the state's rules at once, as sets of
 The automaton stops as soon as one rule is left before the best one found, and names that rule. It does not read through a long match, eg a string or a comment, that the rule's matcher reads anyway.
 
 Characters fall into classes, so that two characters share a class when every set in the rules holds both or neither. A state of the automaton is a row of next states by class. Most rows send nearly every class to a state that reads no further, eg the rule for a name, so they share a template and list only the few other classes, eg the next letters of a keyword. An automaton of more than 6,000 states is not built; 5 states of 2,102 have none and try their rules in order. Julia's are the largest: 13 states with 6,726 rows in 133 classes.
+
+### Loops
+
+A greedy loop of one set, eg `[\w-]*` or `[^"]*`, gives characters back one at a time when what follows fails, so each round notes a way back. Where giving back cannot help, the loop is a plain `for` loop that takes all it can. That holds when a match follows, which ends the run, and when what follows must start with a character outside the set, since a character given back is in it, eg `[^"]*"` or `.*$`. An atomic group whose body is only characters and such loops is written in place, without a function of its own. regexp2 makes many loops atomic, eg the name in `[_\p{L}][_\p{L}\p{N}]*`. A `\G` that no character comes before is dropped, since it always holds.
+
+Three smaller changes came with it. Go does not inline `Set.Has` or `M.Char`, as they are over its budget, so the generated code tests an ASCII character in place and calls them only past ASCII. The loop sizes its list of tokens from the text and gives a plain token without the emitter's switch. The instructions build their automata at a lexer's first use, which saves `load` about 40 s, one lexer after another.
+
+Of the time left, `BenchmarkFiles`' own `slices.Collect` of the tokens is about 15% for Python and HTML, on every side alike.

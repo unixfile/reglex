@@ -21,6 +21,9 @@ type Lexer struct {
 	// Automata gives a state the automaton that finds the first rule that
 	// may match. A state without one tries its rules in order.
 	Automata map[string]*DFA
+	// MakeAutomata, when Automata is nil, builds them at the lexer's
+	// first use.
+	MakeAutomata func() map[string]*DFA
 	// Conf is the config chroma's registry matches names and files by.
 	Conf *chroma.Config
 
@@ -224,6 +227,9 @@ func (l *Lexer) Lex(r *Run, text, first string, nested bool) (out []chroma.Token
 		end--
 	}
 	m := &M{Text: t, Limit: r.Limit}
+	if out == nil {
+		out = make([]chroma.Token, 0, len(t)/8+16)
+	}
 	top, ok := c.index[first]
 	if !ok {
 		top = moveUnknown
@@ -307,7 +313,11 @@ func (l *Lexer) Lex(r *Run, text, first string, nested bool) (out []chroma.Token
 			out = append(out, chroma.Token{Type: chroma.Error, Value: t[pos : pos+n]})
 			pos += n
 		}
-		if ru.Emit != nil {
+		if e := ru.Emit; e != nil && e.Kind == "token" {
+			if e.Type != chroma.Ignore {
+				out = append(out, chroma.Token{Type: e.Type, Value: t[regs[0]:regs[1]]})
+			}
+		} else if e != nil {
 			groups = groups[:0]
 			for i := range ru.Groups {
 				g := ""

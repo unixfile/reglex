@@ -498,7 +498,7 @@ func (l *lexer) expand(raw map[string][]*rule) error {
 
 // runtime gives the lexer to rt, each rule matched by match.
 func (l *lexer) runtime(match func(*rule) func(*rt.M, int) bool) *rt.Lexer {
-	out := &rt.Lexer{Name: l.name, Delegate: l.delegate, EnsureNL: l.ensureNL, States: map[string][]*rt.Rule{}, Automata: l.automata()}
+	out := &rt.Lexer{Name: l.name, Delegate: l.delegate, EnsureNL: l.ensureNL, States: map[string][]*rt.Rule{}, MakeAutomata: l.automata}
 	done := map[*rule]*rt.Rule{}
 	for state, rules := range l.states {
 		out.States[state] = []*rt.Rule{}

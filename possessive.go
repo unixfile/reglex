@@ -1,0 +1,206 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+)
+
+// A greedy loop of one set of characters gives characters back one at a
+// time when what follows fails. Where giving back cannot help, the loop
+// is written as a plain for loop that takes all it can: when a match
+// follows, which ends the run, or when what follows must start with a
+// character outside the set, which a character given back is not.
+
+// loopCore reports whether pc starts the core of a greedy loop of one
+// set: a forward char at pc and, after it, a split back to it whose other
+// way goes on right after the split.
+func loopCore(p *prog, pc int) bool {
+	if pc+1 >= len(p.code) {
+		return false
+	}
+	c, s := &p.code[pc], &p.code[pc+1]
+	return c.op == opChar && !c.back && s.op == opSplit && s.x == pc && s.y == pc+2
+}
+
+// possessive reports whether the loop whose core starts at pc may take
+// all it can.
+func possessive(p *prog, pc int) bool {
+	if !loopCore(p, pc) {
+		return false
+	}
+	e := pc + 2
+	if p.code[e].op == opMatch {
+		return true
+	}
+	f := follow(p, e)
+	if f == nil {
+		return false
+	}
+	s := p.code[pc].class.runes()
+	if s.ascii[0]&f.ascii[0] != 0 || s.ascii[1]&f.ascii[1] != 0 {
+		return false
+	}
+	return !rangesMeet(s.ranges, f.ranges)
+}
+
+func rangesMeet(a, b []rune) bool {
+	for i, j := 0, 0; i < len(a) && j < len(b); {
+		switch {
+		case a[i+1] < b[j]:
+			i += 2
+		case b[j+1] < a[i]:
+			j += 2
+		default:
+			return true
+		}
+	}
+	return false
+}
+
+// follow gives a set that holds every character that can come next for
+// a run from pc to match, or nil when none is known: some way on can
+// match without taking one, other than at the end of a line or the text.
+func follow(p *prog, pc int) *runeSet {
+	out := &runeSet{}
+	seen := map[int]bool{}
+	nl := &runeSet{ascii: [2]uint64{1 << '\n', 0}}
+	var walk func(pc int) bool
+	walk = func(pc int) bool {
+		if seen[pc] {
+			return true
+		}
+		if seen[pc] = true; len(seen) > firstCap {
+			return false
+		}
+		in := &p.code[pc]
+		switch in.op {
+		case opChar:
+			if in.back {
+				return false
+			}
+			out = out.union(in.class.runes())
+			return true
+		case opSplit:
+			return walk(in.x) && walk(in.y)
+		case opJmp:
+			return walk(in.x)
+		case opSave, opCap:
+			return walk(pc + 1)
+		case opAt:
+			switch in.x {
+			case atLineEnd, atLastLineEnd:
+				// What comes next is \n or nothing.
+				out = out.union(nl)
+				return true
+			case atTextEnd:
+				return true
+			}
+			return walk(pc + 1)
+		case opMoved:
+			return walk(pc+1) && walk(in.y)
+		case opLook:
+			return walk(in.y)
+		}
+		return false
+	}
+	if !walk(pc) {
+		return nil
+	}
+	return out
+}
+
+// simpleCut reports whether the body of the cut at pc is characters and
+// loops that take all they can, which the cut's function writes inline.
+func simpleCut(p *prog, pc int) bool {
+	in := &p.code[pc]
+	if in.op != opCut {
+		return false
+	}
+	for at := in.x; at < in.y-1; {
+		c := &p.code[at]
+		switch {
+		case possessive(p, at):
+			at += 2
+		case c.op == opJmp && c.x > at && possessive(p, c.x-1) && c.x-1 == at+1:
+			// A loop that may take nothing enters at its split.
+			at += 3
+		case c.op == opChar && !c.back:
+			at++
+		default:
+			return false
+		}
+	}
+	return p.code[in.y-1].op == opMatch
+}
+
+// charTest writes the test of the forward char at pc, which goes to fail
+// when it does not hold and moves past the character when it does.
+func (g *generator) charTest(w *bytes.Buffer, p *prog, pc int) {
+	s := p.code[pc].class.runes()
+	if len(s.ranges) == 0 {
+		fmt.Fprintf(w, "if pos >= len(t) || !%s {\ngoto fail\n}\npos++\n", g.byteTest(s, "t[pos]"))
+		return
+	}
+	fmt.Fprintf(w, "if pos < len(t) && t[pos] < 128 {\nc, n = rune(t[pos]), 1\n} else {\nc, n = m.CharWide(pos)\n}\nif n == 0 || !%s {\ngoto fail\n}\npos += n\n", g.test(s, "c"))
+}
+
+// takeAll writes a loop that takes every character of the char at pc's
+// set that follows.
+func (g *generator) takeAll(w *bytes.Buffer, p *prog, pc int) {
+	s := p.code[pc].class.runes()
+	if len(s.ranges) == 0 {
+		fmt.Fprintf(w, "for pos < len(t) && %s {\npos++\n}\n", g.byteTest(s, "t[pos]"))
+		return
+	}
+	fmt.Fprintf(w, "for {\nif pos < len(t) && t[pos] < 128 {\nc, n = rune(t[pos]), 1\n} else {\nc, n = m.CharWide(pos)\n}\nif n == 0 || !%s {\nbreak\n}\npos += n\n}\n", g.test(s, "c"))
+}
+
+// inlineCut writes the body of the simple cut at pc.
+func (g *generator) inlineCut(w *bytes.Buffer, p *prog, pc int) {
+	in := &p.code[pc]
+	for at := in.x; at < in.y-1; {
+		c := &p.code[at]
+		switch {
+		case possessive(p, at):
+			g.charTest(w, p, at)
+			g.takeAll(w, p, at)
+			at += 2
+		case c.op == opJmp:
+			g.takeAll(w, p, at+1)
+			at += 3
+		default:
+			g.charTest(w, p, at)
+			at++
+		}
+	}
+}
+
+// freeStart lists the instructions a run from 0 comes to before it takes
+// a character, where the position is the rule's start.
+func freeStart(p *prog) map[int]bool {
+	seen := map[int]bool{}
+	var walk func(pc int)
+	walk = func(pc int) {
+		if seen[pc] {
+			return
+		}
+		seen[pc] = true
+		in := &p.code[pc]
+		switch in.op {
+		case opSplit:
+			walk(in.x)
+			walk(in.y)
+		case opJmp:
+			walk(in.x)
+		case opSave, opCap, opAt:
+			walk(pc + 1)
+		case opMoved:
+			walk(pc + 1)
+			walk(in.y)
+		case opLook:
+			walk(in.y)
+		}
+	}
+	walk(0)
+	return seen
+}

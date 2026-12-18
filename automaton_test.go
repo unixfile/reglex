@@ -19,6 +19,9 @@ func TestAutomata(t *testing.T) {
 		text := string(runes[:min(len(runes), 1500)]) + odd
 		m := &rt.M{Text: text}
 		l := p.lexer()
+		if l.Automata == nil {
+			l.Automata = l.MakeAutomata()
+		}
 		c, n, f := 0, 0, 0
 		var bad []string
 		for state, d := range l.Automata {

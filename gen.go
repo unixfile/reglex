@@ -263,7 +263,7 @@ func (g *generator) test(s *runeSet, c string) string {
 		}
 		g.defs.WriteString("}\n")
 	}
-	return name + ".Has(" + c + ")"
+	return fmt.Sprintf("(uint32(%[2]s) < 128 && %[1]s.ASCII[%[2]s>>6&1]>>(%[2]s&63)&1 != 0 || %[2]s >= 128 && %[1]s.HasWide(%[2]s))", name, c)
 }
 
 // byteTest gives the Go test of byte b, the first byte of a character,
@@ -395,7 +395,7 @@ func (g *generator) rule(name string, p *prog) error {
 	done := map[int]bool{0: true}
 	for i := 0; i < len(entries); i++ {
 		for _, pc := range reach(p, entries[i]) {
-			if in := &p.code[pc]; (in.op == opLook || in.op == opCut) && !done[in.x] {
+			if in := &p.code[pc]; (in.op == opLook || in.op == opCut && !simpleCut(p, pc)) && !done[in.x] {
 				done[in.x] = true
 				entries = append(entries, in.x)
 			}
@@ -460,6 +460,7 @@ func (g *generator) entry(name string, p *prog, e int) {
 		}
 	}
 	var body bytes.Buffer
+	free := freeStart(p)
 	labels := map[int]bool{}
 	pushed := []int{}
 	usesC, usesTo, usesFound, usesScope := false, false, false, false
@@ -503,6 +504,17 @@ func (g *generator) entry(name string, p *prog, e int) {
 		fmt.Fprintf(&body, "L%d:\n", pc)
 		in := &p.code[pc]
 		// A run of characters is one test.
+		// A greedy loop of one set that need not give back takes all it
+		// can.
+		if possessive(p, pc) && i+1 < len(pcs) && pcs[i+1] == pc+1 {
+			usesC = true
+			g.charTest(&body, p, pc)
+			fmt.Fprintf(&body, "L%d:\n", pc+1)
+			g.takeAll(&body, p, pc)
+			i++
+			jump(pc+1, pc+2)
+			continue
+		}
 		// A run of literal characters, or of sets without characters past
 		// ASCII, is one test.
 		if n := 1; forward(pc) {
@@ -550,8 +562,9 @@ func (g *generator) entry(name string, p *prog, e int) {
 				usesC = true
 				fmt.Fprintf(&body, "if c, n = m.Before(pos); n == 0 || !%s {\ngoto fail\n}\npos -= n\n", g.test(s, "c"))
 			default:
+				// An ASCII character is read inline.
 				usesC = true
-				fmt.Fprintf(&body, "if c, n = m.Char(pos); n == 0 || !%s {\ngoto fail\n}\npos += n\n", g.test(s, "c"))
+				fmt.Fprintf(&body, "if pos < len(t) && t[pos] < 128 {\nc, n = rune(t[pos]), 1\n} else {\nc, n = m.CharWide(pos)\n}\nif n == 0 || !%s {\ngoto fail\n}\npos += n\n", g.test(s, "c"))
 			}
 			jump(pc, pc+1)
 		case opSplit:
@@ -613,6 +626,12 @@ func (g *generator) entry(name string, p *prog, e int) {
 			}
 			jump(pc, in.y)
 		case opCut:
+			if simpleCut(p, pc) {
+				usesC = true
+				g.inlineCut(&body, p, pc)
+				jump(pc, in.y)
+				break
+			}
 			usesTo, usesFound = true, true
 			fmt.Fprintf(&body, "to, found = %s_%d(m, pos)\nif m.Slow() {\nreturn 0, false\n}\nif !found {\ngoto fail\n}\npos = to\n", name, in.x)
 			jump(pc, in.y)
@@ -621,6 +640,11 @@ func (g *generator) entry(name string, p *prog, e int) {
 			fmt.Fprintf(&body, "if pos, found = m.Same(%d, %v, %v, pos); !found {\ngoto fail\n}\n", in.x, in.back, in.fold)
 			jump(pc, pc+1)
 		case opAt:
+			if in.x == atRuleStart && e == 0 && free[pc] {
+				// Nothing is taken yet, so the position is the rule's start.
+				jump(pc, pc+1)
+				break
+			}
 			fmt.Fprintf(&body, "if !m.At(%d, pos) {\ngoto fail\n}\n", in.x)
 			jump(pc, pc+1)
 		}
@@ -632,7 +656,7 @@ func (g *generator) entry(name string, p *prog, e int) {
 		w.WriteString("defer m.Leave(m.Enter())\n")
 	}
 	if usesC {
-		w.WriteString("var c rune\nvar n int\n_ = n\n")
+		w.WriteString("var c rune\nvar n int\n_, _ = c, n\n")
 	}
 	if usesTo {
 		w.WriteString("var to int\n")
@@ -649,7 +673,9 @@ func (g *generator) entry(name string, p *prog, e int) {
 		}
 		w.WriteString(line)
 	}
-	w.WriteString("fail:\n")
+	if strings.Contains(body.String(), "goto fail") {
+		w.WriteString("fail:\n")
+	}
 	if len(pushed) == 0 {
 		w.WriteString("m.Undo(mark)\nreturn 0, false\n}\n\n")
 		return

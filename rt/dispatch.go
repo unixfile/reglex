@@ -41,6 +41,9 @@ const (
 
 func (l *Lexer) compile() *compiled {
 	l.once.Do(func() {
+		if l.Automata == nil && l.MakeAutomata != nil {
+			l.Automata = l.MakeAutomata()
+		}
 		c := &compiled{index: map[string]int{}}
 		c.names = make([]string, 0, len(l.States))
 		for name := range l.States {

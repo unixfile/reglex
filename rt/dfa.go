@@ -87,11 +87,15 @@ func (d *DFA) Done() { d.templates = nil }
 
 // class gives the class of the character at pos and its length.
 func (d *DFA) class(t string, pos int) (uint16, int) {
+	if pos < len(t) && t[pos] < utf8.RuneSelf {
+		return d.ASCII[t[pos]], 1
+	}
+	return d.classSlow(t, pos)
+}
+
+func (d *DFA) classSlow(t string, pos int) (uint16, int) {
 	if pos >= len(t) {
 		return d.End, 0
-	}
-	if c := t[pos]; c < utf8.RuneSelf {
-		return d.ASCII[c], 1
 	}
 	r, n := utf8.DecodeRuneInString(t[pos:])
 	return d.classOf(r), n
@@ -134,8 +138,15 @@ func (d *DFA) Run(t string, pos int) int {
 		if w := d.Win[s]; w != -2 {
 			return int(w)
 		}
-		c, n := d.class(t, pos)
-		pos += n
+		var c uint16
+		if pos < len(t) && t[pos] < utf8.RuneSelf {
+			c = d.ASCII[t[pos]]
+			pos++
+		} else {
+			var n int
+			c, n = d.classSlow(t, pos)
+			pos += n
+		}
 		next := d.Dense[int(d.Tmpl[s])+int(c)]
 		for i, end := d.Off[s], d.Off[s+1]; i < end; i++ {
 			if d.Keys[i] == c {
