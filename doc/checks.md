@@ -26,15 +26,11 @@ A lexer that chroma writes in Go, eg Haxe, HTTP or Raku, is not translated. A ca
 
 ## Left out
 
-A text is left out when a match runs past 5,000,000 steps here and chroma gives up on it too, after its 2 s per match. Then neither has an answer, and chroma's depends on the machine. Where chroma answers, reglex runs again without a bound and is compared.
+A text is left out when chroma gives up on it, after its 2 s per match. Then chroma has no answer to compare with, and where it gives up depends on the machine. Where a match here runs past 5,000,000 steps and chroma answers, reglex runs again without a bound and is compared.
 
-33 texts run past the bound, all foreign to the language. Asked one at a time, chroma answered on 15, eg INI on a line of 4,000 spaces, and reglex gave the same tokens on all 15. It gave up on 18, from one rule each in three languages. Each rule repeats a group that can match in many ways inside another repeat:
+Asked one at a time, chroma gives up on 18 texts, all foreign to the language. They come from one rule each in Devicetree, 11 texts, Luau, 5 texts, and Caddyfile with Caddyfile Directives, 2 texts. reglex rewrites those rules, as [departures.md](departures.md) describes, and finishes all 18. Before the rewrite, it ran past the bound on 33 texts; chroma answered 15 of them, eg INI on a line of 4,000 spaces, and reglex gave the same tokens.
 
-- Devicetree, states statement and node, 11 texts: `[a-zA-Z_][\w-]*(?=(?:\s*,\s*[a-zA-Z_][\w-]*|(?:\s*(?:/[*][^*/]*?[*]/\s*)*))*\s*[=;])`
-- Luau, states base, expression and closing_parenthesis_base, 5 texts: `[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*(?=(?:(?:--\[(=*)\[[\w\W]*?\]\1\])|(?:--.*$)|\s+)*[({"\'])`
-- Caddyfile and Caddyfile Directives, states directive and subdirective, 2 texts: `(<<([a-zA-Z0-9_-]+))(\n(.*|\n)*)(\s*)(\2)`
-
-In the full run, 8 jobs at a time on an i7-10510U, chroma gave up on 24: two more from Devicetree, one more from Luau, and three that take it over 2 s only under load, from V's and V shell's `(?<=module\s+\w[^\n]*\s+)(//[^\n]+\n)+(?=\n)` and JSONata's `'(\\|\\'|[^'])*'`.
+In a full run, 8 jobs at a time on an i7-10510U, chroma gave up on 24: two more from Devicetree, one more from Luau, and three that take it over 2 s only under load, from V's and V shell's `(?<=module\s+\w[^\n]*\s+)(//[^\n]+\n)+(?=\n)` and JSONata's `'(\\|\\'|[^'])*'`.
 
 ## The generated Go
 

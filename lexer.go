@@ -321,6 +321,9 @@ func readLexer(r io.Reader, imp importer) (*lexer, error) {
 
 func readRule(e *element) (*rule, error) {
 	ru := &rule{pattern: e.attr("pattern")}
+	if d, ok := departures[ru.pattern]; ok {
+		ru.pattern = d.mine
+	}
 	list, prefix, suffix := e.attrs("words"), e.attrs("prefix"), e.attrs("suffix")
 	switch {
 	case len(list) > 0 && len(e.attrs("pattern")) > 0:

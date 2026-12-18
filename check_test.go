@@ -216,16 +216,21 @@ func refOf(l chroma.Lexer, text string) (toks []chroma.Token, t trouble) {
 	}
 }
 
-// verdict compares both lexers on text: same, differs, slow, or both
-// panic. Where a match of mine runs out of steps, chroma decides: if it
-// gives up too, the text is slow, else mine runs again without a bound.
+// verdict compares both lexers on text: same, differs, both panic, or
+// left out. A text is left out where chroma gives up after its 2 s per
+// match: as slow if a match of mine ran out of steps too, else as
+// "chroma gives up". Where only mine runs out, it runs again without a
+// bound.
 func verdict(p *pair, text string) (string, string, []rt.Slow) {
 	mine, r, t := mineOf(p.lexer(), text, 0)
 	ref, rerr := refOf(p.ref, text)
-	if len(r.Slow) > 0 {
-		if strings.Contains(string(rerr), "match timeout") {
+	if strings.Contains(string(rerr), "match timeout") {
+		if len(r.Slow) > 0 {
 			return "slow", "", r.Slow
 		}
+		return "chroma gives up", "", nil
+	}
+	if len(r.Slow) > 0 {
 		mine, _, t = mineOf(p.lexer(), text, math.MaxInt)
 	}
 	if t != "" || rerr != "" {

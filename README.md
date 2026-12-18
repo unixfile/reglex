@@ -37,3 +37,4 @@ go test -tags gen -count=1 -v -timeout 1800s .
 
 - [doc/checks.md](doc/checks.md): what the checks compare, their result against chroma v3.1.1, and the texts they leave out
 - [doc/go.md](doc/go.md): how reglex writes a lexer as Go
+- [doc/departures.md](doc/departures.md): the three rules reglex writes differently from chroma, and why

@@ -1,0 +1,45 @@
+package main
+
+// departure is a rule reglex writes differently from chroma, listed in
+// doc/departures.md. groups is how many groups, from group 0, must be
+// the same as chroma's: the ones the rule's emitter uses.
+type departure struct {
+	lexers []string
+	chroma string
+	mine   string
+	groups int
+}
+
+// departures are keyed by chroma's pattern, as its XML file has it.
+var departures = map[string]departure{}
+
+func init() {
+	for _, d := range []departure{
+		{
+			// The lookahead's star repeats a group that can match nothing.
+			lexers: []string{"Devicetree"},
+			chroma: `[a-zA-Z_][\w-]*(?=(?:\s*,\s*[a-zA-Z_][\w-]*|(?:\s*(?:/[*][^*/]*?[*]/\s*)*))*\s*[=;])`,
+			mine:   `[a-zA-Z_][\w-]*(?=(?>(?:\s|/[*][^*/]*[*]/|,\s*[a-zA-Z_][\w-]*)*)[=;])`,
+			groups: 1,
+		},
+		{
+			// The lookahead's star repeats \s+.
+			lexers: []string{"Luau"},
+			chroma: `[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*(?=(?:(?:--\[(=*)\[[\w\W]*?\]\1\])|(?:--.*$)|\s+)*[({"\'])`,
+			mine:   `[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*(?=(?:(?:--\[(=*)\[[\w\W]*?\]\1\])|(?:--.*$)|\s)*[({"\'])`,
+			groups: 1,
+		},
+		{
+			// The body's star repeats .*, which can match nothing. chroma
+			// takes the first line end that whitespace and the marker
+			// follow, else the last place in a line they follow, and its
+			// group 4 is always empty.
+			lexers: []string{"Caddyfile", "Caddyfile Directives"},
+			chroma: `(<<([a-zA-Z0-9_-]+))(\n(.*|\n)*)(\s*)(\2)`,
+			mine:   `(<<([a-zA-Z0-9_-]+))(\n(?:(?:.*\n)*?(?>.*)|[\s\S]*))()(\s*)(\2)`,
+			groups: 7,
+		},
+	} {
+		departures[d.chroma] = d
+	}
+}
