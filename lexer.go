@@ -509,6 +509,9 @@ func (l *lexer) runtime(match func(*rule) func(*rt.M, int) bool) *rt.Lexer {
 				if f := first(ru.prog, 0); f != nil {
 					r.First = &rt.Set{ASCII: f.ascii, Ranges: f.ranges}
 				}
+				if o := oneChar(ru.prog); o != nil {
+					r.One = &rt.Set{ASCII: o.ascii, Ranges: o.ranges}
+				}
 				for _, mv := range ru.moves {
 					r.Moves = append(r.Moves, rt.Move{State: mv.state, Pop: mv.pop, Check: mv.check})
 				}

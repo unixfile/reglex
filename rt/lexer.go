@@ -50,6 +50,10 @@ type Rule struct {
 	// First holds every character a match can start with, or is nil when
 	// that is not known. The loop tries the rule only before one of them.
 	First *Set
+	// One, when not nil, says the rule matches one character, any of
+	// One, and nothing else. The loop then takes a run of them in one
+	// round, as far as no earlier rule of the state may match.
+	One *Set
 }
 
 // Move changes the stack of states: it pushes State, pushes the state
@@ -268,6 +272,7 @@ func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma
 			panic(Trouble("unknown state"))
 		}
 		var ru *crule
+		ri := -1
 		matched := false
 		next, size := m.Char(pos)
 		st := c.states[state]
@@ -279,7 +284,7 @@ func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma
 			if w < 0 {
 				cands = nil
 			} else {
-				ru = st.rules[w]
+				ru, ri = st.rules[w], w
 				m.Reset(ru.Regs, pos)
 				matched = ru.Match(m, pos)
 				if m.slow {
@@ -291,7 +296,7 @@ func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma
 			}
 		}
 		for i := 0; !matched && i < len(cands); i++ {
-			ru = st.rules[cands[i]]
+			ru, ri = st.rules[cands[i]], cands[i]
 			m.Reset(ru.Regs, pos)
 			matched = ru.Match(m, pos)
 			if m.slow {
@@ -308,6 +313,9 @@ func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma
 			continue
 		}
 		regs := m.Regs
+		if st.runs != nil && st.runs[ri] != nil {
+			regs[1] = st.run(ri, t, regs[1], end)
+		}
 		pos = regs[1]
 		depth := len(stack)
 		for _, mv := range ru.moves {

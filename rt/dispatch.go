@@ -2,6 +2,7 @@ package rt
 
 import (
 	"slices"
+	"unicode/utf8"
 
 	"github.com/alecthomas/chroma/v3"
 )
@@ -22,6 +23,18 @@ type cstate struct {
 	ascii [128][]int
 	other []int // the rules for a character past ASCII
 	dfa   *DFA
+	// runs holds, by rule, the run of a rule that matches one character
+	// and gives one token, or nil; runs is nil when no rule has one.
+	runs []*run
+}
+
+// run is where a rule that takes one character may take the next one in
+// the same round: before a character of One that no earlier rule of the
+// state may match at.
+type run struct {
+	ascii [2]uint64 // the ASCII characters of One no earlier rule starts with
+	other bool      // whether no earlier rule starts with a character past ASCII
+	one   *Set
 }
 
 // crule is a rule with its moves by state number.
@@ -92,6 +105,7 @@ func (l *Lexer) compile() *compiled {
 			}
 			s.lists()
 			s.dfa = l.Automata[name]
+			s.makeRuns()
 			c.states = append(c.states, s)
 		}
 		l.compiled = c
@@ -129,4 +143,50 @@ func (s *cstate) candidates(c rune) []int {
 		return s.ascii[c]
 	}
 	return s.other
+}
+
+// makeRuns gives a run to each rule that takes one character of its One,
+// moves no state and gives at most one token, so that its matches in a
+// row give the tokens of one match of them all once merged.
+func (s *cstate) makeRuns() {
+	for i, cr := range s.rules {
+		if cr.One == nil || len(cr.moves) > 0 || cr.emit == emitOther {
+			continue
+		}
+		ru := &run{one: cr.One}
+		for c := range rune(128) {
+			if l := s.ascii[c]; cr.One.Has(c) && l[0] == i {
+				ru.ascii[c>>6] |= 1 << (c & 63)
+			}
+		}
+		ru.other = len(cr.One.Ranges) > 0 && s.other[0] == i
+		if s.runs == nil {
+			s.runs = make([]*run, len(s.rules))
+		}
+		s.runs[i] = ru
+	}
+}
+
+// run gives where the run of rule i that starts at pos ends, before end:
+// past each next character of its One where no earlier rule may match,
+// by the lists of first characters or else by the automaton.
+func (s *cstate) run(i int, t string, pos, end int) int {
+	ru := s.runs[i]
+	for pos < end {
+		c, n := rune(t[pos]), 1
+		if c < utf8.RuneSelf {
+			if ru.ascii[c>>6]>>(c&63)&1 != 0 {
+				pos++
+				continue
+			}
+		} else if c, n = utf8.DecodeRuneInString(t[pos:]); ru.other && ru.one.HasWide(c) {
+			pos += n
+			continue
+		}
+		if s.dfa == nil || !ru.one.Has(c) || s.dfa.Run(t, pos) != i {
+			break
+		}
+		pos += n
+	}
+	return pos
 }

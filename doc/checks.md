@@ -11,6 +11,8 @@ chroma v3.1.1 and regexp2 v2.10.1. All 320 XML files translate, 11,523 rules int
 
 The checks of the instructions and of the generated Go ran again on 2026-12-19 on a Core Ultra 5 125H, after reglex stopped capturing groups that nothing reads. No output differed, and chroma gave up on 18 texts in each run.
 
+The first three checks compare tokens after joining neighbours of one type and dropping empty ones. reglex gives a run of characters, which chroma gives one token at a time, as one token, so its own tokens are fewer. The checks of the instructions, the generated Go and the C ran again on 2026-12-19 on a Core Ultra 5 125H, after that change, and no output differed.
+
 73 languages have no sample in chroma, so for them the last three checks are the evidence. With `split` trying its second branch first, 532 of the 720 samples and 3,334 rules differ, so the checks do see an error.
 
 Run one at a time on the performance cores of a Core Ultra 5 125H, the 720 samples take 0.42 s in the instructions and 0.89 s in chroma.

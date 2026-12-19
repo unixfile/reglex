@@ -187,6 +187,9 @@ func writeGo(l *lexer, pkg string) ([]byte, error) {
 		if f := first(ru.prog, 0); f != nil {
 			fmt.Fprintf(w, "\tFirst: %s,\n", g.set(f))
 		}
+		if o := oneChar(ru.prog); o != nil {
+			fmt.Fprintf(w, "\tOne: %s,\n", g.set(o))
+		}
 		if ru.emit != nil {
 			w.WriteString("\tEmit: ")
 			writeEmitter(w, ru.emit)
