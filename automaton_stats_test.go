@@ -25,11 +25,7 @@ func TestAutomatonStats(t *testing.T) {
 		start := time.Now()
 		r := row{name: p.file}
 		for state, rules := range p.mine.states {
-			var progs []*prog
-			for _, ru := range rules {
-				progs = append(progs, ru.prog)
-			}
-			d := newAutomaton(progs)
+			d := automatonOf(rules)
 			if d == nil {
 				r.none++
 				t.Logf("%s %s: none, %d rules", p.file, state, len(rules))

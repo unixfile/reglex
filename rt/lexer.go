@@ -279,12 +279,21 @@ func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma
 		cands := st.candidates(next)
 		if st.dfa != nil {
 			// The automaton names the first rule that may match; the ones
-			// before it cannot.
-			w := st.dfa.Run(t, pos)
+			// before it cannot. Where it follows that rule's match to its
+			// end, the rule needs no matcher.
+			var w, wend int
+			exact := false
+			if st.dfa.Named != nil {
+				w, wend, exact = st.dfa.RunEnd(t, pos)
+			} else {
+				w = st.dfa.Run(t, pos)
+			}
 			if w < 0 {
 				cands = nil
+			} else if ru, ri = st.rules[w], w; exact && ru.emit != emitOther {
+				matched = true
+				m.Regs = append(m.Regs[:0], pos, wend)
 			} else {
-				ru, ri = st.rules[w], w
 				m.Reset(ru.Regs, pos)
 				matched = ru.Match(m, pos)
 				if m.slow {

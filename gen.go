@@ -152,14 +152,12 @@ func writeGo(l *lexer, pkg string) ([]byte, error) {
 	w.WriteString("\tAutomata: map[string]*rt.DFA{\n")
 	for _, s := range names {
 		var key strings.Builder
-		var progs []*prog
 		for _, ru := range l.states[s] {
 			fmt.Fprintf(&key, "%d,", ids[ru])
-			progs = append(progs, ru.prog)
 		}
 		name, ok := autos[key.String()]
 		if !ok {
-			d := newAutomaton(progs)
+			d := automatonOf(l.states[s])
 			if d == nil {
 				autos[key.String()] = ""
 				continue
@@ -738,8 +736,10 @@ func writeDFA(w *bytes.Buffer, name string, d *rt.DFA) {
 			w.WriteString("[128]uint16{")
 		case "Ranges":
 			w.WriteString("[]rune{")
-		case "Win":
+		case "Win", "Named":
 			w.WriteString("[]int16{")
+		case "Flags":
+			w.WriteString("[]uint8{")
 		case "Off":
 			w.WriteString("[]uint32{")
 		case "Tmpl":
@@ -761,6 +761,8 @@ func writeDFA(w *bytes.Buffer, name string, d *rt.DFA) {
 	nums("RangeClass", len(d.RangeClass), func(i int) int64 { return int64(d.RangeClass[i]) })
 	nums("Start", len(d.Start), func(i int) int64 { return int64(d.Start[i]) })
 	nums("Win", len(d.Win), func(i int) int64 { return int64(d.Win[i]) })
+	nums("Named", len(d.Named), func(i int) int64 { return int64(d.Named[i]) })
+	nums("Flags", len(d.Flags), func(i int) int64 { return int64(d.Flags[i]) })
 	nums("Off", len(d.Off), func(i int) int64 { return int64(d.Off[i]) })
 	nums("Keys", len(d.Keys), func(i int) int64 { return int64(d.Keys[i]) })
 	nums("Next", len(d.Next), func(i int) int64 { return int64(d.Next[i]) })

@@ -120,6 +120,13 @@ func lookChar(p *prog, in *inst) *inst {
 // newAutomaton builds the automaton of a state's rules, or gives nil when
 // it would have more than maxStates states.
 func newAutomaton(rules []*prog) *rt.DFA {
+	b := newBuilder(rules)
+	return b.build()
+}
+
+// newBuilder gathers the sets of rules' instructions and splits the
+// characters into classes.
+func newBuilder(rules []*prog) *automatonBuilder {
 	b := &automatonBuilder{rules: rules, setOf: map[string]int{}, needOf: map[thread]int{}}
 	b.word = b.addSet(wordSet())
 	b.nl = b.addSet(&runeSet{ascii: [2]uint64{1 << '\n', 0}})
@@ -149,7 +156,7 @@ func newAutomaton(rules []*prog) *rt.DFA {
 		b.setAt = append(b.setAt, at)
 	}
 	b.partition()
-	return b.build()
+	return b
 }
 
 // reachAll lists the instructions a run from 0 can come to, with the

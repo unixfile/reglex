@@ -547,11 +547,7 @@ func vm(ru *rule) func(*rt.M, int) bool { return ru.prog.match }
 func (l *lexer) automata() map[string]*rt.DFA {
 	out := map[string]*rt.DFA{}
 	for state, rules := range l.states {
-		var progs []*prog
-		for _, ru := range rules {
-			progs = append(progs, ru.prog)
-		}
-		if d := newAutomaton(progs); d != nil {
+		if d := automatonOf(rules); d != nil {
 			out[state] = d
 		}
 	}

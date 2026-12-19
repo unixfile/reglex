@@ -1,6 +1,9 @@
 package rt
 
-import "unicode/utf8"
+import (
+	"sync"
+	"unicode/utf8"
+)
 
 // DFA is the automaton of a state, which reglex builds: from a position
 // it reads the text and gives the first of the state's rules that may
@@ -20,6 +23,13 @@ type DFA struct {
 	// Win is the rule a state settles on, -1 for none, or -2 while it
 	// reads on.
 	Win []int16
+	// Named, when not nil, is the rule Run gives at a state: the first
+	// that may match once one rule's threads are left, or -2 while it
+	// reads on. An automaton with Named follows the matches of some rules
+	// past that point, and Win settles where RunEnd stops.
+	Named []int16
+	// Flags holds Accept and Exact for each state, when Named is not nil.
+	Flags []uint8
 	// Row s lists classes Keys[Off[s]:Off[s+1]] with their states in
 	// Next, and for the other classes it is the template that starts at
 	// Dense[Tmpl[s]]. Rows share templates.
@@ -30,7 +40,20 @@ type DFA struct {
 	Dense []uint16
 
 	templates map[string]int32 // while rows are added
+
+	loopOnce sync.Once
+	loops    []*[2]uint64 // the ASCII bytes after which each state stays, or nil
 }
+
+// The flags of a state.
+const (
+	// Accept: a match ends at the position before the character that led
+	// to the state.
+	Accept = 1 << iota
+	// Exact: the state settles on a rule whose match ends where the last
+	// state with Accept says.
+	Exact
+)
 
 // maxKeys is the most classes a row lists before it is a template of its
 // own.
@@ -134,8 +157,12 @@ func (d *DFA) Run(t string, pos int) int {
 			s = d.Start[d.classOf(r)]
 		}
 	}
+	win := d.Win
+	if d.Named != nil {
+		win = d.Named
+	}
 	for {
-		if w := d.Win[s]; w != -2 {
+		if w := win[s]; w != -2 {
 			return int(w)
 		}
 		var c uint16
@@ -155,5 +182,83 @@ func (d *DFA) Run(t string, pos int) int {
 			}
 		}
 		s = next
+	}
+}
+
+// RunEnd gives the rule Win settles on from pos, as Run does, or -1. When
+// exact holds, the rule matches from pos to end.
+func (d *DFA) RunEnd(t string, pos int) (w, end int, exact bool) {
+	d.loopOnce.Do(d.findLoops)
+	s := d.Start[len(d.Start)-1]
+	if pos > 0 {
+		if c := t[pos-1]; c < utf8.RuneSelf {
+			s = d.Start[d.ASCII[c]]
+		} else {
+			r, _ := utf8.DecodeLastRuneInString(t[:pos])
+			s = d.Start[d.classOf(r)]
+		}
+	}
+	end = -1
+	for {
+		if w := d.Win[s]; w != -2 {
+			return int(w), end, d.Flags[s]&Exact != 0
+		}
+		if l := d.loops[s]; l != nil {
+			// Stay in s over a run of its bytes, as a matcher's loop does.
+			from := pos
+			for pos < len(t) && t[pos] < utf8.RuneSelf && l[t[pos]>>6]>>(t[pos]&63)&1 != 0 {
+				pos++
+			}
+			if pos > from && d.Flags[s]&Accept != 0 {
+				end = pos - 1
+			}
+		}
+		var c uint16
+		n := 1
+		if pos < len(t) && t[pos] < utf8.RuneSelf {
+			c = d.ASCII[t[pos]]
+		} else {
+			c, n = d.classSlow(t, pos)
+		}
+		next := d.Dense[int(d.Tmpl[s])+int(c)]
+		for i, e := d.Off[s], d.Off[s+1]; i < e; i++ {
+			if d.Keys[i] == c {
+				next = d.Next[i]
+				break
+			}
+		}
+		s = next
+		if d.Flags[s]&Accept != 0 {
+			end = pos
+		}
+		pos += n
+	}
+}
+
+// findLoops notes, for each state that reads on, the ASCII bytes after
+// which it is in the same state.
+func (d *DFA) findLoops() {
+	d.loops = make([]*[2]uint64, len(d.Win))
+	for s := range d.Win {
+		if d.Win[s] != -2 {
+			continue
+		}
+		var l [2]uint64
+		for c := range 128 {
+			cl := d.ASCII[c]
+			next := d.Dense[int(d.Tmpl[s])+int(cl)]
+			for i, e := d.Off[s], d.Off[s+1]; i < e; i++ {
+				if d.Keys[i] == cl {
+					next = d.Next[i]
+					break
+				}
+			}
+			if int(next) == s {
+				l[c>>6] |= 1 << (c & 63)
+			}
+		}
+		if l != [2]uint64{} {
+			d.loops[s] = &l
+		}
 	}
 }

@@ -41,33 +41,33 @@ The memory of failed splits, described in the README, came after these runs. On 
 
 The columns below time the generated lexers alone, in µs a line, on the same machine, pinned the same way, as medians of five runs of `BenchmarkFiles`. The first is master at 968a754, with the memory of failed splits.
 
-| Language | 968a754 | Rules by next character | Bytes | Automaton | Loops | Batches | Word lists | Emitters | Groups | Runs |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Bash | 2.20 | 1.53 | 1.18 | 1.04 | 0.69 | 0.64 | 0.63 | 0.62 | 0.57 | 0.58 |
-| C | 4.17 | 2.76 | 2.69 | 1.25 | 0.84 | 0.72 | 0.73 | 0.70 | 0.71 | 0.65 |
-| C# | 1.73 | 1.32 | 1.08 | 0.86 | 0.48 | 0.44 | 0.44 | 0.43 | 0.42 | 0.43 |
-| C++ | 5.17 | 2.91 | 2.70 | 1.39 | 0.96 | 0.84 | 0.85 | 0.82 | 0.81 | 0.75 |
-| CSS | 5.42 | 4.77 | 4.92 | 1.33 | 1.15 | 1.06 | 0.54 | 0.54 | 0.53 | 0.53 |
-| Docker | 2.99 | 2.24 | 1.83 | 1.61 | 0.97 | 0.94 | 0.93 | 0.92 | 0.84 | 0.86 |
-| Go | 2.45 | 1.42 | 1.21 | 0.88 | 0.55 | 0.49 | 0.49 | 0.48 | 0.46 | 0.47 |
-| HTML | 2.52 | 2.19 | 1.76 | 1.41 | 1.11 | 0.83 | 0.83 | 0.81 | 0.81 | 0.82 |
-| Java | 2.20 | 1.33 | 1.18 | 0.95 | 0.57 | 0.54 | 0.53 | 0.53 | 0.53 | 0.53 |
-| JavaScript | 1.54 | 1.15 | 1.01 | 0.72 | 0.49 | 0.45 | 0.45 | 0.43 | 0.42 | 0.39 |
-| JSON | 1.35 | 1.16 | 0.95 | 0.79 | 0.49 | 0.48 | 0.47 | 0.47 | 0.36 | 0.37 |
-| Kotlin | 2.76 | 1.89 | 1.64 | 1.06 | 0.72 | 0.60 | 0.60 | 0.59 | 0.57 | 0.59 |
-| Lua | 1.88 | 1.42 | 1.22 | 0.76 | 0.58 | 0.49 | 0.49 | 0.47 | 0.45 | 0.46 |
-| Makefile | 2.72 | 2.06 | 1.65 | 1.48 | 0.86 | 0.79 | 0.79 | 0.78 | 0.75 | 0.76 |
-| Markdown | 13.0 | 5.28 | 4.90 | 2.59 | 2.18 | 1.76 | 1.75 | 1.67 | 1.67 | 0.36 |
-| MySQL | 3.06 | 2.45 | 2.06 | 1.27 | 0.87 | 0.74 | 0.75 | 0.74 | 0.72 | 0.73 |
-| Nix | 4.20 | 3.08 | 2.71 | 2.18 | 1.78 | 1.40 | 1.39 | 1.38 | 1.37 | 0.40 |
-| PHP | 1.52 | 0.95 | 0.77 | 0.71 | 0.44 | 0.42 | 0.42 | 0.41 | 0.44 | 0.45 |
-| Python | 4.70 | 2.37 | 2.16 | 1.03 | 0.67 | 0.61 | 0.61 | 0.58 | 0.57 | 0.57 |
-| Ruby | 6.07 | 3.12 | 2.90 | 0.98 | 0.67 | 0.60 | 0.60 | 0.58 | 0.56 | 0.57 |
-| Rust | 2.89 | 1.47 | 1.20 | 0.95 | 0.58 | 0.52 | 0.51 | 0.50 | 0.49 | 0.49 |
-| TOML | 1.38 | 1.10 | 0.95 | 0.62 | 0.42 | 0.39 | 0.39 | 0.38 | 0.35 | 0.35 |
-| TypeScript | 2.18 | 1.55 | 1.38 | 0.94 | 0.62 | 0.57 | 0.57 | 0.56 | 0.55 | 0.55 |
-| XML | 0.53 | 0.52 | 0.40 | 0.35 | 0.13 | 0.12 | 0.12 | 0.12 | 0.12 | 0.12 |
-| YAML | 0.88 | 0.77 | 0.66 | 0.60 | 0.33 | 0.32 | 0.32 | 0.31 | 0.31 | 0.32 |
+| Language | 968a754 | Rules by next character | Bytes | Automaton | Loops | Batches | Word lists | Emitters | Groups | Runs | Whole matches |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Bash | 2.20 | 1.53 | 1.18 | 1.04 | 0.69 | 0.64 | 0.63 | 0.62 | 0.57 | 0.58 | 0.43 |
+| C | 4.17 | 2.76 | 2.69 | 1.25 | 0.84 | 0.72 | 0.73 | 0.70 | 0.71 | 0.65 | 0.51 |
+| C# | 1.73 | 1.32 | 1.08 | 0.86 | 0.48 | 0.44 | 0.44 | 0.43 | 0.42 | 0.43 | 0.32 |
+| C++ | 5.17 | 2.91 | 2.70 | 1.39 | 0.96 | 0.84 | 0.85 | 0.82 | 0.81 | 0.75 | 0.52 |
+| CSS | 5.42 | 4.77 | 4.92 | 1.33 | 1.15 | 1.06 | 0.54 | 0.54 | 0.53 | 0.53 | 0.43 |
+| Docker | 2.99 | 2.24 | 1.83 | 1.61 | 0.97 | 0.94 | 0.93 | 0.92 | 0.84 | 0.86 | 0.56 |
+| Go | 2.45 | 1.42 | 1.21 | 0.88 | 0.55 | 0.49 | 0.49 | 0.48 | 0.46 | 0.47 | 0.37 |
+| HTML | 2.52 | 2.19 | 1.76 | 1.41 | 1.11 | 0.83 | 0.83 | 0.81 | 0.81 | 0.82 | 0.80 |
+| Java | 2.20 | 1.33 | 1.18 | 0.95 | 0.57 | 0.54 | 0.53 | 0.53 | 0.53 | 0.53 | 0.32 |
+| JavaScript | 1.54 | 1.15 | 1.01 | 0.72 | 0.49 | 0.45 | 0.45 | 0.43 | 0.42 | 0.39 | 0.27 |
+| JSON | 1.35 | 1.16 | 0.95 | 0.79 | 0.49 | 0.48 | 0.47 | 0.47 | 0.36 | 0.37 | 0.26 |
+| Kotlin | 2.76 | 1.89 | 1.64 | 1.06 | 0.72 | 0.60 | 0.60 | 0.59 | 0.57 | 0.59 | 0.44 |
+| Lua | 1.88 | 1.42 | 1.22 | 0.76 | 0.58 | 0.49 | 0.49 | 0.47 | 0.45 | 0.46 | 0.38 |
+| Makefile | 2.72 | 2.06 | 1.65 | 1.48 | 0.86 | 0.79 | 0.79 | 0.78 | 0.75 | 0.76 | 0.55 |
+| Markdown | 13.0 | 5.28 | 4.90 | 2.59 | 2.18 | 1.76 | 1.75 | 1.67 | 1.67 | 0.36 | 0.37 |
+| MySQL | 3.06 | 2.45 | 2.06 | 1.27 | 0.87 | 0.74 | 0.75 | 0.74 | 0.72 | 0.73 | 0.51 |
+| Nix | 4.20 | 3.08 | 2.71 | 2.18 | 1.78 | 1.40 | 1.39 | 1.38 | 1.37 | 0.40 | 0.30 |
+| PHP | 1.52 | 0.95 | 0.77 | 0.71 | 0.44 | 0.42 | 0.42 | 0.41 | 0.44 | 0.45 | 0.28 |
+| Python | 4.70 | 2.37 | 2.16 | 1.03 | 0.67 | 0.61 | 0.61 | 0.58 | 0.57 | 0.57 | 0.40 |
+| Ruby | 6.07 | 3.12 | 2.90 | 0.98 | 0.67 | 0.60 | 0.60 | 0.58 | 0.56 | 0.57 | 0.36 |
+| Rust | 2.89 | 1.47 | 1.20 | 0.95 | 0.58 | 0.52 | 0.51 | 0.50 | 0.49 | 0.49 | 0.37 |
+| TOML | 1.38 | 1.10 | 0.95 | 0.62 | 0.42 | 0.39 | 0.39 | 0.38 | 0.35 | 0.35 | 0.22 |
+| TypeScript | 2.18 | 1.55 | 1.38 | 0.94 | 0.62 | 0.57 | 0.57 | 0.56 | 0.55 | 0.55 | 0.33 |
+| XML | 0.53 | 0.52 | 0.40 | 0.35 | 0.13 | 0.12 | 0.12 | 0.12 | 0.12 | 0.12 | 0.10 |
+| YAML | 0.88 | 0.77 | 0.66 | 0.60 | 0.33 | 0.32 | 0.32 | 0.31 | 0.31 | 0.32 | 0.19 |
 
 ### Where the time went at 968a754
 
@@ -125,9 +125,21 @@ Joined, the tokens of a run are those its characters give one at a time, so the 
 
 Markdown took 0.22 times its time and Nix 0.29 times. The other 23 languages moved between 8% less and 3% more, median 1% more. These are medians of five runs on 2026-12-19, taken in turn with reglex at 165ea22 and with the change; the first agreed with the Groups column within 0.01.
 
+### Whole matches
+
+The automaton named the first rule that may match, and then the rule's matcher read the same characters again to find where its match ends. Now the automaton reads on to that end itself, for each rule that gives one token or none and does nothing an automaton cannot decide exactly. Its threads keep the order in which regexp2 tries them, so a match cuts the threads after it, which a backtracking matcher would never reach. The match that leads when the threads run out is the rule's match, and the loop takes its end without a reset of registers or a matcher.
+
+A rule is followed unless it has a backreference, a look of more than one character, a look behind at a set past the 24 the automaton tracks, `\Z`, a check for an empty round of a loop or an atomic group the pattern writes. The atomic groups regexp2 adds itself count as plain groups: compiled that way, all of the 13,965 but the 80 written ones, TestRules found no rule that differs from regexp2 at 8.58 million positions, and the samples and the cross check gave the same tokens. A rule that gives several tokens still runs its matcher, since the automaton gives where the match ends, not where its groups do.
+
+Two things kept the first try from gaining everywhere. The runs of one character ask the automaton, at each character, only which rule comes first, and that answer comes before the end of the match; each state now notes the rule it names, and `Run` stops there as before. And a long token, eg the text between XML's tags, went through a table lookup at each character where the matcher had a plain loop. A state that leads back to itself on a set of ASCII bytes now skips them in a loop of its own, which `rt` finds in the tables at the automaton's first use.
+
+The automata have about three times the states. Of 2,102 states in chroma's files, 19 would pass the cap of 6,000 and keep the automaton that only names, none of them in the languages above. The generated Go grew from 2,575,101 lines and 139 MB to 3,112,480 lines and 215 MB. `TestWholeEnds` compares each of the 1,256,195 ends the automata give at every position of each state's texts with the rule's matcher.
+
+The generated lexers took 0.59 to 1.03 times their time, median 0.73: Java 0.59, TypeScript and YAML 0.60, Python 0.70, C 0.78, HTML 0.98 and Markdown 1.03. These are medians of five runs on 2026-12-19, taken in turn with reglex at 5f944f9; the first agreed with the Runs column within 0.01.
+
 ### Where it stands
 
-The generated lexers now take 2.8 to 36 times less time than at 968a754, least for YAML and most for Markdown, and 10 to 121 times less than chroma v3.1.1 in the first table. Against hueview's own lexers in that table, Nix takes 0.34 times as long, Kotlin 0.95 and Markdown 1.03, 11 more languages are within 2 times, 10 more within 2.6 times, and HTML takes 3.7 times as long. What is left is spread out: the loop's work per token, the automaton, the matchers and the reset of registers.
+The generated lexers now take 3.2 to 35 times less time than at 968a754, least for HTML and most for Markdown, and 10 to 118 times less than chroma v3.1.1 in the first table. Against hueview's own lexers in that table, Nix takes 0.25 times as long, Kotlin 0.71, Ruby 0.74, MySQL 0.90 and XML 0.97, JavaScript as long, 18 more languages are within 2 times, and HTML takes 3.65 times as long; the median is 1.25. What is left is spread out: the loop's work per token, the automaton, and the matchers and resets of the rules it does not follow, mostly those that give several tokens.
 
 A trail that notes each register once after each way back made every language 2% to 8% slower, and a cache of nested lexers by name gained under 4%; neither was kept.
 
