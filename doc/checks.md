@@ -1,13 +1,15 @@
 # Checks against chroma v3.1.1, 2026-12-18
 
-chroma v3.1.1 and regexp2 v2.10.1. All 320 XML files translate, 11,523 rules into 676,319 instructions, and no output differs from chroma.
+chroma v3.1.1 and regexp2 v2.10.1. All 320 XML files translate, 11,523 rules into 668,411 instructions, and no output differs from chroma.
 
 | Check | Comparisons | Differ | Left out |
 |---|---|---|---|
 | each language on its own samples | 720 | 0 | 0 |
 | each language on every language's samples, 250 MB | 233,280 | 0 | 24 |
 | each language on texts generated from its own rules | 48,000 | 0 | 0 |
-| each rule at each position of a text, with its groups | 8,580,157 | 0 | 0 |
+| each rule at each position of a text, with the groups it captures | 8,580,157 | 0 | 0 |
+
+The checks of the instructions and of the generated Go ran again on 2026-12-19 on a Core Ultra 5 125H, after reglex stopped capturing groups that nothing reads. No output differed, and chroma gave up on 18 texts in each run.
 
 73 languages have no sample in chroma, so for them the last three checks are the evidence. With `split` trying its second branch first, 532 of the 720 samples and 3,334 rules differ, so the checks do see an error.
 
@@ -41,6 +43,6 @@ The same four checks run on the generated lexers with the tag `gen`, on 2026-12-
 | each language on its own samples | 720 | 0 | 0 |
 | each language on every language's samples, 250 MB | 233,280 | 0 | 18 |
 | each language on texts generated from its own rules | 48,000 | 0 | 0 |
-| each rule at each position of a text, with its groups | 8,580,157 | 0 | 0 |
+| each rule at each position of a text, with the groups it captures | 8,580,157 | 0 | 0 |
 
 The 18 left out are the texts chroma gives up on when asked one at a time, listed above. Run one at a time on the performance cores of a Core Ultra 5 125H, the 720 samples take 0.33 s in the generated lexers, 0.42 s in the instructions and 0.89 s in chroma. Half the generated lexers' time goes to the 54 rules written as instructions.

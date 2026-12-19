@@ -306,11 +306,11 @@ func readLexer(r io.Reader, imp importer) (*lexer, error) {
 				ru.pattern = ru.words.pattern(conf.flag("case_insensitive"))
 			}
 			ru.pattern = `\G` + flags + "(?:" + ru.pattern + ")"
-			p, err := compile(ru.pattern)
+			p, err := compile(ru.pattern, ru.emit.readsGroups())
 			if err != nil {
 				return nil, fmt.Errorf("%s %d: %w", state, i, err)
 			}
-			if e := ru.emit; e != nil && len(e.kids) != p.groups-1 && (e.kind == "bygroups" || e.kind == "usingbygroup") {
+			if e := ru.emit; e.readsGroups() && len(e.kids) != p.groups-1 {
 				return nil, fmt.Errorf("%s %d: %d groups for %d emitters", state, i, p.groups-1, len(e.kids))
 			}
 			ru.prog = p
@@ -518,6 +518,12 @@ func (l *lexer) runtime(match func(*rule) func(*rt.M, int) bool) *rt.Lexer {
 		}
 	}
 	return out
+}
+
+// readsGroups reports whether e reads groups past group 0: a group each,
+// as bygroups and usingbygroup do. The other kinds read group 0 alone.
+func (e *emitter) readsGroups() bool {
+	return e != nil && (e.kind == "bygroups" || e.kind == "usingbygroup")
 }
 
 func (e *emitter) runtime() *rt.Emitter {

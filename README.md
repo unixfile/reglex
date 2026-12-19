@@ -4,7 +4,7 @@ reglex builds lexers from chroma's deterministically. It reads one of chroma's X
 
 The form is Ken Thompson's, "Regular Expression Search Algorithm", 1968, in the spelling of Rob Pike's and Russ Cox's virtual machine. Four instructions are his: `char`, `split`, `jmp` and `match`. Seven more cover what chroma's regexes add:
 
-- `save` notes the position in a register, and `group` makes a group from a register to here
+- `save` notes the position in a register, and `group` makes a group from a register to here; a group that neither a backreference nor the rule's emitter reads gets neither
 - `look` runs a list without moving, for lookahead and lookbehind
 - `cut` runs a list and drops its untried branches, for atomic groups
 - `same` matches the text of an earlier group again

@@ -434,8 +434,8 @@ func TestCross(t *testing.T) {
 
 const odd = "a\n\n  \t_x9 'q\\'' \"d\\\"\\n\" /* c */ // l\n# h\n<a b=\"c\">&amp;</a> é\u200dß\u0130\u0131 0x1F 1.5e-3 $x ${y} @z {{ }} [1] (a,b) ;:=+-*/%!?<>|~^`\n<<EOF\nt\nEOF\n"
 
-// Every rule at every position, with its groups: far more of each regular
-// expression than a lexing reaches.
+// Every rule at every position, with the groups it captures: far more of
+// each regular expression than a lexing reaches.
 func TestRules(t *testing.T) {
 	pairs, _ := load()
 	var mu sync.Mutex
@@ -457,6 +457,7 @@ func TestRules(t *testing.T) {
 				// Compiled as chroma does, with no bound on its stack.
 				re := regexp2.MustCompile(ru.pattern, regexp2.OptionMaxBacktrackingStackSize(-1))
 				re.MatchTimeout = 250 * time.Millisecond
+				kept := captured(ru.prog)
 				sm, sr, problem := 0, 0, ""
 				for i, pos := range starts(text) {
 					m.Reset(match.Regs, pos)
@@ -472,6 +473,9 @@ func TestRules(t *testing.T) {
 					if regs != nil {
 						got = ""
 						for i := 0; i < len(regs); i += 2 {
+							if !kept[i/2] {
+								continue
+							}
 							if regs[i] >= 0 {
 								got += fmt.Sprintf("%q ", text[regs[i]:regs[i+1]])
 							} else {
@@ -487,8 +491,10 @@ func TestRules(t *testing.T) {
 					}
 					if mt != nil && mt.RuneIndex == i {
 						want = ""
-						for _, g := range mt.Groups() {
-							want += fmt.Sprintf("%q ", g.String())
+						for i, g := range mt.Groups() {
+							if kept[i] {
+								want += fmt.Sprintf("%q ", g.String())
+							}
 						}
 					}
 					if got != want && problem == "" {
@@ -518,6 +524,18 @@ func TestRules(t *testing.T) {
 	if len(bad) > 0 {
 		t.Errorf("%d rules differ", len(bad))
 	}
+}
+
+// captured gives, for each group of p, whether p captures it.
+func captured(p *prog) []bool {
+	out := make([]bool, p.groups)
+	out[0] = true
+	for _, in := range p.code {
+		if in.op == opCap {
+			out[in.x] = true
+		}
+	}
+	return out
 }
 
 // starts gives the byte offset of each character of text, in order.

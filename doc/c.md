@@ -41,7 +41,9 @@ The four checks run on the C lexers with the tag `c`. No output differs from chr
 | each language on its own samples | 720 | 0 | 0 |
 | each language on every language's samples, 250 MB | 233,280 | 0 | 25 |
 | each language on texts generated from its own rules | 48,000 | 0 | 0 |
-| each rule at each position of a text, with its groups | 8,580,157 | 0 | 0 |
+| each rule at each position of a text, with the groups it captures | 8,580,157 | 0 | 0 |
+
+The checks ran again on 2026-12-19 on a Core Ultra 5 125H, after reglex stopped capturing groups that nothing reads. No output differed, and chroma gave up on 18 texts.
 
 The 25 left out are texts chroma gives up on under the load of a full run, as `doc/checks.md` describes. On two of them, a C match ran out of steps too: Fortran's string rule on a WebAssembly text and JSONata's `'(\\|\\'|[^'])*'` on a TLA+ text.
 

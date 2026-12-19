@@ -14,16 +14,24 @@ const maxCode = 200_000
 type compiler struct {
 	code []inst
 	regs int
-	caps map[int]int // group number to index, nil when they are equal
+	caps map[int]int  // group number to index, nil when they are equal
+	read map[int]bool // the group numbers that capture, nil for all
 }
 
-// compile translates a pattern of regexp2's dialect.
-func compile(pattern string) (*prog, error) {
+// compile translates a pattern of regexp2's dialect. With every, each
+// group captures. Without it, only group 0 and the groups a backreference
+// names capture, and the others match as plain groups, since nothing reads
+// them; they keep their numbers and stay unset.
+func compile(pattern string, every bool) (*prog, error) {
 	tree, err := syntax.Parse(pattern, syntax.ParseOptions{})
 	if err != nil {
 		return nil, err
 	}
 	c := &compiler{}
+	if !every {
+		c.read = map[int]bool{0: true}
+		refs(tree.Root, c.read)
+	}
 	groups := tree.Captop
 	if tree.Capnumlist != nil && tree.Captop != len(tree.Capnumlist) {
 		groups = len(tree.Capnumlist)
@@ -40,6 +48,16 @@ func compile(pattern string) (*prog, error) {
 	p := &prog{c.code, groups, c.regs}
 	p.markMemo()
 	return p, nil
+}
+
+// refs notes in read the number of each group that n reads.
+func refs(n *syntax.RegexNode, read map[int]bool) {
+	if n.T == syntax.NtRef || n.T == syntax.NtBackRefCond {
+		read[n.M] = true
+	}
+	for _, k := range n.Children {
+		refs(k, read)
+	}
 }
 
 func (c *compiler) emit(in inst) int {
@@ -138,6 +156,9 @@ func (c *compiler) node(n *syntax.RegexNode) error {
 	case syntax.NtCapture:
 		if n.N != -1 {
 			return fmt.Errorf("balancing group")
+		}
+		if c.read != nil && !c.read[n.M] {
+			return c.children(n)
 		}
 		r := c.reg()
 		c.emit(inst{op: opSave, x: r})

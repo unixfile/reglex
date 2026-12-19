@@ -31,7 +31,7 @@ The head follows: `lexer NAME`, then `delegate NAME` when the lexer gives its `O
 
 Each state follows in name order: `state NAME`, then its rules in the order chroma tries them. Includes are already in place, so a rule that two states share is written under each.
 
-A rule starts with `rule groups G regs R PATTERN`. G counts the groups, group 0 the whole match among them. R counts the registers. Registers 2n and 2n+1 hold the start and end of group n, and the registers after the groups belong to `save`. PATTERN is the regex as regexp2 compiles it, with chroma's flags and its `\G` in front. A runtime does not need it. Then come the instructions, numbered from 0, then the moves and the emit.
+A rule starts with `rule groups G regs R PATTERN`. G counts the groups, group 0 the whole match among them. R counts the registers. Registers 2n and 2n+1 hold the start and end of group n, and the registers after the groups belong to `save`. A group that neither a backreference nor the emit reads keeps its number, but no instruction sets it. PATTERN is the regex as regexp2 compiles it, with chroma's flags and its `\G` in front. A runtime does not need it. Then come the instructions, numbered from 0, then the moves and the emit.
 
 The sets close the file, in name order: `set NAME ITEM...`.
 

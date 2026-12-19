@@ -41,33 +41,33 @@ The memory of failed splits, described in the README, came after these runs. On 
 
 The columns below time the generated lexers alone, in µs a line, on the same machine, pinned the same way, as medians of five runs of `BenchmarkFiles`. The first is master at 968a754, with the memory of failed splits.
 
-| Language | 968a754 | Rules by next character | Bytes | Automaton | Loops | Batches | Word lists | Emitters |
-|---|---|---|---|---|---|---|---|---|
-| Bash | 2.20 | 1.53 | 1.18 | 1.04 | 0.69 | 0.64 | 0.63 | 0.62 |
-| C | 4.17 | 2.76 | 2.69 | 1.25 | 0.84 | 0.72 | 0.73 | 0.70 |
-| C# | 1.73 | 1.32 | 1.08 | 0.86 | 0.48 | 0.44 | 0.44 | 0.43 |
-| C++ | 5.17 | 2.91 | 2.70 | 1.39 | 0.96 | 0.84 | 0.85 | 0.82 |
-| CSS | 5.42 | 4.77 | 4.92 | 1.33 | 1.15 | 1.06 | 0.54 | 0.54 |
-| Docker | 2.99 | 2.24 | 1.83 | 1.61 | 0.97 | 0.94 | 0.93 | 0.92 |
-| Go | 2.45 | 1.42 | 1.21 | 0.88 | 0.55 | 0.49 | 0.49 | 0.48 |
-| HTML | 2.52 | 2.19 | 1.76 | 1.41 | 1.11 | 0.83 | 0.83 | 0.81 |
-| Java | 2.20 | 1.33 | 1.18 | 0.95 | 0.57 | 0.54 | 0.53 | 0.53 |
-| JavaScript | 1.54 | 1.15 | 1.01 | 0.72 | 0.49 | 0.45 | 0.45 | 0.43 |
-| JSON | 1.35 | 1.16 | 0.95 | 0.79 | 0.49 | 0.48 | 0.47 | 0.47 |
-| Kotlin | 2.76 | 1.89 | 1.64 | 1.06 | 0.72 | 0.60 | 0.60 | 0.59 |
-| Lua | 1.88 | 1.42 | 1.22 | 0.76 | 0.58 | 0.49 | 0.49 | 0.47 |
-| Makefile | 2.72 | 2.06 | 1.65 | 1.48 | 0.86 | 0.79 | 0.79 | 0.78 |
-| Markdown | 13.0 | 5.28 | 4.90 | 2.59 | 2.18 | 1.76 | 1.75 | 1.67 |
-| MySQL | 3.06 | 2.45 | 2.06 | 1.27 | 0.87 | 0.74 | 0.75 | 0.74 |
-| Nix | 4.20 | 3.08 | 2.71 | 2.18 | 1.78 | 1.40 | 1.39 | 1.38 |
-| PHP | 1.52 | 0.95 | 0.77 | 0.71 | 0.44 | 0.42 | 0.42 | 0.41 |
-| Python | 4.70 | 2.37 | 2.16 | 1.03 | 0.67 | 0.61 | 0.61 | 0.58 |
-| Ruby | 6.07 | 3.12 | 2.90 | 0.98 | 0.67 | 0.60 | 0.60 | 0.58 |
-| Rust | 2.89 | 1.47 | 1.20 | 0.95 | 0.58 | 0.52 | 0.51 | 0.50 |
-| TOML | 1.38 | 1.10 | 0.95 | 0.62 | 0.42 | 0.39 | 0.39 | 0.38 |
-| TypeScript | 2.18 | 1.55 | 1.38 | 0.94 | 0.62 | 0.57 | 0.57 | 0.56 |
-| XML | 0.53 | 0.52 | 0.40 | 0.35 | 0.13 | 0.12 | 0.12 | 0.12 |
-| YAML | 0.88 | 0.77 | 0.66 | 0.60 | 0.33 | 0.32 | 0.32 | 0.31 |
+| Language | 968a754 | Rules by next character | Bytes | Automaton | Loops | Batches | Word lists | Emitters | Groups |
+|---|---|---|---|---|---|---|---|---|---|
+| Bash | 2.20 | 1.53 | 1.18 | 1.04 | 0.69 | 0.64 | 0.63 | 0.62 | 0.57 |
+| C | 4.17 | 2.76 | 2.69 | 1.25 | 0.84 | 0.72 | 0.73 | 0.70 | 0.71 |
+| C# | 1.73 | 1.32 | 1.08 | 0.86 | 0.48 | 0.44 | 0.44 | 0.43 | 0.42 |
+| C++ | 5.17 | 2.91 | 2.70 | 1.39 | 0.96 | 0.84 | 0.85 | 0.82 | 0.81 |
+| CSS | 5.42 | 4.77 | 4.92 | 1.33 | 1.15 | 1.06 | 0.54 | 0.54 | 0.53 |
+| Docker | 2.99 | 2.24 | 1.83 | 1.61 | 0.97 | 0.94 | 0.93 | 0.92 | 0.84 |
+| Go | 2.45 | 1.42 | 1.21 | 0.88 | 0.55 | 0.49 | 0.49 | 0.48 | 0.46 |
+| HTML | 2.52 | 2.19 | 1.76 | 1.41 | 1.11 | 0.83 | 0.83 | 0.81 | 0.81 |
+| Java | 2.20 | 1.33 | 1.18 | 0.95 | 0.57 | 0.54 | 0.53 | 0.53 | 0.53 |
+| JavaScript | 1.54 | 1.15 | 1.01 | 0.72 | 0.49 | 0.45 | 0.45 | 0.43 | 0.42 |
+| JSON | 1.35 | 1.16 | 0.95 | 0.79 | 0.49 | 0.48 | 0.47 | 0.47 | 0.36 |
+| Kotlin | 2.76 | 1.89 | 1.64 | 1.06 | 0.72 | 0.60 | 0.60 | 0.59 | 0.57 |
+| Lua | 1.88 | 1.42 | 1.22 | 0.76 | 0.58 | 0.49 | 0.49 | 0.47 | 0.45 |
+| Makefile | 2.72 | 2.06 | 1.65 | 1.48 | 0.86 | 0.79 | 0.79 | 0.78 | 0.75 |
+| Markdown | 13.0 | 5.28 | 4.90 | 2.59 | 2.18 | 1.76 | 1.75 | 1.67 | 1.67 |
+| MySQL | 3.06 | 2.45 | 2.06 | 1.27 | 0.87 | 0.74 | 0.75 | 0.74 | 0.72 |
+| Nix | 4.20 | 3.08 | 2.71 | 2.18 | 1.78 | 1.40 | 1.39 | 1.38 | 1.37 |
+| PHP | 1.52 | 0.95 | 0.77 | 0.71 | 0.44 | 0.42 | 0.42 | 0.41 | 0.44 |
+| Python | 4.70 | 2.37 | 2.16 | 1.03 | 0.67 | 0.61 | 0.61 | 0.58 | 0.57 |
+| Ruby | 6.07 | 3.12 | 2.90 | 0.98 | 0.67 | 0.60 | 0.60 | 0.58 | 0.56 |
+| Rust | 2.89 | 1.47 | 1.20 | 0.95 | 0.58 | 0.52 | 0.51 | 0.50 | 0.49 |
+| TOML | 1.38 | 1.10 | 0.95 | 0.62 | 0.42 | 0.39 | 0.39 | 0.38 | 0.35 |
+| TypeScript | 2.18 | 1.55 | 1.38 | 0.94 | 0.62 | 0.57 | 0.57 | 0.56 | 0.55 |
+| XML | 0.53 | 0.52 | 0.40 | 0.35 | 0.13 | 0.12 | 0.12 | 0.12 | 0.12 |
+| YAML | 0.88 | 0.77 | 0.66 | 0.60 | 0.33 | 0.32 | 0.32 | 0.31 | 0.31 |
 
 ### Where the time went at 968a754
 
@@ -111,9 +111,15 @@ A rule of more than 2,000 instructions is too large to write as Go and ran as in
 
 The loop compared the emitter's kind as a string for each token, and after the named rule matched it still skipped the rules before it in the list of candidates. Each rule now knows how it gives its tokens, and the loop skips candidates only when the named rule fails.
 
+### Groups nothing reads
+
+A rule captured every group of its pattern, though a rule that gives one token reads group 0 alone. JSON's string rule `"(\\\\|\\"|[^"])*"` captured its group at each character of a string: a save, a group of two registers and a note of each on the trail. reglex now captures a group only where a backreference or the rule's emitter reads it, and only bygroups and usingbygroup read groups past group 0. In the dumps of the 320 lexers, where a rule that several states include counts once for each, 7,735 of 36,568 groups go.
+
+JSON took 23% less time, as the what-if below found. The other languages moved between 8% less and 8% more, median 1.6% less. These are medians of five runs on 2026-12-19, taken in turn with reglex at 367dc27, which agreed with the Emitters column within 0.01. PHP took 8% more although its lexer only lost work: 10 captures, and nothing else in its code changed. In its profile, one rule's function, the same Go before and after, took 50% more time. A move of that size in one language comes from where Go places the code, not from the step.
+
 ### Where it stands
 
-The generated lexers now take 2.8 to 10.5 times less time than at 968a754, least for YAML and most for Ruby and CSS, and 10 to 45 times less than chroma v3.1.1 in the first table. Against hueview's own lexers in that table, Kotlin is as fast, 10 languages are within 2 times, 11 within 2.7 times, and JSON, HTML and Markdown take 3.1, 3.7 and 4.8 times as long. What is left is spread out: the loop's work per token, the automaton, the matchers and the reset of registers. A profile of Markdown shows no part of the lexer over 13%, and the last two steps gained under 10%.
+The generated lexers now take 2.8 to 10.8 times less time than at 968a754, least for YAML and most for Ruby, and 10 to 47 times less than chroma v3.1.1 in the first table. Against hueview's own lexers in that table, Kotlin takes 0.92 times as long, 12 languages are within 2 times, 10 more within 2.7 times, and HTML and Markdown take 3.7 and 4.8 times as long. What is left is spread out: the loop's work per token, the automaton, the matchers and the reset of registers. A profile of Markdown shows no part of the lexer over 13%, and the last three steps gained under 10%, except JSON's 23%.
 
 A trail that notes each register once after each way back made every language 2% to 8% slower, and a cache of nested lexers by name gained under 4%; neither was kept.
 
@@ -149,7 +155,7 @@ Each file lags for a reason of its own. Three what-ifs, made in a copy and not k
 
 Markdown makes 33 times hueview's tokens. chroma's inline state ends in `.|\n`, so each character of plain text is a token: 28,729 of the 29,242. Each is a round of the loop, with the automaton, a reset and a match, at about 33 ns. A rule before it that takes a run of characters no earlier rule can start, `` (?:[^\s\\<`@#!\[]|[^\S\n](?![*_~]))+ ``, gave the same merged tokens on this file and on chroma's four samples, in 2,104 tokens. It took 0.422 µs a line, 1.2 times hueview. 51 of chroma's 320 files have a rule that takes any one character, eg Makefile, Nix and YAML.
 
-JSON makes as many tokens as hueview, and 62% of its time goes to the matchers, mostly the string rule `"(\\\\|\\"|[^"])*"`. It captures its group at each character, which writes three registers and notes each on the trail. The rule gives one token, so nothing reads the group. Without those writes JSON took 0.354 µs a line, 23% less, and 2.3 times hueview. Each character of a string still costs three tests of one set and two step counts. Of the generated rules that give one token, 2,687 of 9,856 capture a group that no backreference reads; a rule that several states include counts once for each.
+JSON makes as many tokens as hueview, and 62% of its time goes to the matchers, mostly the string rule `"(\\\\|\\"|[^"])*"`. It captures its group at each character, which writes three registers and notes each on the trail. The rule gives one token, so nothing reads the group. Without those writes JSON took 0.354 µs a line, 23% less, and 2.3 times hueview. Each character of a string still costs three tests of one set and two step counts. Of the generated rules that give one token, 2,687 of 9,856 capture a group that no backreference reads; a rule that several states include counts once for each. reglex now leaves such groups out, as "Groups nothing reads" says.
 
 HTML makes 1.9 times hueview's tokens, and 38% of its tokens are empty: groups such as `(\s*)` in its bygroups rules give a token even when they match nothing. `emit` walks the emitter's tree for each group, at 14% of the time. Dropping empty tokens and merging neighbours of one type in `Tokenise`, before it hands them over, took HTML from 0.806 to 0.653 µs a line, 2.8 times hueview. The same merge took Markdown from 1.66 to 0.93 and JSON from 0.462 to 0.476.
 
