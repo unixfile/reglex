@@ -47,6 +47,9 @@ type Rule struct {
 	Groups int
 	Moves  []Move
 	Emit   *Emitter
+	// Tokens, when not nil, gives the tokens of a bygroups match as Emit
+	// says, from the registers, without empty tokens.
+	Tokens func(l *Lexer, r *Run, e *Emitter, out []chroma.Token, t string, regs []int) []chroma.Token
 	// First holds every character a match can start with, or is nil when
 	// that is not known. The loop tries the rule only before one of them.
 	First *Set
@@ -351,6 +354,10 @@ func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma
 		case emitToken:
 			out = append(out, chroma.Token{Type: ru.Emit.Type, Value: t[regs[0]:regs[1]]})
 		case emitOther:
+			if ru.Tokens != nil {
+				out = ru.Tokens(l, r, ru.Emit, out, t, regs)
+				break
+			}
 			groups = groups[:0]
 			for i := range ru.Groups {
 				g := ""
@@ -410,6 +417,19 @@ func (l *Lexer) emit(r *Run, out []chroma.Token, e *Emitter, groups []string) []
 		}
 	}
 	return out
+}
+
+// EmitText gives the tokens of e, an emitter of one group, for text.
+func (l *Lexer) EmitText(r *Run, out []chroma.Token, e *Emitter, text string) []chroma.Token {
+	return l.emit(r, out, e, []string{text})
+}
+
+// Group gives the text of group i, or "" when it took no part.
+func Group(t string, regs []int, i int) string {
+	if regs[2*i] < 0 {
+		return ""
+	}
+	return t[regs[2*i]:regs[2*i+1]]
 }
 
 var _ chroma.Lexer = (*Lexer)(nil)

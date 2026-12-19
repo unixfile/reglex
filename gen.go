@@ -9,6 +9,7 @@ import (
 	"sync"
 	"unicode"
 
+	"github.com/alecthomas/chroma/v3"
 	"github.com/unixfile/reglex/rt"
 )
 
@@ -193,6 +194,10 @@ func writeGo(l *lexer, pkg string) ([]byte, error) {
 			writeEmitter(w, ru.emit)
 			w.WriteString(",\n")
 		}
+		if groupsAsGo(ru) {
+			fmt.Fprintf(w, "\tTokens: %s_e%d,\n", g.prefix, i)
+			g.groupTokens(fmt.Sprintf("%s_e%d", g.prefix, i), ru.emit)
+		}
 		w.WriteString("}\n\n")
 		if err := g.rule(fmt.Sprintf("%s_m%d", g.prefix, i), ru.prog); err != nil {
 			return nil, fmt.Errorf("%s: %w", ru.pattern, err)
@@ -234,6 +239,38 @@ func writeEmitter(w *bytes.Buffer, e *emitter) {
 		w.WriteString("}")
 	}
 	w.WriteString("}")
+}
+
+// groupsAsGo says whether ru is a bygroups rule whose tokens are written
+// as Go: one emitter for each group, none of them bygroups itself.
+func groupsAsGo(ru *rule) bool {
+	e := ru.emit
+	if e == nil || e.kind != "bygroups" || len(e.kids) != ru.prog.groups-1 {
+		return false
+	}
+	for _, k := range e.kids {
+		if k.kind != "token" && k.kind != "using" && k.kind != "usingself" {
+			return false
+		}
+	}
+	return true
+}
+
+// groupTokens writes the function name, which appends the tokens of e's
+// groups from the registers and skips empty ones. A group for another
+// lexer goes to rt as before.
+func (g *generator) groupTokens(name string, e *emitter) {
+	w := &g.funcs
+	fmt.Fprintf(w, "func %s(l *rt.Lexer, r *rt.Run, e *rt.Emitter, out []chroma.Token, t string, regs []int) []chroma.Token {\n", name)
+	for i, k := range e.kids {
+		switch {
+		case k.kind != "token":
+			fmt.Fprintf(w, "out = l.EmitText(r, out, e.Kids[%d], rt.Group(t, regs, %d))\n", i, i+1)
+		case k.typ != chroma.Ignore:
+			fmt.Fprintf(w, "if a, b := regs[%d], regs[%d]; a >= 0 && b > a {\nout = append(out, chroma.Token{Type: chroma.%s, Value: t[a:b]})\n}\n", 2*(i+1), 2*(i+1)+1, k.typ)
+		}
+	}
+	w.WriteString("return out\n}\n\n")
 }
 
 // set names a variable that holds s, and gives the Go test of c in it.
