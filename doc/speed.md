@@ -149,6 +149,8 @@ The automaton read its tables at each byte: whether the state settles, its loop 
 
 The generated lexers took 0.84 to 1.00 times their time, median 0.86, and 0.037 of chroma v3.1.1's time against 0.040, eg Rust 0.85, C 0.89 and HTML 0.91. Java, MySQL, Python and Ruby moved 0% to 2%: an automaton of each is past the cap, at 1,101 to 2,168 states. Markdown moved 2% with all its automata as code. The lexers grew from 3,112,480 to 7,240,732 lines. These are medians of five runs on 2026-12-20 on alpha1, taken in turn with reglex at 68dc314 and with the change; the first agreed with the Bygroups as Go column within 0.01.
 
+That was with a cap of 1,000 states. A cap of 2,500, which writes 2,042 automata as code, took Java to 0.87 of its time, MySQL to 0.84, Python to 0.87 and Ruby to 0.89, and left the other languages within 3%, as medians of five runs on 2026-12-20 on alpha1 against 02582e1. The lexers grew to 9,853,996 lines. The user said of the size "practically speaking, it isnt a constraint".
+
 ### Groups from the automaton, not kept
 
 The next step had the automaton follow a bygroups rule to the end of its match too, with each thread carrying where its groups start and end, as a tagged DFA does (Laurikari, 2000). A move between states copied those positions between registers and set new ones to the position. The loop then took a bygroups rule's groups without a reset of registers or a matcher. `TestWholeEnds` found the groups equal to the matchers' at all 26,243 such matches in each state's texts, and both suites passed.

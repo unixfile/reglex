@@ -818,7 +818,7 @@ func writeDFA(w *bytes.Buffer, name string, d *rt.DFA) {
 // code; a larger one runs from its tables alone. Purpose: code for every
 // state of the largest automata would add more to the build than it
 // saves.
-const codeStates = 1000
+const codeStates = 2500
 
 // writeDFACode writes d as the function name, a label for each state
 // that reads on, which gives what d.RunEnd gives.
