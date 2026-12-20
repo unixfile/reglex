@@ -13,7 +13,7 @@ import (
 
 // BenchmarkFiles times chroma, the instructions and, with the tag gen, the
 // generated Go from a source to its tokens, on each file in the directory
-// REGLEX_BENCH names, eg hueview's testdata/bench. The lexer is chroma's
+// REGLEX_BENCH names, eg testdata/bench. The lexer is chroma's
 // for the file's name.
 func BenchmarkFiles(b *testing.B) {
 	dir := os.Getenv("REGLEX_BENCH")

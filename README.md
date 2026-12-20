@@ -59,7 +59,7 @@ The third writes the instructions of every XML file in `DIR` to `dump/NAME.rlx`,
 
 The fourth writes every lexer as C to `OUT`, with a runtime in C, so `OUT` builds with a C compiler alone; [doc/c.md](doc/c.md) says how.
 
-The fifth compares the instructions with chroma. On 2026-12-18 it took 379 s on the 8 performance threads of a Core Ultra 5 125H. The last times them against chroma. To time them on files of your own, one per language, name their directory, eg hueview's `testdata/bench`; with the tag `gen` the generated Go is timed too:
+The fifth compares the instructions with chroma. On 2026-12-18 it took 379 s on the 8 performance threads of a Core Ultra 5 125H. The last times them against chroma. To time them on a directory of files, one per language, name it, eg `testdata/bench`, which holds 25 files from published projects, listed with their commits and licences in `testdata/bench/SOURCES`; with the tag `gen` the generated Go is timed too:
 
 ```
 REGLEX_BENCH=DIR go test -run '^$' -bench Files .
