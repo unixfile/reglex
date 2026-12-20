@@ -252,13 +252,25 @@ func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma
 	if !ok {
 		top = moveUnknown
 	}
-	stack := []int{top}
+	if !nested && ChunkMin > 0 && len(t) >= ChunkMin && top >= 0 {
+		if chunked, ok := l.lexChunks(c, r, m, t, text, end, top, out, flush); ok {
+			return chunked
+		}
+	}
+	out, _, _ = l.loop(c, r, m, t, text, 0, end, top, []int{top}, -1, flush, out)
+	return out
+}
+
+// loop lexes t from pos with the stack of states, to end or, when stop is
+// not -1, to the first token that starts at or past stop. It gives the
+// tokens appended to out, and the position and the stack it stopped at.
+func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top int, stack []int, stop int, flush func([]chroma.Token) bool, out []chroma.Token) ([]chroma.Token, int, []int) {
 	var groups []string
-	pos, last, stuck := 0, -1, 0
-	for pos < end && len(stack) > 0 {
+	last, stuck := -1, 0
+	for pos < end && len(stack) > 0 && (stop < 0 || pos < stop) {
 		if flush != nil && len(out) >= batch {
 			if !flush(out) {
-				return nil
+				return nil, pos, stack
 			}
 			out = out[:0]
 		}
@@ -373,8 +385,9 @@ func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma
 	}
 	if pos < end && len(stack) == 0 {
 		out = append(out, chroma.Token{Type: chroma.Error, Value: t[pos:end]})
+		pos = end
 	}
-	return out
+	return out, pos, stack
 }
 
 func (l *Lexer) emit(r *Run, out []chroma.Token, e *Emitter, groups []string) []chroma.Token {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/alecthomas/chroma/v3"
 	"github.com/alecthomas/chroma/v3/lexers"
+	"github.com/unixfile/reglex/rt"
 )
 
 // BenchmarkFiles times chroma, the instructions and, with the tag gen, the
@@ -72,4 +73,57 @@ func tokens(b *testing.B, l chroma.Lexer, text string) []chroma.Token {
 		b.Fatal(err)
 	}
 	return slices.Collect(it)
+}
+
+// BenchmarkChunks times the generated Go, or the instructions without the
+// tag gen, on each file in REGLEX_BENCH repeated to at least 4 MiB, lexed
+// whole and in chunks.
+func BenchmarkChunks(b *testing.B) {
+	dir := os.Getenv("REGLEX_BENCH")
+	if dir == "" {
+		b.Skip("REGLEX_BENCH names no directory")
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		b.Fatal(err)
+	}
+	pairs, _ := load()
+	defer func(n int) { rt.ChunkMin = n }(rt.ChunkMin)
+	for _, f := range files {
+		l := lexers.Match(f.Name())
+		if f.IsDir() || l == nil {
+			continue
+		}
+		name := l.Config().Name
+		i := slices.IndexFunc(pairs, func(p *pair) bool { return p.mine.name == name })
+		if i < 0 {
+			continue
+		}
+		lx := pairs[i].vm
+		if pairs[i].gen != nil {
+			lx = pairs[i].gen
+		}
+		src, err := os.ReadFile(filepath.Join(dir, f.Name()))
+		if err != nil {
+			b.Fatal(err)
+		}
+		one := string(src)
+		if !strings.HasSuffix(one, "\n") {
+			one += "\n"
+		}
+		text := strings.Repeat(one, (4<<20)/len(one)+1)
+		for _, side := range []struct {
+			name string
+			min  int
+		}{{"whole", 0}, {"chunks", 1}} {
+			b.Run("lang="+name+"/lex="+side.name, func(b *testing.B) {
+				rt.ChunkMin = side.min
+				tokens(b, lx, "x\n")
+				for b.Loop() {
+					tokens(b, lx, text)
+				}
+				b.ReportMetric(float64(b.Elapsed().Nanoseconds())/1e6/float64(b.N), "ms/text")
+			})
+		}
+	}
 }

@@ -151,6 +151,10 @@ The generated lexers took 0.84 to 1.00 times their time, median 0.86, and 0.037 
 
 That was with a cap of 1,000 states. A cap of 2,500, which writes 2,042 automata as code, took Java to 0.87 of its time, MySQL to 0.84, Python to 0.87 and Ruby to 0.89, and left the other languages within 3%, as medians of five runs on 2026-12-20 on alpha1 against 02582e1. The lexers grew to 9,853,996 lines. The user said of the size "practically speaking, it isnt a constraint".
 
+### Chunks of a large text, off by default
+
+`BenchmarkChunks` lexes each bench file repeated to 4 MiB, whole and in chunks, on the 8 threads of alpha1's 4 performance cores. A first form kept a chunk only when the loop stopped exactly at its start in the first state alone; C, C++, JSON, JavaScript, Lua, PHP and Rust kept none of 63 chunks, likely because a token such as `\n    ` spans the line start, and chunks took 1.61 times as long in the median. Marks after each line start, where the loop can rejoin a chunk, raised most languages to all 63, but chunks still took 1.33 times as long: they built every token in memory and copied them into one list, while the loop lexed whole reuses a batch of 512 tokens, and the garbage collector's share grew. Handing kept chunks to `Tokenise` without the copy gave a median of 0.83 of the whole text's time, eg Docker 0.61, Makefile 0.62 and markdown 0.37, but C 1.24 and C++ 2.04 times, whose chunks seldom rejoin the loop while their goroutines take the cores it runs on. These are medians of three runs on 2026-12-20. So `rt.ChunkMin` is 0 by default.
+
 ### Groups from the automaton, not kept
 
 The next step had the automaton follow a bygroups rule to the end of its match too, with each thread carrying where its groups start and end, as a tagged DFA does (Laurikari, 2000). A move between states copied those positions between registers and set new ones to the position. The loop then took a bygroups rule's groups without a reset of registers or a matcher. `TestWholeEnds` found the groups equal to the matchers' at all 26,243 such matches in each state's texts, and both suites passed.
