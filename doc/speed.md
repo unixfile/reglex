@@ -191,6 +191,19 @@ JSON makes as many tokens as hueview, and 62% of its time goes to the matchers, 
 
 HTML makes 1.9 times hueview's tokens, and 38% of its tokens are empty: groups such as `(\s*)` in its bygroups rules give a token even when they match nothing. `emit` walks the emitter's tree for each group, at 14% of the time. Dropping empty tokens and merging neighbours of one type in `Tokenise`, before it hands them over, took HTML from 0.806 to 0.653 µs a line, 2.8 times hueview. The same merge took Markdown from 1.66 to 0.93 and JSON from 0.462 to 0.476. reglex now gives each bygroups rule Go of its own that drops empty tokens, without the merge, as "Bygroups as Go" says.
 
+### Where Rust's time goes
+
+Rust is the second slowest against hueview, after HTML: 1.99 times its time in the nightly run of 2026-12-20, at reglex 11a8a65. A CPU profile of drained runs on alpha1, pinned the same way, over 10 s, is in `csi/sketch/rust/prof.txt`. Drained, Rust takes 0.237 µs a line, and collected 0.373; hueview takes 0.187 with its list. It makes 4,062 tokens, against 3,459 merged, and none is empty.
+
+| Part | µs a line |
+|---|---|
+| `slices.Collect` of the tokens | 0.137 |
+| The automaton, `DFA.RunEnd` | 0.12 |
+| The loop, `Lexer.lex` | 0.07 |
+| Plain loops, hand-over and the rest | 0.05 |
+
+The matchers take about 1% of the samples: the automaton follows nearly every token to its end. Each byte it reads costs six lookups in separate tables: whether the state settles, its loop of bytes, the byte's class, the template's next state, the row's own classes and the accept flag. That is about 17 ns a token, at 4.9 bytes a token, and the loop about 14 ns. A list made to size, `Tokens`, takes the collected time to 0.307.
+
 ### The C lexers
 
 None of this reached `reglex c`. Five of the steps would carry over to `crt`. The automata are tables, so the C lexers can share them as generated data and run them with a loop of the same shape. Rules by next character, the emitter kinds and runs of one character are changes to the loop alone. Plain loops and word lists are found in the instructions, in `possessive.go` and `words.go`, before Go is written, so the C writer could use them as they are. Doing them in the instructions themselves, as new operations, would also speed the instructions run in Go.
