@@ -41,33 +41,33 @@ The memory of failed splits, described in the README, came after these runs. On 
 
 The columns below time the generated lexers alone, in µs a line, on the same machine, pinned the same way, as medians of five runs of `BenchmarkFiles`. The first is master at 968a754, with the memory of failed splits.
 
-| Language | 968a754 | Rules by next character | Bytes | Automaton | Loops | Batches | Word lists | Emitters | Groups | Runs | Whole matches | Bygroups as Go |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Bash | 2.20 | 1.53 | 1.18 | 1.04 | 0.69 | 0.64 | 0.63 | 0.62 | 0.57 | 0.58 | 0.43 | 0.42 |
-| C | 4.17 | 2.76 | 2.69 | 1.25 | 0.84 | 0.72 | 0.73 | 0.70 | 0.71 | 0.65 | 0.51 | 0.52 |
-| C# | 1.73 | 1.32 | 1.08 | 0.86 | 0.48 | 0.44 | 0.44 | 0.43 | 0.42 | 0.43 | 0.32 | 0.32 |
-| C++ | 5.17 | 2.91 | 2.70 | 1.39 | 0.96 | 0.84 | 0.85 | 0.82 | 0.81 | 0.75 | 0.52 | 0.51 |
-| CSS | 5.42 | 4.77 | 4.92 | 1.33 | 1.15 | 1.06 | 0.54 | 0.54 | 0.53 | 0.53 | 0.43 | 0.41 |
-| Docker | 2.99 | 2.24 | 1.83 | 1.61 | 0.97 | 0.94 | 0.93 | 0.92 | 0.84 | 0.86 | 0.56 | 0.56 |
-| Go | 2.45 | 1.42 | 1.21 | 0.88 | 0.55 | 0.49 | 0.49 | 0.48 | 0.46 | 0.47 | 0.37 | 0.37 |
-| HTML | 2.52 | 2.19 | 1.76 | 1.41 | 1.11 | 0.83 | 0.83 | 0.81 | 0.81 | 0.82 | 0.80 | 0.55 |
-| Java | 2.20 | 1.33 | 1.18 | 0.95 | 0.57 | 0.54 | 0.53 | 0.53 | 0.53 | 0.53 | 0.32 | 0.31 |
-| JavaScript | 1.54 | 1.15 | 1.01 | 0.72 | 0.49 | 0.45 | 0.45 | 0.43 | 0.42 | 0.39 | 0.27 | 0.27 |
-| JSON | 1.35 | 1.16 | 0.95 | 0.79 | 0.49 | 0.48 | 0.47 | 0.47 | 0.36 | 0.37 | 0.26 | 0.26 |
-| Kotlin | 2.76 | 1.89 | 1.64 | 1.06 | 0.72 | 0.60 | 0.60 | 0.59 | 0.57 | 0.59 | 0.44 | 0.44 |
-| Lua | 1.88 | 1.42 | 1.22 | 0.76 | 0.58 | 0.49 | 0.49 | 0.47 | 0.45 | 0.46 | 0.38 | 0.38 |
-| Makefile | 2.72 | 2.06 | 1.65 | 1.48 | 0.86 | 0.79 | 0.79 | 0.78 | 0.75 | 0.76 | 0.55 | 0.54 |
-| Markdown | 13.0 | 5.28 | 4.90 | 2.59 | 2.18 | 1.76 | 1.75 | 1.67 | 1.67 | 0.36 | 0.37 | 0.37 |
-| MySQL | 3.06 | 2.45 | 2.06 | 1.27 | 0.87 | 0.74 | 0.75 | 0.74 | 0.72 | 0.73 | 0.51 | 0.50 |
-| Nix | 4.20 | 3.08 | 2.71 | 2.18 | 1.78 | 1.40 | 1.39 | 1.38 | 1.37 | 0.40 | 0.30 | 0.30 |
-| PHP | 1.52 | 0.95 | 0.77 | 0.71 | 0.44 | 0.42 | 0.42 | 0.41 | 0.44 | 0.45 | 0.28 | 0.28 |
-| Python | 4.70 | 2.37 | 2.16 | 1.03 | 0.67 | 0.61 | 0.61 | 0.58 | 0.57 | 0.57 | 0.40 | 0.36 |
-| Ruby | 6.07 | 3.12 | 2.90 | 0.98 | 0.67 | 0.60 | 0.60 | 0.58 | 0.56 | 0.57 | 0.36 | 0.35 |
-| Rust | 2.89 | 1.47 | 1.20 | 0.95 | 0.58 | 0.52 | 0.51 | 0.50 | 0.49 | 0.49 | 0.37 | 0.37 |
-| TOML | 1.38 | 1.10 | 0.95 | 0.62 | 0.42 | 0.39 | 0.39 | 0.38 | 0.35 | 0.35 | 0.22 | 0.23 |
-| TypeScript | 2.18 | 1.55 | 1.38 | 0.94 | 0.62 | 0.57 | 0.57 | 0.56 | 0.55 | 0.55 | 0.33 | 0.33 |
-| XML | 0.53 | 0.52 | 0.40 | 0.35 | 0.13 | 0.12 | 0.12 | 0.12 | 0.12 | 0.12 | 0.10 | 0.10 |
-| YAML | 0.88 | 0.77 | 0.66 | 0.60 | 0.33 | 0.32 | 0.32 | 0.31 | 0.31 | 0.32 | 0.19 | 0.18 |
+| Language | 968a754 | Rules by next character | Bytes | Automaton | Loops | Batches | Word lists | Emitters | Groups | Runs | Whole matches | Bygroups as Go | Automata as Go |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Bash | 2.20 | 1.53 | 1.18 | 1.04 | 0.69 | 0.64 | 0.63 | 0.62 | 0.57 | 0.58 | 0.43 | 0.42 | 0.36 |
+| C | 4.17 | 2.76 | 2.69 | 1.25 | 0.84 | 0.72 | 0.73 | 0.70 | 0.71 | 0.65 | 0.51 | 0.52 | 0.45 |
+| C# | 1.73 | 1.32 | 1.08 | 0.86 | 0.48 | 0.44 | 0.44 | 0.43 | 0.42 | 0.43 | 0.32 | 0.32 | 0.27 |
+| C++ | 5.17 | 2.91 | 2.70 | 1.39 | 0.96 | 0.84 | 0.85 | 0.82 | 0.81 | 0.75 | 0.52 | 0.51 | 0.44 |
+| CSS | 5.42 | 4.77 | 4.92 | 1.33 | 1.15 | 1.06 | 0.54 | 0.54 | 0.53 | 0.53 | 0.43 | 0.41 | 0.39 |
+| Docker | 2.99 | 2.24 | 1.83 | 1.61 | 0.97 | 0.94 | 0.93 | 0.92 | 0.84 | 0.86 | 0.56 | 0.56 | 0.51 |
+| Go | 2.45 | 1.42 | 1.21 | 0.88 | 0.55 | 0.49 | 0.49 | 0.48 | 0.46 | 0.47 | 0.37 | 0.37 | 0.32 |
+| HTML | 2.52 | 2.19 | 1.76 | 1.41 | 1.11 | 0.83 | 0.83 | 0.81 | 0.81 | 0.82 | 0.80 | 0.55 | 0.49 |
+| Java | 2.20 | 1.33 | 1.18 | 0.95 | 0.57 | 0.54 | 0.53 | 0.53 | 0.53 | 0.53 | 0.32 | 0.31 | 0.31 |
+| JavaScript | 1.54 | 1.15 | 1.01 | 0.72 | 0.49 | 0.45 | 0.45 | 0.43 | 0.42 | 0.39 | 0.27 | 0.27 | 0.23 |
+| JSON | 1.35 | 1.16 | 0.95 | 0.79 | 0.49 | 0.48 | 0.47 | 0.47 | 0.36 | 0.37 | 0.26 | 0.26 | 0.22 |
+| Kotlin | 2.76 | 1.89 | 1.64 | 1.06 | 0.72 | 0.60 | 0.60 | 0.59 | 0.57 | 0.59 | 0.44 | 0.44 | 0.37 |
+| Lua | 1.88 | 1.42 | 1.22 | 0.76 | 0.58 | 0.49 | 0.49 | 0.47 | 0.45 | 0.46 | 0.38 | 0.38 | 0.32 |
+| Makefile | 2.72 | 2.06 | 1.65 | 1.48 | 0.86 | 0.79 | 0.79 | 0.78 | 0.75 | 0.76 | 0.55 | 0.54 | 0.49 |
+| Markdown | 13.0 | 5.28 | 4.90 | 2.59 | 2.18 | 1.76 | 1.75 | 1.67 | 1.67 | 0.36 | 0.37 | 0.37 | 0.37 |
+| MySQL | 3.06 | 2.45 | 2.06 | 1.27 | 0.87 | 0.74 | 0.75 | 0.74 | 0.72 | 0.73 | 0.51 | 0.50 | 0.50 |
+| Nix | 4.20 | 3.08 | 2.71 | 2.18 | 1.78 | 1.40 | 1.39 | 1.38 | 1.37 | 0.40 | 0.30 | 0.30 | 0.26 |
+| PHP | 1.52 | 0.95 | 0.77 | 0.71 | 0.44 | 0.42 | 0.42 | 0.41 | 0.44 | 0.45 | 0.28 | 0.28 | 0.23 |
+| Python | 4.70 | 2.37 | 2.16 | 1.03 | 0.67 | 0.61 | 0.61 | 0.58 | 0.57 | 0.57 | 0.40 | 0.36 | 0.35 |
+| Ruby | 6.07 | 3.12 | 2.90 | 0.98 | 0.67 | 0.60 | 0.60 | 0.58 | 0.56 | 0.57 | 0.36 | 0.35 | 0.35 |
+| Rust | 2.89 | 1.47 | 1.20 | 0.95 | 0.58 | 0.52 | 0.51 | 0.50 | 0.49 | 0.49 | 0.37 | 0.37 | 0.32 |
+| TOML | 1.38 | 1.10 | 0.95 | 0.62 | 0.42 | 0.39 | 0.39 | 0.38 | 0.35 | 0.35 | 0.22 | 0.23 | 0.20 |
+| TypeScript | 2.18 | 1.55 | 1.38 | 0.94 | 0.62 | 0.57 | 0.57 | 0.56 | 0.55 | 0.55 | 0.33 | 0.33 | 0.28 |
+| XML | 0.53 | 0.52 | 0.40 | 0.35 | 0.13 | 0.12 | 0.12 | 0.12 | 0.12 | 0.12 | 0.10 | 0.10 | 0.08 |
+| YAML | 0.88 | 0.77 | 0.66 | 0.60 | 0.33 | 0.32 | 0.32 | 0.31 | 0.31 | 0.32 | 0.19 | 0.18 | 0.15 |
 
 ### Where the time went at 968a754
 
@@ -142,6 +142,12 @@ The generated lexers took 0.59 to 1.03 times their time, median 0.73: Java 0.59,
 A rule that gives a token for each group, a bygroups rule, copied its groups into a list of strings, and `emit` walked the emitter's tree for each group with a switch on its kind. Each such rule now has a function of its own in the generated Go that appends its tokens straight from the registers and skips a group that matched nothing. A group for another lexer, `using` or `usingself`, still goes through the nested lexer, and a `usingbygroup` rule keeps the walk. The instructions run in Go keep the walk too, so they still give chroma's tokens one for one; the generated lexers give the same tokens without the empty ones. Merged, both are chroma's, and the checks compare merged tokens.
 
 HTML took 0.68 times its time and Python 0.89. The other 23 languages moved between 3% less and 1% more, median 1% less. HTML's file has no `<script>` or `<style>`, so the nested lexers are not timed by it. godot's `misc/dist/html/editor.html`, 901 lines with both, took 0.96 times its time, 0.857 to 0.822 µs a line: most of its text goes through the nested JavaScript and CSS lexers, which this step leaves alone. These are medians of five runs on 2026-12-19, taken in turn with reglex at b9f372e and with the change; the first agreed with the Whole matches column within 0.01.
+
+### Automata as Go
+
+The automaton read its tables at each byte: whether the state settles, its loop of bytes, the byte's class, the template's next state, the row's own classes and the accept flag. An automaton of at most 1,000 states is now also a Go function, with a label for each state that reads on. At each label a plain loop takes the bytes that keep the automaton in that state, then a `switch` on the next character's class goes to the next state's label, or returns the rule of a state that settles. Whether a state accepts, and which rule it settles on, are written into the code. `TestDFACode` checks that each function gives what its tables give at every position of the lexer's samples.
+
+The generated lexers took 0.84 to 1.00 times their time, median 0.86, and 0.037 of chroma v3.1.1's time against 0.040, eg Rust 0.85, C 0.89 and HTML 0.91. Java, MySQL, Python and Ruby moved 0% to 2%: an automaton of each is past the cap, at 1,101 to 2,168 states. Markdown moved 2% with all its automata as code. The lexers grew from 3,112,480 to 7,240,732 lines. These are medians of five runs on 2026-12-20 on alpha1, taken in turn with reglex at 68dc314 and with the change; the first agreed with the Bygroups as Go column within 0.01.
 
 ### Groups from the automaton, not kept
 

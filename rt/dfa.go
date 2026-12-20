@@ -39,6 +39,10 @@ type DFA struct {
 	Tmpl  []int32
 	Dense []uint16
 
+	// Code, when not nil, is the automaton written as Go, which gives what
+	// RunEnd gives, and what Run gives when Named is nil.
+	Code func(d *DFA, t string, pos int) (w, end int, exact bool)
+
 	templates map[string]int32 // while rows are added
 
 	loopOnce sync.Once
@@ -114,6 +118,32 @@ func (d *DFA) class(t string, pos int) (uint16, int) {
 		return d.ASCII[t[pos]], 1
 	}
 	return d.classSlow(t, pos)
+}
+
+// ClassSlow gives the class of the character at pos and its length, for
+// the end of the text and characters past ASCII.
+func (d *DFA) ClassSlow(t string, pos int) (uint16, int) { return d.classSlow(t, pos) }
+
+// StartState gives the state the automaton begins in at pos.
+func (d *DFA) StartState(t string, pos int) int {
+	if pos == 0 {
+		return int(d.Start[len(d.Start)-1])
+	}
+	if c := t[pos-1]; c < utf8.RuneSelf {
+		return int(d.Start[d.ASCII[c]])
+	}
+	r, _ := utf8.DecodeLastRuneInString(t[:pos])
+	return int(d.Start[d.classOf(r)])
+}
+
+// Step gives the state after s on class c.
+func (d *DFA) Step(s int, c uint16) int {
+	for i, e := d.Off[s], d.Off[s+1]; i < e; i++ {
+		if d.Keys[i] == c {
+			return int(d.Next[i])
+		}
+	}
+	return int(d.Dense[int(d.Tmpl[s])+int(c)])
 }
 
 func (d *DFA) classSlow(t string, pos int) (uint16, int) {

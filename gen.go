@@ -805,5 +805,118 @@ func writeDFA(w *bytes.Buffer, name string, d *rt.DFA) {
 	nums("Next", len(d.Next), func(i int) int64 { return int64(d.Next[i]) })
 	nums("Tmpl", len(d.Tmpl), func(i int) int64 { return int64(d.Tmpl[i]) })
 	nums("Dense", len(d.Dense), func(i int) int64 { return int64(d.Dense[i]) })
+	if len(d.Win) <= codeStates {
+		fmt.Fprintf(w, "\tCode: %s_run,\n", name)
+	}
+	w.WriteString("}\n\n")
+	if len(d.Win) <= codeStates {
+		writeDFACode(w, name+"_run", d)
+	}
+}
+
+// codeStates is the most states an automaton has to be written as Go
+// code; a larger one runs from its tables alone. Purpose: code for every
+// state of the largest automata would add more to the build than it
+// saves.
+const codeStates = 1000
+
+// writeDFACode writes d as the function name, a label for each state
+// that reads on, which gives what d.RunEnd gives.
+func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
+	classes := int(d.End) + 1
+	flag := func(s int, f uint8) bool { return d.Flags != nil && d.Flags[s]&f != 0 }
+	settled := func(s int) bool { return d.Win[s] != -2 }
+	// to writes the move to state s, past a character of length n at pos.
+	to := func(s int) string {
+		var b strings.Builder
+		if flag(s, rt.Accept) {
+			b.WriteString("end = pos\n")
+		}
+		if settled(s) {
+			fmt.Fprintf(&b, "return %d, end, %v\n", d.Win[s], flag(s, rt.Exact))
+		} else {
+			fmt.Fprintf(&b, "pos += n\ngoto s%d\n", s)
+		}
+		return b.String()
+	}
+	fmt.Fprintf(w, "func %s(d *rt.DFA, t string, pos int) (int, int, bool) {\nend := -1\nvar c uint16\nvar n int\n_, _ = c, n\n", name)
+	starts := map[int]bool{}
+	w.WriteString("switch d.StartState(t, pos) {\n")
+	for _, s := range d.Start {
+		if starts[int(s)] {
+			continue
+		}
+		starts[int(s)] = true
+		if settled(int(s)) {
+			fmt.Fprintf(w, "case %d:\nreturn %d, end, %v\n", s, d.Win[s], flag(int(s), rt.Exact))
+		} else {
+			fmt.Fprintf(w, "case %d:\ngoto s%d\n", s, s)
+		}
+	}
+	w.WriteString("}\npanic(\"reglex: no such state\")\n")
+	for s := range d.Win {
+		if settled(s) {
+			continue
+		}
+		fmt.Fprintf(w, "s%d:\n", s)
+		next := make([]int, classes)
+		for c := range classes {
+			next[c] = d.Step(s, uint16(c))
+		}
+		// A run of ASCII bytes that keep the automaton in s.
+		var loop [2]uint64
+		for b := range 128 {
+			if next[d.ASCII[b]] == s {
+				loop[b>>6] |= 1 << (b & 63)
+			}
+		}
+		if loop != [2]uint64{} {
+			if flag(s, rt.Accept) {
+				w.WriteString("if from := pos; true {\n")
+			}
+			fmt.Fprintf(w, "for pos < len(t) {\nb := t[pos]\nm := uint64(%#x)\nif b >= 64 {\nm = %#x\n}\nif b >= 128 || m>>(b&63)&1 == 0 {\nbreak\n}\npos++\n}\n", loop[0], loop[1])
+			if flag(s, rt.Accept) {
+				w.WriteString("if pos > from {\nend = pos - 1\n}\n}\n")
+			}
+		}
+		w.WriteString("if pos < len(t) && t[pos] < 0x80 {\nc, n = d.ASCII[t[pos]], 1\n} else {\nc, n = d.ClassSlow(t, pos)\n}\n")
+		// The most common next state is the default.
+		count := map[int]int{}
+		var order []int
+		for _, x := range next {
+			if count[x] == 0 {
+				order = append(order, x)
+			}
+			count[x]++
+		}
+		def := order[0]
+		for _, x := range order {
+			if count[x] > count[def] {
+				def = x
+			}
+		}
+		if len(order) == 1 {
+			w.WriteString(to(def))
+			continue
+		}
+		w.WriteString("switch c {\n")
+		for _, x := range order {
+			if x == def {
+				continue
+			}
+			w.WriteString("case ")
+			sep := ""
+			for c, y := range next {
+				if y == x {
+					fmt.Fprintf(w, "%s%d", sep, c)
+					sep = ", "
+				}
+			}
+			w.WriteString(":\n")
+			w.WriteString(to(x))
+		}
+		w.WriteString("}\n")
+		w.WriteString(to(def))
+	}
 	w.WriteString("}\n\n")
 }

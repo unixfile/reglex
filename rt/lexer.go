@@ -286,7 +286,9 @@ func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma
 			// end, the rule needs no matcher.
 			var w, wend int
 			exact := false
-			if st.dfa.Named != nil {
+			if st.dfa.Code != nil {
+				w, wend, exact = st.dfa.Code(st.dfa, t, pos)
+			} else if st.dfa.Named != nil {
 				w, wend, exact = st.dfa.RunEnd(t, pos)
 			} else {
 				w = st.dfa.Run(t, pos)

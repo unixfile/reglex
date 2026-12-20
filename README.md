@@ -67,7 +67,7 @@ REGLEX_BENCH=DIR go test -run '^$' -bench Files .
 
 With `REGLEX_PARSED=1` the same tests run on lexers read back from their listings, which checks that a listing holds the whole lexer.
 
-To check the generated Go instead, write every lexer into `lexers/`, then run the same tests with the tag `gen`:
+To check the generated Go instead, write every lexer into `lexers/`, then run the same tests with the tag `gen`. The files in `lexers/` build only with that tag, so a plain `go build ./...` leaves them out:
 
 ```
 mkdir lexers && REGLEX_GO=$PWD/lexers go test -run TestWriteGo .
