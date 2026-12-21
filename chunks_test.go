@@ -2,11 +2,15 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/lexers"
 	"github.com/unixfile/reglex/rt"
 )
 
@@ -90,4 +94,132 @@ func firstTokens(l *rt.Lexer, text string, n int) []chroma.Token {
 		}
 	}
 	return out
+}
+
+// TestChunksLarge checks that each bench file, repeated four times and
+// cut into 8 chunks, gives the tokens the whole text gives. C++'s stack
+// grows with each block there, past the states a mark keeps.
+func TestChunksLarge(t *testing.T) {
+	pairs, _ := load()
+	defer func(min, procs int) {
+		rt.ChunkMin = min
+		runtime.GOMAXPROCS(procs)
+	}(rt.ChunkMin, runtime.GOMAXPROCS(8))
+	dir := "testdata/bench"
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		l := lexers.Match(f.Name())
+		if f.IsDir() || l == nil {
+			continue
+		}
+		i := slices.IndexFunc(pairs, func(p *pair) bool { return p.mine.name == l.Config().Name })
+		if i < 0 {
+			continue
+		}
+		lx := pairs[i].vm
+		if pairs[i].gen != nil {
+			lx = pairs[i].gen
+		}
+		src, err := os.ReadFile(filepath.Join(dir, f.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := strings.Repeat(string(src), 4)
+		rt.ChunkMin = 0
+		want, wantFail := chunkTokens(lx, text)
+		rt.ChunkMin = 1
+		got, fail := chunkTokens(lx, text)
+		if fail != wantFail {
+			t.Errorf("%s: chunks panic %q, whole %q", f.Name(), fail, wantFail)
+			continue
+		}
+		if !slices.Equal(got, want) {
+			n := 0
+			for n < min(len(got), len(want)) && got[n] == want[n] {
+				n++
+			}
+			t.Errorf("%s: chunks differ at token %d of %d", f.Name(), n, len(want))
+		}
+	}
+}
+
+// TestChunksUnknownState checks that a push of an unknown state at a line
+// start, while the loop counts the states it stands in, panics as the
+// whole text does.
+func TestChunksUnknownState(t *testing.T) {
+	const x = `<lexer><config><name>T</name></config><rules>
+<state name="root">
+<rule pattern="x\n"><token type="Text"/><push state="other"/></rule>
+<rule pattern="[^\n]*\n"><token type="Text"/></rule>
+</state>
+<state name="other">
+<rule pattern="\n"><token type="Text"/></rule>
+</state>
+</rules></lexer>`
+	l, err := readLexer(strings.NewReader(x), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func(min, procs int) {
+		rt.ChunkMin = min
+		runtime.GOMAXPROCS(procs)
+	}(rt.ChunkMin, runtime.GOMAXPROCS(4))
+	text := "a\nx\n" + strings.Repeat("a\n", 64)
+	lx := l.runtime(vm)
+	// reglex refuses an unknown state when it reads the rules, so the
+	// test names one after.
+	lx.States["root"][0].Moves[0].State = "nowhere"
+	rt.ChunkMin = 0
+	_, want := chunkTokens(lx, text)
+	rt.ChunkMin = 1
+	_, got := chunkTokens(lx, text)
+	if want == "" || got != want {
+		t.Errorf("chunks panic %q, whole %q", got, want)
+	}
+}
+
+// TestChunksSwitch checks chunks of a text whose lines switch the state on
+// top without changing the stack's depth: a chunk that starts in the wrong
+// state and switches must not be taken where the loop stands in the state
+// the chunk left.
+func TestChunksSwitch(t *testing.T) {
+	const x = `<lexer><config><name>T</name></config><rules>
+<state name="root">
+<rule pattern="A"><token type="Keyword"/><push state="a"/></rule>
+<rule pattern="[^\n]"><token type="Text"/></rule>
+<rule pattern="\n"><token type="Text"/></rule>
+</state>
+<state name="a">
+<rule pattern="S"><token type="Keyword"/><pop depth="1"/><push state="b"/></rule>
+<rule pattern="\."><token type="Name"/></rule>
+<rule pattern="\n"><token type="Text"/></rule>
+</state>
+<state name="b">
+<rule pattern="S"><token type="Keyword"/><pop depth="1"/><push state="a"/></rule>
+<rule pattern="\."><token type="NameClass"/></rule>
+<rule pattern="\n"><token type="Text"/></rule>
+</state>
+</rules></lexer>`
+	l, err := readLexer(strings.NewReader(x), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func(min, procs int) {
+		rt.ChunkMin = min
+		runtime.GOMAXPROCS(procs)
+	}(rt.ChunkMin, runtime.GOMAXPROCS(8))
+	lx := l.runtime(vm)
+	for n := 1; n <= 8; n++ {
+		text := "A\n" + strings.Repeat(".\n", 200) + strings.Repeat("S\n"+strings.Repeat(".\n", n), 200)
+		rt.ChunkMin = 0
+		want, _ := chunkTokens(lx, text)
+		rt.ChunkMin = 1
+		got, _ := chunkTokens(lx, text)
+		if !slices.Equal(got, want) {
+			t.Errorf("%d lines between switches: chunks differ from the whole text", n)
+		}
+	}
 }

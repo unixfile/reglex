@@ -94,6 +94,9 @@ type Slow struct {
 type Run struct {
 	Slow  []Slow
 	Limit int // steps a match may take, MaxSteps when 0
+	// low is the least depth of the stack since the caller set it; the
+	// reset to the first state at a line end sets it to 0.
+	low int
 }
 
 // maxStuck is how often chroma's loop stays at one position before it
@@ -227,6 +230,11 @@ const batch = 512
 // lex is Lex. With flush, it hands the tokens over in batches as it goes,
 // stops when flush gives false, and gives the last batch.
 func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma.Token) bool) (out []chroma.Token) {
+	// The depths of a nested lexer's stack say nothing of the stack of
+	// the lexer that called it.
+	if nested {
+		defer func(low int) { r.low = low }(r.low)
+	}
 	c := l.compile()
 	added := !nested && l.EnsureNL && !strings.HasSuffix(text, "\n")
 	if added {
@@ -332,6 +340,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 		if !matched {
 			if next == '\n' && state != top {
 				stack = append(stack[:0], top)
+				r.low = 0
 				continue
 			}
 			out = append(out, chroma.Token{Type: chroma.Error, Value: t[pos : pos+size]})
@@ -350,6 +359,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 				panic(Trouble("pop of an empty stack"))
 			case mv.pop > 0:
 				stack = stack[:len(stack)-min(mv.pop, len(stack))]
+				r.low = min(r.low, len(stack))
 			case mv.check:
 			case mv.state == moveSame:
 				stack = append(stack, state)
