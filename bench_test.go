@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -76,12 +77,21 @@ func tokens(b *testing.B, l chroma.Lexer, text string) []chroma.Token {
 }
 
 // BenchmarkChunks times the generated Go, or the instructions without the
-// tag gen, on each file in REGLEX_BENCH repeated to at least 4 MiB, lexed
-// whole and in chunks.
+// tag gen, on each file in REGLEX_BENCH repeated and cut at the first line
+// start from REGLEX_CHUNK_LEN bytes, default 4 MiB, lexed whole and in
+// chunks.
 func BenchmarkChunks(b *testing.B) {
 	dir := os.Getenv("REGLEX_BENCH")
 	if dir == "" {
 		b.Skip("REGLEX_BENCH names no directory")
+	}
+	size := 4 << 20
+	if v := os.Getenv("REGLEX_CHUNK_LEN"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			b.Fatalf("REGLEX_CHUNK_LEN %q is no length in bytes", v)
+		}
+		size = n
 	}
 	files, err := os.ReadDir(dir)
 	if err != nil {
@@ -111,7 +121,10 @@ func BenchmarkChunks(b *testing.B) {
 		if !strings.HasSuffix(one, "\n") {
 			one += "\n"
 		}
-		text := strings.Repeat(one, (4<<20)/len(one)+1)
+		text := strings.Repeat(one, size/len(one)+1)
+		if nl := strings.IndexByte(text[size-1:], '\n'); nl >= 0 {
+			text = text[:size+nl]
+		}
 		for _, side := range []struct {
 			name string
 			min  int

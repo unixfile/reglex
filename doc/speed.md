@@ -159,6 +159,18 @@ C and C++ lost because a chunk rejoined the loop only where both stood on the sa
 
 Now no language takes longer in chunks than whole. The median is 0.82 of the whole text's time, eg C 0.87, C++ 0.78, CSS 0.77, Docker 0.62, Makefile 0.60 and markdown 0.37; the slowest are Lua at 0.98 and Python at 0.95. CSS took 0.49 when every chunk started in `root`. A chunk that starts one state too deep stays one too deep, so the loop lexes each line with a `}` itself, while a chunk that starts too shallow catches up at the next `}`. These are medians of three runs on 2026-12-21. `rt.ChunkMin` stays 0 until a threshold is timed.
 
+`REGLEX_CHUNK_LEN` sets the length `BenchmarkChunks` lexes, in bytes, default 4 MiB; the text is cut at the first line start from that length. Timed on alpha1 on 2026-12-22 as medians of three runs, chunks took this share of the whole text's time:
+
+| Length | Whole, median ms | Chunks over whole, median | Slowest |
+|---|---|---|---|
+| 16 KiB | 0.15 | 1.05 | Nix 1.49, XML 1.39, Java 1.37 |
+| 64 KiB | 0.67 | 0.93 | Nix 1.21, JSON 1.12, Python 1.08 |
+| 256 KiB | 2.8 | 0.91 | C 1.08, JSON 1.06, Lua 1.00 |
+| 1 MiB | 12 | 0.84 | C 1.21, Lua 1.00 |
+| 4 MiB | 56 | 0.83 | C 0.97, Lua 0.96 |
+
+C at 1 MiB took 20.3 to 20.9 ms in chunks against 16.9 to 17.0 ms whole in all three runs, so its loss there is not noise. C at 4 MiB took 0.97, against 0.87 on 2026-12-21. Each text repeats one file, so the stack the loop learns in the first 32 KiB recurs in every copy; a large text that does not repeat itself may rejoin less often. Raw output is in `csi/sketch/36/c36len-*.txt`.
+
 ### Groups from the automaton, not kept
 
 The next step had the automaton follow a bygroups rule to the end of its match too, with each thread carrying where its groups start and end, as a tagged DFA does (Laurikari, 2000). A move between states copied those positions between registers and set new ones to the position. The loop then took a bygroups rule's groups without a reset of registers or a matcher. `TestWholeEnds` found the groups equal to the matchers' at all 26,243 such matches in each state's texts, and both suites passed.
