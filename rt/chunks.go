@@ -12,9 +12,10 @@ import (
 )
 
 // ChunkMin, when not 0, is the length in bytes from which a text that is
-// not nested lexes in chunks, one goroutine each. It is 0 until a threshold
-// is timed; doc/speed.md has the timings.
-var ChunkMin = 0
+// not nested lexes in chunks, one goroutine each; 0 keeps chunks off. At
+// 4 MiB no bench language lexed slower in chunks than whole; doc/speed.md
+// has the timings.
+var ChunkMin = 4 << 20
 
 // keep is how many states from the top of the stack a mark keeps, and
 // how many a chunk starts with.
