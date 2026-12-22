@@ -21,6 +21,7 @@ type cgen struct {
 	defs  bytes.Buffer
 	decls bytes.Buffer
 	funcs bytes.Buffer
+	parts map[int]*wordPart // the word lists of the rule being written
 }
 
 // cName makes a C name of an XML file's, eg c_ of c#.
@@ -183,10 +184,28 @@ func writeC(l *lexer, ident string) ([]byte, error) {
 		w.WriteString("0")
 	}
 	w.WriteString("\n};\n")
+	// States with the same rules share an automaton, as in gen.go.
+	autos := map[string]string{}
+	dfaOf := map[string]string{}
+	for _, s := range names {
+		var key strings.Builder
+		for _, ru := range l.states[s] {
+			fmt.Fprintf(&key, "%d,", ids[ru])
+		}
+		name, ok := autos[key.String()]
+		if !ok {
+			if d := automatonOf(l.states[s]); d != nil {
+				name = fmt.Sprintf("a%d", len(autos))
+				writeCDFA(w, name, d)
+			}
+			autos[key.String()] = name
+		}
+		dfaOf[s] = name
+	}
 	w.WriteString("static const rx_state states[] = {\n")
 	for k, s := range names {
 		if len(l.states[s]) == 0 {
-			fmt.Fprintf(w, "\t{%s, NULL, 0, NULL, NULL, NULL},\n", cString(s))
+			fmt.Fprintf(w, "\t{%s, NULL, 0, NULL, NULL, NULL, NULL},\n", cString(s))
 			continue
 		}
 		_, runs := dispatchOf(l.states[s])
@@ -194,10 +213,14 @@ func writeC(l *lexer, ident string) ([]byte, error) {
 		if runs != nil {
 			rs = fmt.Sprintf("st%d_runs", k)
 		}
-		fmt.Fprintf(w, "\t{%s, st%d, %d, lists, st%d_at, %s},\n", cString(s), k, len(l.states[s]), k, rs)
+		dfa := "NULL"
+		if dfaOf[s] != "" {
+			dfa = "&" + dfaOf[s]
+		}
+		fmt.Fprintf(w, "\t{%s, st%d, %d, lists, st%d_at, %s, %s},\n", cString(s), k, len(l.states[s]), k, rs, dfa)
 	}
 	for _, s := range unknown {
-		fmt.Fprintf(w, "\t{%s, NULL, -1, NULL, NULL, NULL},\n", cString(s))
+		fmt.Fprintf(w, "\t{%s, NULL, -1, NULL, NULL, NULL, NULL},\n", cString(s))
 	}
 	w.WriteString("};\n\n")
 	delegate := "NULL"
@@ -389,7 +412,18 @@ func (g *cgen) rule(name string, p *prog) error {
 			fmt.Fprintf(w, "\tint32_t c = rx_next(m, pos);\n\tif (!%s)\n\t\treturn 0;\n", g.test(f, "c"))
 		}
 	}
+	// As in gen.go, word lists become tries only in a rule too large to
+	// write as code.
+	g.parts = nil
 	if len(p.code) > maxInline {
+		g.parts = wordParts(p)
+	}
+	size := len(p.code)
+	for _, w := range g.parts {
+		size -= len(w.inside)
+	}
+	if size > maxInline {
+		g.parts = nil
 		var b bytes.Buffer
 		fmt.Fprintf(&b, "static const rx_inst %s_prog[] = {\n", name)
 		for _, in := range p.code {
@@ -408,8 +442,8 @@ func (g *cgen) rule(name string, p *prog) error {
 	entries := []int{0}
 	done := map[int]bool{0: true}
 	for i := 0; i < len(entries); i++ {
-		for _, pc := range reach(p, entries[i], nil) {
-			if in := &p.code[pc]; (in.op == opLook || in.op == opCut) && !done[in.x] {
+		for _, pc := range reach(p, entries[i], g.parts) {
+			if in := &p.code[pc]; (in.op == opLook || in.op == opCut && !simpleCut(p, pc)) && !done[in.x] {
 				done[in.x] = true
 				entries = append(entries, in.x)
 			}
@@ -430,7 +464,7 @@ func (g *cgen) rule(name string, p *prog) error {
 // for each instruction a run comes to, goto for a jump, and a switch on
 // the instruction of a branch it goes back to.
 func (g *cgen) entry(name string, p *prog, e int) {
-	pcs := reach(p, e, nil)
+	pcs := reach(p, e, g.parts)
 	next := map[int]int{}
 	for i, pc := range pcs {
 		next[pc] = -1
@@ -439,6 +473,7 @@ func (g *cgen) entry(name string, p *prog, e int) {
 		}
 	}
 	var body bytes.Buffer
+	free := freeStart(p)
 	labels := map[int]bool{}
 	pushed := []int{}
 	usesScope := false
@@ -457,6 +492,10 @@ func (g *cgen) entry(name string, p *prog, e int) {
 	}
 	targets := map[int]bool{}
 	for _, pc := range pcs {
+		if w := g.parts[pc]; w != nil {
+			targets[w.exit] = true
+			continue
+		}
 		switch in := &p.code[pc]; in.op {
 		case opSplit:
 			targets[in.x], targets[in.y] = true, true
@@ -474,6 +513,28 @@ func (g *cgen) entry(name string, p *prog, e int) {
 		pc := pcs[i]
 		fmt.Fprintf(&body, "L%d:;\n", pc)
 		in := &p.code[pc]
+		// A word list is a walk of its trie: the run goes on at the first
+		// end and leaves the others to try if that fails.
+		if w := g.parts[pc]; w != nil {
+			wname := fmt.Sprintf("%s_w%d", name, pc)
+			g.writeWords(wname, w)
+			if !slices.Contains(pushed, w.exit) {
+				pushed = append(pushed, w.exit)
+			}
+			labels[w.exit] = true
+			fmt.Fprintf(&body, "\tif ((to = rx_words_ends(m, &%s, pos)) == 0)\n\t\tgoto fail;\n\tfor (int32_t k = to - 1; k > 0; k--)\n\t\trx_push(m, %d, m->ends[k]);\n\tpos = m->ends[0];\n\tgoto L%d;\n", wname, w.exit, w.exit)
+			continue
+		}
+		// A greedy loop of one set that need not give back takes all it
+		// can.
+		if possessive(p, pc) && i+1 < len(pcs) && pcs[i+1] == pc+1 {
+			g.charTest(&body, p, pc)
+			fmt.Fprintf(&body, "L%d:;\n", pc+1)
+			g.takeAll(&body, p, pc)
+			i++
+			jump(pc+1, pc+2)
+			continue
+		}
 		// A run of characters is one test.
 		if n := 1; forward(pc) {
 			for i+n < len(pcs) && pcs[i+n] == pc+n && forward(pc+n) && !targets[pc+n] {
@@ -555,12 +616,22 @@ func (g *cgen) entry(name string, p *prog, e int) {
 			}
 			jump(pc, in.y)
 		case opCut:
+			if simpleCut(p, pc) {
+				g.inlineCut(&body, p, pc)
+				jump(pc, in.y)
+				break
+			}
 			fmt.Fprintf(&body, "\tto = %s_%d(m, pos);\n\tif (m->slow)\n\t\treturn -1;\n\tif (to < 0)\n\t\tgoto fail;\n\tpos = to;\n", name, in.x)
 			jump(pc, in.y)
 		case opSame:
 			fmt.Fprintf(&body, "\tif ((to = rx_same(m, %d, %d, %d, pos)) < 0)\n\t\tgoto fail;\n\tpos = to;\n", in.x, b2i(in.back), b2i(in.fold))
 			jump(pc, pc+1)
 		case opAt:
+			if in.x == atRuleStart && e == 0 && free[pc] {
+				// Nothing is taken yet, so the position is the rule's start.
+				jump(pc, pc+1)
+				break
+			}
 			fmt.Fprintf(&body, "\tif (!rx_at(m, %d, pos))\n\t\tgoto fail;\n", in.x)
 			jump(pc, pc+1)
 		}
@@ -594,6 +665,184 @@ func (g *cgen) entry(name string, p *prog, e int) {
 		fmt.Fprintf(w, "\t\tcase %d:\n\t\t\tgoto L%d;\n", pc, pc)
 	}
 	w.WriteString("\t\t}\n\t}\n\tabort();\n}\n\n")
+}
+
+// writeWords writes the trie of w's words as the static rx_words name, as
+// gen.go's writeWords does in Go.
+func (g *cgen) writeWords(name string, w *wordPart) {
+	type node struct {
+		kids map[string]int
+		keys []string
+		sets []*runeSet
+		term int
+	}
+	nodes := []*node{{kids: map[string]int{}, term: -1}}
+	for i, word := range w.words {
+		at := 0
+		for _, s := range word {
+			k := s.key()
+			next, ok := nodes[at].kids[k]
+			if !ok {
+				next = len(nodes)
+				nodes = append(nodes, &node{kids: map[string]int{}, term: -1})
+				nodes[at].kids[k] = next
+				nodes[at].keys = append(nodes[at].keys, k)
+				nodes[at].sets = append(nodes[at].sets, s)
+			}
+			at = next
+		}
+		if nodes[at].term < 0 {
+			nodes[at].term = i
+		}
+	}
+	setIndex := map[string]int{}
+	var sets []string
+	var off, edgeSet, edgeTo, term []int
+	for _, n := range nodes {
+		off = append(off, len(edgeSet))
+		term = append(term, n.term)
+		for i, k := range n.keys {
+			si, ok := setIndex[k]
+			if !ok {
+				si = len(sets)
+				setIndex[k] = si
+				sets = append(sets, "&"+g.set(n.sets[i]))
+			}
+			edgeSet = append(edgeSet, si)
+			edgeTo = append(edgeTo, n.kids[k])
+		}
+	}
+	off = append(off, len(edgeSet))
+	d := &g.defs
+	ints := func(field string, xs []int) {
+		fmt.Fprintf(d, "static const int32_t %s_%s[] = {", name, field)
+		for i, x := range xs {
+			if i%32 == 0 {
+				d.WriteString("\n\t")
+			}
+			fmt.Fprintf(d, "%d, ", x)
+		}
+		if len(xs) == 0 {
+			d.WriteString("0")
+		}
+		d.WriteString("\n};\n")
+	}
+	ints("off", off)
+	ints("eset", edgeSet)
+	ints("eto", edgeTo)
+	ints("term", term)
+	fmt.Fprintf(d, "static const rx_set *const %s_sets[] = {", name)
+	for i, s := range sets {
+		if i%16 == 0 {
+			d.WriteString("\n\t")
+		}
+		fmt.Fprintf(d, "%s, ", s)
+	}
+	if len(sets) == 0 {
+		d.WriteString("NULL")
+	}
+	d.WriteString("\n};\n")
+	fmt.Fprintf(d, "static const rx_words %s = {%s_off, %s_eset, %s_eto, %s_term, %s_sets};\n", name, name, name, name, name, name)
+}
+
+// writeCDFA writes d as the static rx_dfa name, with the loops rt's
+// findLoops finds at run time.
+func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA) {
+	nums := func(field, typ string, n int, at func(i int) int64) string {
+		if n == 0 {
+			return "NULL"
+		}
+		fmt.Fprintf(w, "static const %s %s_%s[] = {", typ, name, field)
+		for i := range n {
+			if i%32 == 0 {
+				w.WriteString("\n\t")
+			}
+			fmt.Fprintf(w, "%d, ", at(i))
+		}
+		w.WriteString("\n};\n")
+		return name + "_" + field
+	}
+	// The ASCII characters after which each state that reads on stays.
+	loop := make([]int, len(d.Win))
+	var loops []uint64
+	for s := range d.Win {
+		loop[s] = -1
+		if d.Win[s] != -2 {
+			continue
+		}
+		var l [2]uint64
+		for c := range 128 {
+			if d.Step(s, d.ASCII[c]) == s {
+				l[c>>6] |= 1 << (c & 63)
+			}
+		}
+		if l != [2]uint64{} {
+			loop[s] = len(loops)
+			loops = append(loops, l[0], l[1])
+		}
+	}
+	ranges := nums("ranges", "int32_t", len(d.Ranges), func(i int) int64 { return int64(d.Ranges[i]) })
+	rclass := nums("rclass", "uint16_t", len(d.RangeClass), func(i int) int64 { return int64(d.RangeClass[i]) })
+	start := nums("start", "uint16_t", len(d.Start), func(i int) int64 { return int64(d.Start[i]) })
+	win := nums("win", "int16_t", len(d.Win), func(i int) int64 { return int64(d.Win[i]) })
+	named := nums("named", "int16_t", len(d.Named), func(i int) int64 { return int64(d.Named[i]) })
+	flags := nums("flags", "uint8_t", len(d.Flags), func(i int) int64 { return int64(d.Flags[i]) })
+	off := nums("off", "uint32_t", len(d.Off), func(i int) int64 { return int64(d.Off[i]) })
+	keys := nums("keys", "uint16_t", len(d.Keys), func(i int) int64 { return int64(d.Keys[i]) })
+	next := nums("next", "uint16_t", len(d.Next), func(i int) int64 { return int64(d.Next[i]) })
+	tmpl := nums("tmpl", "int32_t", len(d.Tmpl), func(i int) int64 { return int64(d.Tmpl[i]) })
+	dense := nums("dense", "uint16_t", len(d.Dense), func(i int) int64 { return int64(d.Dense[i]) })
+	loopName := nums("loop", "int32_t", len(loop), func(i int) int64 { return int64(loop[i]) })
+	loopsName := "NULL"
+	if len(loops) > 0 {
+		loopsName = name + "_loops"
+		fmt.Fprintf(w, "static const uint64_t %s[] = {", loopsName)
+		for i, x := range loops {
+			if i%8 == 0 {
+				w.WriteString("\n\t")
+			}
+			fmt.Fprintf(w, "%#xULL, ", x)
+		}
+		w.WriteString("\n};\n")
+	}
+	fmt.Fprintf(w, "static const rx_dfa %s = {{", name)
+	for c := range 128 {
+		fmt.Fprintf(w, "%d, ", d.ASCII[c])
+	}
+	fmt.Fprintf(w, "}, %s, %s, %d, %d, %d, %s, %d, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s};\n",
+		ranges, rclass, len(d.Ranges), d.Other, d.End, start, len(d.Start), win, named, flags, off, keys, next, tmpl, dense, loopName, loopsName)
+}
+
+// charTest writes the test of the forward char at pc, which goes to fail
+// when it does not hold and moves past the character when it does.
+func (g *cgen) charTest(w *bytes.Buffer, p *prog, pc int) {
+	fmt.Fprintf(w, "\tif (pos >= tn || !%s)\n\t\tgoto fail;\n\tpos++;\n", g.test(p.code[pc].class.runes(), "t[pos]"))
+}
+
+// takeAll writes a loop that takes every character of the char at pc's
+// set that follows.
+func (g *cgen) takeAll(w *bytes.Buffer, p *prog, pc int) {
+	fmt.Fprintf(w, "\twhile (pos < tn && %s)\n\t\tpos++;\n", g.test(p.code[pc].class.runes(), "t[pos]"))
+}
+
+// inlineCut writes the body of the simple cut at pc, as gen.go's does.
+func (g *cgen) inlineCut(w *bytes.Buffer, p *prog, pc int) {
+	in := &p.code[pc]
+	for at := in.x; at < in.y-1; {
+		c := &p.code[at]
+		switch {
+		case possessive(p, at):
+			g.charTest(w, p, at)
+			g.takeAll(w, p, at)
+			at += 2
+		case c.op == opJmp:
+			g.takeAll(w, p, at+1)
+			at += 3
+		default:
+			g.charTest(w, p, at)
+			at++
+		}
+	}
 }
 
 // writeCTables gives the C of the tables the runtime takes from Go and

@@ -46,6 +46,8 @@ typedef struct rx_m {
 	int32_t nseen;
 	uint64_t *noted;
 	int32_t nnoted, capnoted;
+	int32_t *wfound, *wwalk, *ends; /* rx_words_ends' pairs, stack and ends */
+	int32_t capwfound, capwwalk, capends;
 } rx_m;
 
 /* A matcher runs a rule at pos on m, reset to the rule's registers, and
@@ -62,6 +64,20 @@ typedef struct rx_inst {
 } rx_inst;
 
 int rx_prog_match(const rx_inst *code, rx_m *m, int32_t pos);
+
+/* A list of words, each a sequence of sets of characters, as a trie: node
+   n's edges are eset[off[n]..off[n+1]), indexes into sets, with the nodes
+   they lead to in eto, and term[n] is the first word that ends at node n,
+   or -1. Node 0 is the root. */
+typedef struct rx_words {
+	const int32_t *off, *eset, *eto, *term;
+	const rx_set *const *sets;
+} rx_words;
+
+/* rx_words_ends gives the number of words of w that match at pos and
+   leaves their ends in m->ends, in the order of the words, as a run of
+   the instructions tries them. */
+int32_t rx_words_ends(rx_m *m, const rx_words *w, int32_t pos);
 
 /* Places for rx_at. */
 enum { RX_LINE_START, RX_LINE_END, RX_TEXT_START, RX_TEXT_END, RX_LAST_LINE_END, RX_RULE_START, RX_WORD_EDGE, RX_NO_WORD_EDGE };
@@ -112,6 +128,47 @@ typedef struct rx_onerun {
 	const rx_set *one;
 } rx_onerun;
 
+/* An automaton that names the first rule of a state that may match at a
+   position, as package rt's DFA does. A character's class is ascii[c],
+   or rclass[i] for the pair of ranges[2i], ranges[2i+1] that holds it, or
+   other; end is the class of the end of the text. start gives the state
+   to begin in by the class of the character before the position, and its
+   last for none. win is the rule a state settles on, -1 for none, or -2
+   while it reads on. named, when not NULL, is the rule rx_dfa_run gives,
+   and then flags holds RX_ACCEPT and RX_EXACT for each state and
+   rx_dfa_run_end follows a rule's whole match. Row s lists classes
+   keys[off[s]..off[s+1]) with their states in next, and for the other
+   classes it is the template that starts at dense[tmpl[s]]. loop[s], when
+   not -1, starts the two words of the ASCII bitmap of the characters
+   after which s stays s, in loops. */
+enum { RX_ACCEPT = 1, RX_EXACT = 2 };
+
+typedef struct rx_dfa {
+	uint16_t ascii[128];
+	const int32_t *ranges;
+	const uint16_t *rclass;
+	int32_t nranges; /* int32s in ranges, twice the pairs */
+	uint16_t other, end;
+	const uint16_t *start;
+	int32_t nstart;
+	const int16_t *win, *named;
+	const uint8_t *flags;
+	const uint32_t *off;
+	const uint16_t *keys, *next;
+	const int32_t *tmpl;
+	const uint16_t *dense;
+	const int32_t *loop;
+	const uint64_t *loops;
+} rx_dfa;
+
+/* rx_dfa_run gives the first rule that may match in t at pos, or -1. */
+int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos);
+
+/* rx_dfa_run_end gives the rule win settles on from pos, as rx_dfa_run
+   does, or -1, and sets *end and *exact: when *exact is set, the rule
+   matches from pos to *end. */
+int32_t rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int32_t *end, int *exact);
+
 /* A state; nrules is -1 for a state a move names that the file lacks.
    lists[at[c]] is the number of rules that can match before character c,
    then their indexes in order; at[128] is for a character past ASCII.
@@ -123,6 +180,7 @@ typedef struct rx_state {
 	const int32_t *lists;
 	const uint32_t *at;
 	const rx_onerun *const *runs;
+	const rx_dfa *dfa;
 } rx_state;
 
 typedef struct rx_lexer {

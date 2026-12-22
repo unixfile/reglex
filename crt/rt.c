@@ -31,6 +31,48 @@ static void m_free(rx_m *m) {
 		free(m->seen[i]);
 	free(m->seen), free(m->seenwords), free(m->noted);
 	free(m->regs), free(m->stack), free(m->trail);
+	free(m->wfound), free(m->wwalk), free(m->ends);
+}
+
+int32_t rx_words_ends(rx_m *m, const rx_words *w, int32_t pos) {
+	int32_t nfound = 0, nwalk = 0;
+	/* wwalk holds pairs of node and position, wfound pairs of word and
+	   end. */
+	if (m->capwwalk < 2)
+		m->wwalk = grow(m->wwalk, &m->capwwalk, sizeof *m->wwalk);
+	m->wwalk[nwalk++] = 0, m->wwalk[nwalk++] = pos;
+	while (nwalk > 0) {
+		int32_t node = m->wwalk[nwalk - 2], ap = m->wwalk[nwalk - 1];
+		nwalk -= 2;
+		if (w->term[node] >= 0) {
+			if (nfound + 2 > m->capwfound)
+				m->wfound = grow(m->wfound, &m->capwfound, sizeof *m->wfound);
+			m->wfound[nfound++] = w->term[node], m->wfound[nfound++] = ap;
+		}
+		if (ap >= m->n)
+			continue;
+		int32_t c = m->text[ap];
+		for (int32_t e = w->off[node]; e < w->off[node + 1]; e++)
+			if (rx_has(w->sets[w->eset[e]], c)) {
+				while (nwalk + 2 > m->capwwalk)
+					m->wwalk = grow(m->wwalk, &m->capwwalk, sizeof *m->wwalk);
+				m->wwalk[nwalk++] = w->eto[e], m->wwalk[nwalk++] = ap + 1;
+			}
+	}
+	int32_t n = nfound / 2;
+	/* In the order of the words: an insertion sort, since the list is
+	   short. */
+	for (int32_t i = 1; i < n; i++)
+		for (int32_t j = i; j > 0 && m->wfound[2 * (j - 1)] > m->wfound[2 * j]; j--) {
+			int32_t a = m->wfound[2 * j], b = m->wfound[2 * j + 1];
+			m->wfound[2 * j] = m->wfound[2 * (j - 1)], m->wfound[2 * j + 1] = m->wfound[2 * (j - 1) + 1];
+			m->wfound[2 * (j - 1)] = a, m->wfound[2 * (j - 1) + 1] = b;
+		}
+	while (n > m->capends)
+		m->ends = grow(m->ends, &m->capends, sizeof *m->ends);
+	for (int32_t i = 0; i < n; i++)
+		m->ends[i] = m->wfound[2 * i + 1];
+	return n;
 }
 
 /* m_reset readies m for a match of a rule with n registers at pos. */
@@ -418,20 +460,106 @@ static void emit(rx_run *r, const rx_lexer *l, const rx_emitter *e, const view *
 	}
 }
 
-/* onerun gives where the run ru of a rule that starts at pos ends, before
-   end: past each next character no earlier rule of the state can start
-   with. */
-static int32_t onerun(const rx_onerun *ru, const int32_t *t, int32_t pos, int32_t end) {
+static inline uint16_t dfa_class_of(const rx_dfa *d, int32_t c) {
+	if ((uint32_t)c < 128)
+		return d->ascii[c];
+	if (c < 0)
+		return d->end;
+	int32_t lo = 0, hi = d->nranges / 2;
+	while (lo < hi) {
+		int32_t mid = (int32_t)((uint32_t)(lo + hi) >> 1);
+		if (d->ranges[2 * mid] <= c)
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+	if (lo > 0 && c <= d->ranges[2 * lo - 1])
+		return d->rclass[lo - 1];
+	return d->other;
+}
+
+static inline uint16_t dfa_class(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos) {
+	return pos < n ? dfa_class_of(d, t[pos]) : d->end;
+}
+
+static inline int32_t dfa_start(const rx_dfa *d, const int32_t *t, int32_t pos) {
+	return pos == 0 ? d->start[d->nstart - 1] : d->start[dfa_class_of(d, t[pos - 1])];
+}
+
+static inline int32_t dfa_step(const rx_dfa *d, int32_t s, uint16_t c) {
+	for (uint32_t i = d->off[s], e = d->off[s + 1]; i < e; i++)
+		if (d->keys[i] == c)
+			return d->next[i];
+	return d->dense[d->tmpl[s] + c];
+}
+
+int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos) {
+	const int16_t *win = d->named ? d->named : d->win;
+	int32_t s = dfa_start(d, t, pos);
+	for (;;) {
+		if (win[s] != -2)
+			return win[s];
+		s = dfa_step(d, s, dfa_class(d, t, n, pos));
+		pos++;
+	}
+}
+
+int32_t rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int32_t *end, int *exact) {
+	int32_t s = dfa_start(d, t, pos);
+	*end = -1;
+	for (;;) {
+		if (d->win[s] != -2) {
+			*exact = (d->flags[s] & RX_EXACT) != 0;
+			return d->win[s];
+		}
+		if (d->loop[s] >= 0) {
+			/* Stay in s over a run of its characters, as a matcher's
+			   loop does. */
+			const uint64_t *l = &d->loops[d->loop[s]];
+			int32_t from = pos;
+			while (pos < n && (uint32_t)t[pos] < 128 && ((l[t[pos] >> 6] >> (t[pos] & 63)) & 1))
+				pos++;
+			if (pos > from && (d->flags[s] & RX_ACCEPT))
+				*end = pos - 1;
+		}
+		s = dfa_step(d, s, dfa_class(d, t, n, pos));
+		if (d->flags[s] & RX_ACCEPT)
+			*end = pos;
+		if (pos < n)
+			pos++;
+	}
+}
+
+/* onerun gives where the run of rule i of st that starts at pos ends,
+   before end: past each next character of its one where no earlier rule
+   may match, by the lists of first characters or else by the automaton. */
+static int32_t onerun(const rx_state *st, int32_t i, const int32_t *t, int32_t n, int32_t pos, int32_t end) {
+	const rx_onerun *ru = st->runs[i];
 	while (pos < end) {
 		int32_t c = t[pos];
 		if ((uint32_t)c < 128) {
-			if (!((ru->ascii[c >> 6] >> (c & 63)) & 1))
-				break;
-		} else if (!ru->other || !rx_has(ru->one, c))
+			if ((ru->ascii[c >> 6] >> (c & 63)) & 1) {
+				pos++;
+				continue;
+			}
+		} else if (ru->other && rx_has(ru->one, c)) {
+			pos++;
+			continue;
+		}
+		if (!st->dfa || !rx_has(ru->one, c) || rx_dfa_run(st->dfa, t, n, pos) != i)
 			break;
 		pos++;
 	}
 	return pos;
+}
+
+/* note_slow notes that rule i of state ran out of steps at pos. */
+static void note_slow(rx_run *r, const rx_lexer *l, int32_t state, int32_t i, int32_t pos, int32_t buf, int32_t base, int32_t n) {
+	if (r->nslow == r->capslow)
+		r->slow = grow(r->slow, &r->capslow, sizeof *r->slow);
+	rx_slow *s = &r->slow[r->nslow++];
+	s->lexer = l, s->state = state, s->rule = i, s->pos = pos;
+	s->buf = buf, s->start = base, s->end = base + n;
 }
 
 static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nested, rx_toks *out) {
@@ -479,22 +607,44 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 			cands = &st->lists[st->at[(uint32_t)c < 128 ? c : 128]];
 			ncands = *cands++;
 		}
-		for (int32_t k = 0; k < ncands; k++) {
-			int32_t i = cands ? cands[k] : k;
+		if (st->dfa) {
+			/* The automaton names the first rule that may match; the ones
+			   before it cannot. Where it follows that rule's match to its
+			   end, the rule needs no matcher. */
+			int32_t w, wend = -1;
+			int exact = 0;
+			if (st->dfa->named)
+				w = rx_dfa_run_end(st->dfa, t, n, pos, &wend, &exact);
+			else
+				w = rx_dfa_run(st->dfa, t, n, pos);
+			if (w < 0)
+				ncands = 0;
+			else if (ru = st->rules[w], ri = w, exact && ru->emits != RX_EMIT_OTHER) {
+				matched = 1;
+				m_reset(&m, 2, pos);
+				m.regs[0] = pos, m.regs[1] = wend;
+			} else {
+				m_reset(&m, ru->regs, pos);
+				matched = ru->match(&m, pos);
+				if (m.slow)
+					note_slow(r, l, state, w, pos, buf, base, n);
+				/* The rules before w cannot match; w did not. */
+				while (!matched && ncands > 0 && (cands ? cands[0] : st->nrules - ncands) <= w) {
+					if (cands)
+						cands++;
+					ncands--;
+				}
+			}
+		}
+		for (int32_t k = 0; !matched && k < ncands; k++) {
+			int32_t i = cands ? cands[k] : st->nrules - ncands + k;
 			ru = st->rules[i];
 			m_reset(&m, ru->regs, pos);
 			matched = ru->match(&m, pos);
-			if (m.slow) {
-				if (r->nslow == r->capslow)
-					r->slow = grow(r->slow, &r->capslow, sizeof *r->slow);
-				rx_slow *s = &r->slow[r->nslow++];
-				s->lexer = l, s->state = state, s->rule = i, s->pos = pos;
-				s->buf = buf, s->start = base, s->end = base + n;
-			}
-			if (matched) {
+			if (m.slow)
+				note_slow(r, l, state, i, pos, buf, base, n);
+			if (matched)
 				ri = i;
-				break;
-			}
 		}
 		if (!matched) {
 			if (t[pos] == '\n' && state != first) {
@@ -508,7 +658,7 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		}
 		int32_t *regs = m.regs;
 		if (st->runs && st->runs[ri])
-			regs[1] = onerun(st->runs[ri], t, regs[1], end);
+			regs[1] = onerun(st, ri, t, n, regs[1], end);
 		pos = regs[1];
 		int32_t depth = nstack;
 		for (int32_t i = 0; i < ru->nmoves; i++) {
