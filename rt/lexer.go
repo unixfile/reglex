@@ -275,7 +275,11 @@ func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma
 func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top int, stack []int, stop int, flush func([]chroma.Token) bool, out []chroma.Token) ([]chroma.Token, int, []int) {
 	var groups []string
 	last, stuck := -1, 0
-	for pos < end && len(stack) > 0 && (stop < 0 || pos < stop) {
+	limit := end
+	if stop >= 0 {
+		limit = min(end, stop)
+	}
+	for pos < limit && len(stack) > 0 {
 		if flush != nil && len(out) >= batch {
 			if !flush(out) {
 				return nil, pos, stack
@@ -294,25 +298,65 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 		if state < 0 {
 			panic(Trouble("unknown state"))
 		}
+		st := c.states[state]
+		// The automaton names the first rule that may match; the ones
+		// before it cannot. Where it follows that rule's match to its end,
+		// the rule needs no matcher.
+		w, wend, exact := -1, -1, false
+		if st.steps != nil {
+			// As long as it gives whole matches of rules that give one token
+			// or none and move the stack by one state at most, the loop needs
+			// nothing else, so it goes from a token straight on to the next.
+			for {
+				w, wend, exact = st.follow(st.dfa, t, pos)
+				if !exact || wend == pos {
+					break
+				}
+				a := &st.steps[w]
+				if a.kind == stepOther || a.kind == stepPop && len(stack) == 1 {
+					break
+				}
+				if a.run {
+					wend = st.run(w, t, wend, end)
+				}
+				if a.token {
+					out = append(out, chroma.Token{Type: a.typ, Value: t[pos:wend]})
+				}
+				pos = wend
+				if a.kind != stepStay {
+					if a.kind == stepPop {
+						stack = stack[:len(stack)-1]
+						r.low = min(r.low, len(stack))
+					} else {
+						stack = append(stack, a.state)
+					}
+					state = stack[len(stack)-1]
+					if pos >= limit || state < 0 || c.states[state].steps == nil {
+						w = stepped
+						break
+					}
+					st = c.states[state]
+				}
+				if pos >= limit || len(out) >= batch && flush != nil {
+					w = stepped
+					break
+				}
+			}
+			if w == stepped {
+				continue
+			}
+			if pos != last {
+				last, stuck = pos, 0
+			}
+		} else if st.dfa != nil {
+			w = st.dfa.Run(t, pos)
+		}
 		var ru *crule
 		ri := -1
 		matched := false
 		next, size := m.Char(pos)
-		st := c.states[state]
 		cands := st.candidates(next)
 		if st.dfa != nil {
-			// The automaton names the first rule that may match; the ones
-			// before it cannot. Where it follows that rule's match to its
-			// end, the rule needs no matcher.
-			var w, wend int
-			exact := false
-			if st.dfa.Code != nil {
-				w, wend, exact = st.dfa.Code(st.dfa, t, pos)
-			} else if st.dfa.Named != nil {
-				w, wend, exact = st.dfa.RunEnd(t, pos)
-			} else {
-				w = st.dfa.Run(t, pos)
-			}
 			if w < 0 {
 				cands = nil
 			} else if ru, ri = st.rules[w], w; exact && ru.emit != emitOther {

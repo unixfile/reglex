@@ -251,6 +251,7 @@ Each figure is a median over the languages, of three rounds on a Core Ultra 5 12
 | Alike states merged | 0.985 | 0.753 Java | 1.010 C# | 0.998 | 0.964 Bash | 1.015 JavaScript |
 | States that settle a character early | 0.974 | 0.750 Java | 0.997 C# | 0.998 | 0.955 Bash | 1.019 C# |
 | A start without a table | 0.948 | 0.748 Java | 0.983 CSS | 0.976 | 0.959 JSON | 1.003 Markdown |
+| Straight from a match to the next | 0.771 | 0.629 MySQL | 0.907 YAML | 0.866 | 0.831 Lua | 0.964 Markdown |
 
 ### Alike states merged
 
@@ -267,3 +268,9 @@ After the one character of a rule for a bracket, the automaton read the next cha
 ### A start without a table
 
 An automaton begins in a state that depends on the character before the position, eg for `\b`. The code read that state from a table and went through a `switch` over all the starts. Now it tests the character before only where the automaton has more than one start, and goes straight to the start's label.
+
+### Straight from a match to the next
+
+A round of the loop looks for trouble, a full batch, a match of nothing and the rule's kind before it comes to the next character. Most matches need none of that: the automaton gives the match whole, and the rule gives one token or none and pushes or pops one state at most.
+
+For such a match the loop now appends the token, moves the stack and asks the next state's automaton at once. Each state holds what each of its rules does as a small table, `steps`. Anything else takes the round as before, eg a match of nothing, a rule of groups or a pop of the last state. `TestSteps` compares the loop with chroma on 5,000 random texts of a lexer that has each kind.

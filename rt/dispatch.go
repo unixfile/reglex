@@ -26,7 +26,32 @@ type cstate struct {
 	// runs holds, by rule, the run of a rule that matches one character
 	// and gives one token, or nil; runs is nil when no rule has one.
 	runs []*run
+	// steps holds, by rule, what the loop does after a whole match that the
+	// automaton gives; it is nil when the automaton follows no match.
+	// follow is then the automaton, as code where it has some.
+	steps  []step
+	follow func(d *DFA, t string, pos int) (w, end int, exact bool)
 }
+
+// step is what a match of a rule does where that is simple: a token of
+// typ or none, and a move of the stack by one state at most.
+type step struct {
+	kind  uint8
+	token bool
+	run   bool // the match may go on over the next characters, as runs says
+	typ   chroma.TokenType
+	state int // the state stepPush pushes
+}
+
+const (
+	stepStay  = iota // the stack stays as it is
+	stepPush         // a push of state
+	stepPop          // a pop of one state
+	stepOther        // anything else, which the loop does the long way
+)
+
+// stepped is the rule the loop notes once it has done what a match gives.
+const stepped = -3
 
 // run is where a rule that takes one character may take the next one in
 // the same round: before a character of One that no earlier rule of the
@@ -106,11 +131,48 @@ func (l *Lexer) compile() *compiled {
 			s.lists()
 			s.dfa = l.Automata[name]
 			s.makeRuns()
+			s.makeSteps(c.index[name])
 			c.states = append(c.states, s)
 		}
 		l.compiled = c
 	})
 	return l.compiled
+}
+
+// makeSteps fills steps for s, which is state number self.
+func (s *cstate) makeSteps(self int) {
+	if s.dfa == nil || s.dfa.Named == nil {
+		return
+	}
+	s.follow = (*DFA).RunEnd
+	if s.dfa.Code != nil {
+		s.follow = s.dfa.Code
+	}
+	for i, cr := range s.rules {
+		a := step{kind: stepOther}
+		if cr.emit != emitOther {
+			// The stack is never empty before a rule's first move, so Check
+			// asks nothing of it.
+			switch {
+			case len(cr.moves) == 0:
+				a.kind = stepStay
+			case len(cr.moves) > 1 || cr.moves[0].pop > 1:
+			case cr.moves[0].pop == 1:
+				a.kind = stepPop
+			case cr.moves[0].check:
+				a.kind = stepStay
+			case cr.moves[0].state == moveSame:
+				a.kind, a.state = stepPush, self
+			default:
+				a.kind, a.state = stepPush, cr.moves[0].state
+			}
+		}
+		if cr.emit == emitToken {
+			a.token, a.typ = true, cr.Emit.Type
+		}
+		a.run = s.runs != nil && s.runs[i] != nil
+		s.steps = append(s.steps, a)
+	}
 }
 
 // lists fills the rules for each next character, sharing equal lists.

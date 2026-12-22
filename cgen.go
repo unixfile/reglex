@@ -193,7 +193,8 @@ func writeC(l *lexer, ident string, codeStates int) ([]byte, error) {
 	// States with the same rules share an automaton, as in gen.go.
 	autos := map[string]string{}
 	dfaOf := map[string]string{}
-	for _, s := range names {
+	followOf := map[string]string{} // the function that follows an automaton's matches, where it does
+	for k, s := range names {
 		var key strings.Builder
 		for _, ru := range l.states[s] {
 			fmt.Fprintf(&key, "%d,", ids[ru])
@@ -203,15 +204,29 @@ func writeC(l *lexer, ident string, codeStates int) ([]byte, error) {
 			if d := automatonOf(l.states[s]); d != nil {
 				name = fmt.Sprintf("a%d", len(autos))
 				writeCDFA(w, name, d, codeStates)
+				if d.Named != nil {
+					followOf[name] = "rx_dfa_run_end"
+					if len(d.Win) <= codeStates {
+						followOf[name] = name + "_run"
+					}
+				}
 			}
 			autos[key.String()] = name
 		}
 		dfaOf[s] = name
+		if followOf[name] != "" {
+			_, runs := dispatchOf(l.states[s])
+			fmt.Fprintf(w, "static const rx_step st%d_steps[] = {", k)
+			for i, ru := range l.states[s] {
+				w.WriteString(cStep(ru, runs != nil && runs[i] != nil, k, index) + ", ")
+			}
+			w.WriteString("};\n")
+		}
 	}
 	w.WriteString("static const rx_state states[] = {\n")
 	for k, s := range names {
 		if len(l.states[s]) == 0 {
-			fmt.Fprintf(w, "\t{%s, NULL, 0, NULL, NULL, NULL, NULL},\n", cString(s))
+			fmt.Fprintf(w, "\t{%s, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL},\n", cString(s))
 			continue
 		}
 		_, runs := dispatchOf(l.states[s])
@@ -223,10 +238,14 @@ func writeC(l *lexer, ident string, codeStates int) ([]byte, error) {
 		if dfaOf[s] != "" {
 			dfa = "&" + dfaOf[s]
 		}
-		fmt.Fprintf(w, "\t{%s, st%d, %d, lists, st%d_at, %s, %s},\n", cString(s), k, len(l.states[s]), k, rs, dfa)
+		steps, follow := "NULL", "NULL"
+		if f := followOf[dfaOf[s]]; f != "" {
+			steps, follow = fmt.Sprintf("st%d_steps", k), f
+		}
+		fmt.Fprintf(w, "\t{%s, st%d, %d, lists, st%d_at, %s, %s, %s, %s},\n", cString(s), k, len(l.states[s]), k, rs, dfa, steps, follow)
 	}
 	for _, s := range unknown {
-		fmt.Fprintf(w, "\t{%s, NULL, -1, NULL, NULL, NULL, NULL},\n", cString(s))
+		fmt.Fprintf(w, "\t{%s, NULL, -1, NULL, NULL, NULL, NULL, NULL, NULL},\n", cString(s))
 	}
 	w.WriteString("};\n\n")
 	delegate := "NULL"
@@ -244,6 +263,33 @@ func writeC(l *lexer, ident string, codeStates int) ([]byte, error) {
 	out.Write(g.funcs.Bytes())
 	out.Write(tables.Bytes())
 	return out.Bytes(), nil
+}
+
+// cStep gives ru's rx_step in state self, as rt's makeSteps decides it.
+func cStep(ru *rule, run bool, self int, index map[string]int) string {
+	emits, typ := cEmits(ru), 0
+	if emits == "RX_EMIT_TOKEN" {
+		typ = int(ru.emit.typ)
+	}
+	kind, state := "RX_STEP_OTHER", 0
+	if emits != "RX_EMIT_OTHER" {
+		// The stack is never empty before a rule's first move, so check
+		// asks nothing of it.
+		switch {
+		case len(ru.moves) == 0:
+			kind = "RX_STEP_STAY"
+		case len(ru.moves) > 1 || ru.moves[0].pop > 1:
+		case ru.moves[0].pop == 1:
+			kind = "RX_STEP_POP"
+		case ru.moves[0].check:
+			kind = "RX_STEP_STAY"
+		case ru.moves[0].state == "":
+			kind, state = "RX_STEP_PUSH", self
+		default:
+			kind, state = "RX_STEP_PUSH", index[ru.moves[0].state]
+		}
+	}
+	return fmt.Sprintf("{%s, %d, %d, %d, %d}", kind, b2i(emits == "RX_EMIT_TOKEN"), b2i(run), typ, state)
 }
 
 // cEmits gives how ru gives its tokens, as the C runtime's RX_EMIT_ names

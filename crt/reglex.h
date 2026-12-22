@@ -248,10 +248,24 @@ int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos);
    matches from pos to *end. */
 int32_t rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int32_t *end, int *exact);
 
+/* What a match of a rule does where that is simple: a token of type when
+   token is set, and a move of the stack by one state at most. RX_STEP_OTHER
+   is anything else, which the loop does the long way. When run is set the
+   match may go on over the next characters, as the state's runs say. */
+enum { RX_STEP_STAY, RX_STEP_PUSH, RX_STEP_POP, RX_STEP_OTHER };
+
+typedef struct rx_step {
+	uint8_t kind, token, run;
+	int32_t type;
+	int32_t state; /* the state RX_STEP_PUSH pushes */
+} rx_step;
+
 /* A state; nrules is -1 for a state a move names that the file lacks.
    lists[at[c]] is the number of rules that can match before character c,
    then their indexes in order; at[128] is for a character past ASCII.
-   runs, when not NULL, holds a rule's run or NULL, by rule. */
+   runs, when not NULL, holds a rule's run or NULL, by rule. steps, when
+   not NULL, holds each rule's step, by rule; the automaton then follows
+   whole matches, and follow is its code, or else rx_dfa_run_end. */
 typedef struct rx_state {
 	const char *name;
 	const rx_rule *const *rules;
@@ -260,6 +274,8 @@ typedef struct rx_state {
 	const uint32_t *at;
 	const rx_onerun *const *runs;
 	const rx_dfa *dfa;
+	const rx_step *steps;
+	rx_dfafn follow;
 } rx_state;
 
 typedef struct rx_lexer {

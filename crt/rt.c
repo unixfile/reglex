@@ -647,6 +647,51 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 			r->trouble = "unknown state";
 			break;
 		}
+		/* The automaton names the first rule that may match; the ones before
+		   it cannot. Where it follows that rule's match to its end, the rule
+		   needs no matcher. */
+		int32_t w = -1, wend = -1;
+		int exact = 0;
+		if (st->steps) {
+			/* As long as it gives whole matches of rules that give one token
+			   or none and move the stack by one state at most, the loop needs
+			   nothing else, so it goes from a token straight on to the
+			   next. */
+			int stepped = 0;
+			for (;;) {
+				w = st->follow(st->dfa, t, n, pos, &wend, &exact);
+				if (!exact || wend == pos)
+					break;
+				const rx_step *s = &st->steps[w];
+				if (s->kind == RX_STEP_OTHER || (s->kind == RX_STEP_POP && nstack == 1))
+					break;
+				if (s->run)
+					wend = onerun(st, w, t, n, wend, end);
+				if (s->token)
+					tok(out, s->type, buf, base + pos, base + wend);
+				pos = wend;
+				if (s->kind != RX_STEP_STAY) {
+					if (s->kind == RX_STEP_POP)
+						nstack--;
+					else {
+						if (nstack == capstack)
+							stack = grow(stack, &capstack, sizeof *stack);
+						stack[nstack++] = s->state;
+					}
+					state = stack[nstack - 1];
+					st = &l->states[state];
+					stepped = pos >= end || !st->steps;
+				} else
+					stepped = pos >= end;
+				if (stepped)
+					break;
+			}
+			if (stepped)
+				continue;
+			if (pos != last)
+				last = pos, stuck = 0;
+		} else if (st->dfa)
+			w = rx_dfa_run(st->dfa, t, n, pos);
 		const rx_rule *ru = NULL;
 		int matched = 0;
 		int32_t ri = -1;
@@ -659,17 +704,6 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 			ncands = *cands++;
 		}
 		if (st->dfa) {
-			/* The automaton names the first rule that may match; the ones
-			   before it cannot. Where it follows that rule's match to its
-			   end, the rule needs no matcher. */
-			int32_t w, wend = -1;
-			int exact = 0;
-			if (st->dfa->code)
-				w = st->dfa->code(st->dfa, t, n, pos, &wend, &exact);
-			else if (st->dfa->named)
-				w = rx_dfa_run_end(st->dfa, t, n, pos, &wend, &exact);
-			else
-				w = rx_dfa_run(st->dfa, t, n, pos);
 			if (w < 0)
 				ncands = 0;
 			else if (ru = st->rules[w], ri = w, exact && ru->emits != RX_EMIT_OTHER) {
