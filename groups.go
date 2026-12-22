@@ -47,7 +47,7 @@ func groupingOf(ru *rule) *grouping {
 			return nil
 		}
 	}
-	if !followsExactly(ru) {
+	if !followsExactly(ru, false) {
 		return nil
 	}
 	n := len(p.code)
@@ -286,6 +286,9 @@ func automatonWithGroups(rules []*rule, limit int) (d *rt.DFA, groups []*groupin
 			continue
 		}
 		if d == nil || len(d.Win) > limit {
+			if dropLooks(progs, follow) {
+				continue
+			}
 			break
 		}
 		return d, groups

@@ -19,6 +19,7 @@ const (
 	opCut             // run x, drop its untried branches, go on at y
 	opSame            // the text of group x again
 	opAt              // the position is at x, one of the at constants
+	opEnds            // in newWhole's copies: the match ends here if what follows matches from x
 )
 
 const (

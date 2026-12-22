@@ -42,7 +42,15 @@ func TestFollowable(t *testing.T) {
 		{`a$`, "token", false},
 		{`a\Z`, "token", false},
 		{`(?<=ab)c`, "token", false},
-		{`a(?=bc)`, "token", false},
+		{`a(?=bc)`, "token", true},
+		{`(a(?=bc)|d(?=\s*e))`, "token", true},
+		{`(?>a)(?=bc)`, "token", false},
+		{`a(?=bc)b`, "token", false},
+		{`(?=bc)b`, "token", false},
+		{`a(?!bc)`, "token", false},
+		{`a(?<=ba)`, "token", false},
+		{`a(?=b(?=cd))`, "token", false},
+		{`a(?=(b)\1)`, "token", false},
 		{`(a?)*`, "token", false},
 	} {
 		if got := followable(tokenRule(t, c.pattern, c.kind)); got != c.want {
@@ -97,6 +105,22 @@ func TestRunEnd(t *testing.T) {
 		{[]string{`[^<]+`}, "abcdefgh<", 0, 0, 8, true},
 		{[]string{`[^<]+`}, "abcé<", 0, 0, 5, true},
 		{[]string{`/\*.*?\*/`}, "/* a * b */ c */", 0, 0, 11, true},
+		// A look ahead the match ends in, and the rule after it where the
+		// look fails, at its first character, later and at the text's end.
+		{[]string{`\w+(?=\s*\()`, `\w+`}, "foo  (", 0, 0, 3, true},
+		{[]string{`\w+(?=\s*\()`, `\w+`}, "foo+(", 0, 1, 3, true},
+		{[]string{`\w+(?=\s*\()`, `\w+`}, "foo  x", 0, 1, 3, true},
+		{[]string{`\w+(?=\s*\()`, `\w+`}, "foo  ", 0, 1, 3, true},
+		{[]string{`(?m)\d+(?= |$)`}, "12", 0, 0, 2, true},
+		{[]string{`(?m)\d+(?= |$)`}, "12x", 0, -1, -1, false},
+		{[]string{`(?=ab|c)`, `ax`}, "ab", 0, 0, 0, true},
+		{[]string{`(?=ab|c)`, `ax`}, "ax", 0, 1, 2, true},
+		{[]string{`a(?=b*)`}, "abb", 0, 0, 1, true},
+		// The longest match may have to give back for the look.
+		{[]string{`a+(?=ab)`}, "aaab", 0, 0, 2, true},
+		// Two ends would wait for their looks at once, so it is named only.
+		{[]string{`[a-z]+(?=[a-z]*\()`, `b`}, "abc(", 0, 0, -1, false},
+		{[]string{`(?=ab|c)`, `a`}, "ax", 0, 0, -1, false},
 		// A rule the automaton does not follow is named and not exact.
 		{[]string{`(a)\1`, `a`}, "aa", 0, 0, -1, false},
 		{[]string{`(a)\1`, `a`}, "ab", 0, 0, -1, false},

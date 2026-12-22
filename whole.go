@@ -23,17 +23,19 @@ const markPC = 1<<32 - 1
 // followable reports whether the automaton can follow ru's match to its
 // end: ru gives one token or none, and the automaton decides each of its
 // instructions exactly. A cut that regexp2 inserts never changes a match,
-// so it counts as a plain group; a cut the pattern writes may.
+// so it counts as a plain group; a cut the pattern writes may. A look
+// ahead of more than one character is followed where it ends the pattern.
 func followable(ru *rule) bool {
 	if e := ru.emit; e != nil && e.kind != "token" {
 		return false
 	}
-	return followsExactly(ru)
+	return followsExactly(ru, true)
 }
 
 // followsExactly reports whether the automaton decides each of ru's
-// instructions exactly.
-func followsExactly(ru *rule) bool {
+// instructions exactly. With looks that holds for a look ahead of more than
+// one character that ends the pattern, which newWhole follows.
+func followsExactly(ru *rule, looks bool) bool {
 	if strings.Contains(ru.pattern, "(?>") {
 		return false
 	}
@@ -48,7 +50,7 @@ func followsExactly(ru *rule) bool {
 		case opSame, opMoved:
 			return false
 		case opLook:
-			if lookChar(p, in) == nil {
+			if lookChar(p, in) == nil && !(looks && endsInLook(p, in)) {
 				return false
 			}
 		case opAt:
@@ -56,6 +58,41 @@ func followsExactly(ru *rule) bool {
 			if in.x == atLastLineEnd {
 				return false
 			}
+		}
+	}
+	return true
+}
+
+// endsInLook reports whether in is a look ahead with which a match of p
+// ends, eg the one of \w+(?=\s*\(), and whose body has no look of more
+// than one character itself.
+func endsInLook(p *prog, in *inst) bool {
+	if in.not {
+		return false
+	}
+	ends := map[int]int{}
+	for i := range p.code {
+		if c := &p.code[i]; c.op == opCut {
+			ends[c.y-1] = c.y
+		}
+	}
+	for pc := in.y; ; {
+		c := &p.code[pc]
+		if c.op == opSave || c.op == opCap {
+			pc++
+		} else if c.op == opJmp {
+			pc = c.x
+		} else if y, ok := ends[pc]; ok {
+			pc = y
+		} else if c.op == opMatch {
+			break
+		} else {
+			return false
+		}
+	}
+	for _, pc := range reachFrom(p, in.x) {
+		if c := &p.code[pc]; c.op == opLook && lookChar(p, c) == nil {
+			return false
 		}
 	}
 	return true
@@ -137,16 +174,61 @@ func (d *wstate) settle(follow []bool) {
 	}
 }
 
+// looksOn is a rule's program for newWhole, in which the look a match ends
+// in is an opEnds, so that the threads run through its body. past holds
+// the instructions of the bodies: a thread there has the end of its match
+// behind it. It is nil for a rule without such a look.
+type looksOn struct {
+	past map[int]bool
+}
+
+// lookOn gives p as newWhole runs it, and its looksOn.
+func lookOn(p *prog) (*prog, *looksOn) {
+	var out *prog
+	var l *looksOn
+	for pc := range p.code {
+		in := &p.code[pc]
+		if in.op != opLook || lookChar(p, in) != nil {
+			continue
+		}
+		if out == nil {
+			out = &prog{code: slices.Clone(p.code), groups: p.groups, regs: p.regs}
+			l = &looksOn{past: map[int]bool{}}
+		}
+		out.code[pc] = inst{op: opEnds, x: in.x}
+		for _, k := range reachFrom(p, in.x) {
+			l.past[k] = true
+		}
+	}
+	if out == nil {
+		return p, nil
+	}
+	return out, l
+}
+
 // wstep runs the threads of d in order at a position, where the next
 // character is of class next, or noClass at the end. It gives the threads
-// past the character, and whether a match came about at the position.
-// With groups it also gives, for each thread, the slots of its rule that
-// it set on the way.
-func (b *automatonBuilder) wstep(d *wstate, next int, groups []*grouping) ([]thread, []uint64, bool) {
+// past the character, and whether a match ends at the position: one that
+// came about, or one that will if the look it ends in matches. With groups
+// it also gives, for each thread, the slots of its rule that it set on the
+// way.
+//
+// The runtime keeps one end, the last noted. So a match that ends here
+// must not leave a thread with an earlier end; where it does, clash is the
+// rule of such a look, which cannot be followed, and else it is -1.
+func (b *automatonBuilder) wstep(d *wstate, next int, groups []*grouping) (threads []thread, saved []uint64, ends bool, clash int) {
 	seen := map[thread]bool{}
 	var out []thread
 	var sets []uint64
-	stopped, accept := false, false
+	stopped := false
+	// Whether the thread has no end yet, one noted before or one here.
+	const (
+		open = iota
+		before
+		here
+	)
+	var has [3]bool
+	end := open
 	prevNL, prevWord, prevNone := d.prev&2 != 0, d.prev&4 != 0, d.prev&1 != 0
 	nextNL := b.has(b.nl, next)
 	nextWord := b.has(b.word, next)
@@ -158,6 +240,7 @@ func (b *automatonBuilder) wstep(d *wstate, next int, groups []*grouping) ([]thr
 		seen[t] = true
 		if t.pc() == markPC {
 			out, sets = append(out, t), append(sets, w)
+			has[before] = has[before] || b.follow[t.rule()]
 			stopped = true
 			return
 		}
@@ -168,6 +251,7 @@ func (b *automatonBuilder) wstep(d *wstate, next int, groups []*grouping) ([]thr
 		case opChar:
 			if next != noClass && b.has(b.setAt[t.rule()][pc], next) {
 				out, sets = append(out, t.at(pc+1)), append(sets, w)
+				has[end] = true
 			}
 		case opSplit:
 			walk(t.at(in.x), w)
@@ -189,11 +273,20 @@ func (b *automatonBuilder) wstep(d *wstate, next int, groups []*grouping) ([]thr
 				walk(t.at(y), w)
 				break
 			}
+			// Nothing reads the end of a rule that is not followed.
 			out, sets = append(out, t.at(markPC)), append(sets, w)
-			stopped, accept = true, true
+			stopped = true
+			if end == open && b.follow[t.rule()] {
+				end = here
+			}
+			has[end] = true
 		case opSame:
 			out, sets = append(out, t.at(markPC)), append(sets, w)
-			stopped, accept = true, true
+			stopped = true
+		case opEnds:
+			end = here
+			walk(t.at(in.x), w)
+			end = open
 		case opCut:
 			walk(t.at(in.x), w)
 		case opLook:
@@ -234,9 +327,21 @@ func (b *automatonBuilder) wstep(d *wstate, next int, groups []*grouping) ([]thr
 		}
 	}
 	for _, t := range d.threads {
+		end = open
+		if l := b.looks[t.rule()]; l != nil && t.pc() != markPC && l.past[t.pc()] {
+			end = before
+		}
 		walk(t, 0)
 	}
-	return out, sets, accept
+	clash = -1
+	if has[before] && has[here] {
+		for _, t := range out {
+			if l := b.looks[t.rule()]; l != nil {
+				clash = t.rule()
+			}
+		}
+	}
+	return out, sets, has[here], clash
 }
 
 func (b *automatonBuilder) wneeds(ts []thread) int {
@@ -251,20 +356,36 @@ func (b *automatonBuilder) wneeds(ts []thread) int {
 
 // newWhole builds the automaton of a state's rules that follows the
 // matches of the rules follow marks, or gives nil when it would have more
-// than maxStates states.
+// than maxStates states. It does without the marks of rules it finds it
+// cannot follow.
 func newWhole(rules []*prog, follow []bool) *rt.DFA {
-	d, _ := newWholeGroups(rules, follow, nil)
-	return d
+	follow = slices.Clone(follow)
+	for {
+		d, clash := newWholeGroups(rules, follow, nil)
+		if clash < 0 {
+			return d
+		}
+		follow[clash] = false
+	}
 }
 
 // newWholeGroups is newWhole, and follows the rules that groups holds with
 // their groups. Where two threads of such a rule would need different
-// values of a slot, it gives the rule as clash, which is else -1.
-func newWholeGroups(rules []*prog, follow []bool, groups []*grouping) (dfa *rt.DFA, clash int) {
+// values of a slot, or a look that ends a match a second end, it gives the
+// rule as clash, which is else -1.
+func newWholeGroups(progs []*prog, follow []bool, groups []*grouping) (dfa *rt.DFA, clash int) {
+	rules := slices.Clone(progs)
+	looks := make([]*looksOn, len(rules))
+	for r, p := range progs {
+		if follow[r] {
+			rules[r], looks[r] = lookOn(p)
+		}
+	}
 	b := newBuilder(rules)
 	// A look behind at a set the automaton does not track passes, so its
 	// rule cannot be followed.
 	follow = slices.Clone(follow)
+	b.follow, b.looks = follow, looks
 	for r, p := range rules {
 		for pc := range p.code {
 			in := &p.code[pc]
@@ -321,7 +442,10 @@ func newWholeGroups(rules []*prog, follow []bool, groups []*grouping) (dfa *rt.D
 				if c < b.classes {
 					next = c
 				}
-				ts, sets, acc := b.wstep(d, next, groups)
+				ts, sets, acc, clash := b.wstep(d, next, groups)
+				if clash >= 0 {
+					return nil, clash
+				}
 				nd := &wstate{threads: ts, prev: b.signature(next) & b.wneeds(ts), accept: acc, win: undecided}
 				if groups != nil {
 					if nd.saves, clash = savesOf(ts, sets, groups); clash >= 0 {
@@ -387,6 +511,25 @@ func savesOf(ts []thread, sets []uint64, groups []*grouping) (saves []int, clash
 	return saves, -1
 }
 
+// endsInLooks reports whether p has a look of more than one character.
+func endsInLooks(p *prog) bool {
+	_, l := lookOn(p)
+	return l != nil
+}
+
+// dropLooks takes the marks from the rules that end in a look of more than
+// one character, and reports whether there were any. Without them an
+// automaton has fewer states.
+func dropLooks(progs []*prog, follow []bool) bool {
+	had := false
+	for r, p := range progs {
+		if follow[r] && endsInLooks(p) {
+			follow[r], had = false, true
+		}
+	}
+	return had
+}
+
 // automatonOf builds the automaton of a state's rules: one that follows
 // the matches of the rules it can, where one is followable and it fits,
 // else one that only names the first rule that may match.
@@ -400,6 +543,11 @@ func automatonOf(rules []*rule) *rt.DFA {
 	if slices.Contains(follow, true) {
 		if d := newWhole(progs, follow); d != nil {
 			return d
+		}
+		if dropLooks(progs, follow) && slices.Contains(follow, true) {
+			if d := newWhole(progs, follow); d != nil {
+				return d
+			}
 		}
 	}
 	return newAutomaton(progs)

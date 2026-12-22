@@ -129,7 +129,7 @@ Markdown took 0.22 times its time and Nix 0.29 times. The other 23 languages mov
 
 The automaton named the first rule that may match, and then the rule's matcher read the same characters again to find where its match ends. Now the automaton reads on to that end itself, for each rule that gives one token or none and does nothing an automaton cannot decide exactly. Its threads keep the order in which regexp2 tries them, so a match cuts the threads after it, which a backtracking matcher would never reach. The match that leads when the threads run out is the rule's match, and the loop takes its end without a reset of registers or a matcher.
 
-A rule is followed unless it has a backreference, a look of more than one character, a look behind at a set past the 24 the automaton tracks, `\Z`, a check for an empty round of a loop or an atomic group the pattern writes. The atomic groups regexp2 adds itself count as plain groups: compiled that way, all of the 13,965 but the 80 written ones, TestRules found no rule that differs from regexp2 at 8.58 million positions, and the samples and the cross check gave the same tokens. A rule that gives several tokens still runs its matcher, since the automaton gives where the match ends, not where its groups do.
+A rule is followed unless it has a backreference, a look of more than one character that does not end its pattern, a look behind at a set past the 24 the automaton tracks, `\Z`, a check for an empty round of a loop or an atomic group the pattern writes. The atomic groups regexp2 adds itself count as plain groups: compiled that way, all of the 13,965 but the 80 written ones, TestRules found no rule that differs from regexp2 at 8.58 million positions, and the samples and the cross check gave the same tokens. A rule that gives several tokens still runs its matcher, since the automaton gives where the match ends, not where its groups do.
 
 Two things kept the first try from gaining everywhere. The runs of one character ask the automaton, at each character, only which rule comes first, and that answer comes before the end of the match; each state now notes the rule it names, and `Run` stops there as before. And a long token, eg the text between XML's tags, went through a table lookup at each character where the matcher had a plain loop. A state that leads back to itself on a set of ASCII bytes now skips them in a loop of its own, which `rt` finds in the tables at the automaton's first use.
 
@@ -311,6 +311,14 @@ The form tried on 2026-12-19, under "Groups from the automaton, not kept", copie
 
 This was timed against the code before it, in three rounds. The C took 0.966 of the time, from 0.455 for HTML to 1.01 for JavaScript and Python, at a spread of 0.8%; YAML took 0.742. Go took 0.974, from 0.681 for HTML to 1.01 for XML, at a spread of 1.7%. The C's program text grew by 1% and the Go binary by 3%.
 
+### Matches that end in a look ahead
+
+chroma's rule for a C function name, `\b[A-Za-z_]\w*(?=\s*\()`, ends in a look of more than one character, which the automaton could not follow. Now its threads run on through the body of such a look, with the end of the match noted where the look begins. The runtime keeps one end, so a rule where two ends could wait for their looks at once is only named, as before.
+
+Only rules that give one token or none are followed so; a bygroups rule with such a look keeps its matcher. An automaton that would pass its cap of states is built again without the looks.
+
+This was timed on top of 0672754, in three rounds. It gains nothing at the median, 0.998 in the C and 1.000 in Go, but the language C took 0.726 of the time in the C and 0.796 in Go, and the language Go 0.947 and 0.960. No language took more than 1.014 in the C or 1.025 in Go, at spreads of 0.8% and 1.7%. It is kept since C is a common language and nothing gets slower beyond the spread.
+
 ### Tried and not kept
 
 Each was timed on the C, in three rounds with a median spread of 0.7% to 0.9%, against the code before the automaton went on by itself.
@@ -319,10 +327,9 @@ Each was timed on the C, in three rounds with a median spread of 0.7% to 0.9%, a
 |---|---|---|---|
 | A full row of next states for every state of an automaton in tables | 1.302 | 0.954 CSS | 1.688 JSON |
 | The same only for automata above the C's cap of 1,000 states | 1.000 | 0.878 CSS | 1.010 Kotlin |
-| Matches through a look ahead at their end | 1.002 | 0.737 C | 1.010 C# |
-| That and matches of nothing on the short way | 1.010 | 0.735 C | 1.041 JSON |
+| Matches of nothing on the short way, with matches through a look ahead | 1.010 | 0.735 C | 1.041 JSON |
 
-The first ran every automaton from its tables, so its figure is what code saves over full tables. The second gained only for CSS and added 1.2 MB to the 15.9 MB of program text. The third let the automaton follow a rule that ends in a look ahead. In Go it took 0.997 at the median and 0.804 for the language C, whose rule for function names ends in one. The language Go took 0.952 in the C, and the rest moved within 3%, so it gains nothing at the median. Timed again on top of 0672754 it took 0.998 in the C, with 0.726 for the language C and 0.947 for Go, and 1.000 in Go, with 0.796 for the language C. No language took more than 1.025.
+The first ran every automaton from its tables, so its figure is what code saves over full tables. The second gained only for CSS and added 1.2 MB to the 15.9 MB of program text. The third was timed together with the look ahead of the section above, which alone took 1.002 there.
 
 Building with gcc's profile feedback took 0.937, from 0.894 for HTML to 0.972 for XML. That is a bound and not a result, since gcc trained on the same texts it was timed on. It shows about how much a better order of the same code can give.
 

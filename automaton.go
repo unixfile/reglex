@@ -65,6 +65,9 @@ type automatonBuilder struct {
 	nl     int   // the index of the set of \n
 	behind []int // the sets of the one-character looks behind
 
+	follow []bool     // for each rule, in newWhole
+	looks  []*looksOn // for each rule, in newWhole
+
 	classes int
 	in      [][]bool // in[set][class]
 	ascii   [128]int
@@ -161,9 +164,12 @@ func newBuilder(rules []*prog) *automatonBuilder {
 
 // reachAll lists the instructions a run from 0 can come to, with the
 // bodies of cuts and of looks of one character.
-func reachAll(p *prog) []int {
+func reachAll(p *prog) []int { return reachFrom(p, 0) }
+
+// reachFrom lists those a run from pc from can come to.
+func reachFrom(p *prog, from int) []int {
 	seen := map[int]bool{}
-	stack := []int{0}
+	stack := []int{from}
 	for len(stack) > 0 {
 		pc := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
@@ -175,7 +181,7 @@ func reachAll(p *prog) []int {
 		switch in.op {
 		case opSplit:
 			stack = append(stack, in.x, in.y)
-		case opJmp:
+		case opJmp, opEnds:
 			stack = append(stack, in.x)
 		case opMatch, opSame:
 		case opMoved:
@@ -415,7 +421,7 @@ func (b *automatonBuilder) need(t thread) int {
 		case opSplit:
 			walk(in.x)
 			walk(in.y)
-		case opJmp:
+		case opJmp, opEnds:
 			walk(in.x)
 		case opSave, opCap:
 			walk(pc + 1)

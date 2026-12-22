@@ -12,8 +12,10 @@ import (
 )
 
 // The loop goes from one whole match straight on to the next, over pushes,
-// pops and rules that give no token, and leaves the rest to the long way:
-// a pop of the last state or of two, a rule of groups, a match of nothing.
+// pops, rules that give no token and matches of nothing that move the
+// stack, and leaves the rest to the long way: a pop of the last state or of
+// two, a rule of groups. Matches of nothing that never end, in one state or
+// between two, by the short way or both, stop where chroma stops them.
 func TestSteps(t *testing.T) {
 	const x = `<lexer><config><name>T</name></config><rules>
 <state name="root">
@@ -25,6 +27,33 @@ func TestSteps(t *testing.T) {
 <rule pattern="!"/>
 <rule pattern="(@)([a-z])"><bygroups><token type="Keyword"/><token type="NameVariable"/></bygroups></rule>
 <rule pattern="=(?=\()"><token type="Operator"/><push state="empty"/></rule>
+<rule pattern="#"><token type="Operator"/><push state="spin"/></rule>
+<rule pattern="%"><token type="Operator"/><push state="there"/></rule>
+<rule pattern="~"><token type="Operator"/><push state="far"/></rule>
+<rule pattern="&amp;"><token type="Operator"/><push state="still"/></rule>
+</state>
+<state name="spin">
+<rule pattern="a"><token type="Name"/><pop depth="1"/></rule>
+<rule pattern=""><push/></rule>
+</state>
+<state name="there">
+<rule pattern="b"><token type="Name"/><pop depth="1"/></rule>
+<rule pattern=""><push state="back"/></rule>
+</state>
+<state name="back">
+<rule pattern="b"><token type="Comment"/></rule>
+<rule pattern=""><pop depth="1"/></rule>
+</state>
+<state name="far">
+<rule pattern="b"><token type="Name"/></rule>
+<rule pattern=""><push state="groups"/></rule>
+</state>
+<state name="groups">
+<rule pattern="(b)(1*)"><bygroups><token type="Comment"/><token type="LiteralNumber"/></bygroups></rule>
+<rule pattern="()"><bygroups><token type="Name"/></bygroups><pop depth="1"/></rule>
+</state>
+<state name="still">
+<rule pattern="a*"><token type="Name"/></rule>
 </state>
 <state name="in">
 <rule pattern="\("><token type="Punctuation"/><push/></rule>
@@ -49,8 +78,12 @@ func TestSteps(t *testing.T) {
 	mine := l.runtime(vm)
 	r := rand.New(rand.NewPCG(3, 4))
 	const alphabet = "ab1()[]!@= é\n"
-	runes := []rune(alphabet)
-	for range 5000 {
+	for i := range 5000 {
+		runes := []rune(alphabet)
+		if i%20 == 0 {
+			// These lead to matches of nothing that take chroma 1,000 rounds.
+			runes = append(runes, '#', '%', '~', '&', 'b', 'b')
+		}
 		var b strings.Builder
 		for range r.IntN(30) {
 			b.WriteRune(runes[r.IntN(len(runes))])
