@@ -185,3 +185,106 @@ func TestCCommandCodeStates(t *testing.T) {
 		}
 	}
 }
+
+// TestCCommandLangs checks that --lang writes the lexers named and those
+// they call, and nothing when a name is unknown. ERB delegates to HTML,
+// which calls CSS and JavaScript.
+func TestCCommandLangs(t *testing.T) {
+	files := map[string]string{"bad.xml": "<lexer>"}
+	for _, f := range []string{"abap", "abnf", "c#", "css", "erb", "html", "javascript", "json", "rpm_spec", "ruby"} {
+		files[f+".xml"] = f + ".xml"
+	}
+	dir := xmlDir(t, files)
+	runtime := []string{"all.c", "reglex.h", "rt.c", "tables.c"}
+	for _, tc := range []struct {
+		langs, want []string
+	}{
+		{[]string{"ABNF"}, []string{"abnf.c"}},
+		{[]string{"c#"}, []string{"c_.c"}},
+		{[]string{"csharp"}, []string{"c_.c"}},
+		{[]string{"json.xml", "abap", "ABAP"}, []string{"abap.c", "json.c"}},
+		{[]string{"ERB"}, []string{"css.c", "erb.c", "html.c", "javascript.c", "ruby.c"}},
+	} {
+		out := filepath.Join(t.TempDir(), "c")
+		if code := cAll(dir, out, 0, tc.langs...); code != 0 {
+			t.Errorf("%v: errno %d", tc.langs, code)
+			continue
+		}
+		want := slices.Sorted(slices.Values(append(slices.Clone(runtime), tc.want...)))
+		if got := names(t, out); !slices.Equal(got, want) {
+			t.Errorf("%v: got %v, want %v", tc.langs, got, want)
+		}
+		all, _ := os.ReadFile(filepath.Join(out, "all.c"))
+		if n := bytes.Count(all, []byte("\t&rx_lexer_")); n != len(tc.want) {
+			t.Errorf("%v: all.c lists %d lexers, want %d", tc.langs, n, len(tc.want))
+		}
+	}
+	out := filepath.Join(t.TempDir(), "c")
+	if code := cAll(dir, out, 0, "ABNF", "nonesuch"); code != syscall.ENOENT {
+		t.Errorf("an unknown name: errno %d, want ENOENT", code)
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Error("an unknown name made OUT")
+	}
+	if code := cAll(dir, out, 0, "bad"); code != syscall.EINVAL {
+		t.Errorf("a file that does not translate: errno %d, want EINVAL", code)
+	}
+}
+
+// TestCCallNames checks that the C alone, with no resolver, finds a lexer
+// that a call names by another case or an alias: HTML calls JavaScript by
+// "Javascript", and Markdown a code block's lexer by its text.
+func TestCCallNames(t *testing.T) {
+	cc, err := exec.LookPath("cc")
+	if err != nil {
+		t.Skip("no cc")
+	}
+	out := filepath.Join(t.TempDir(), "c")
+	if code := cAll(chromaXML(t), out, 0, "HTML", "Markdown", "JSON"); code != 0 {
+		t.Fatalf("errno %d", code)
+	}
+	main := filepath.Join(t.TempDir(), "main.c")
+	os.WriteFile(main, []byte(`#include "reglex.h"
+#include <stdio.h>
+
+/* numbers counts the number tokens of text, which only the called lexer
+   gives. */
+static int numbers(const char *name, const char *s) {
+	int32_t text[128], n = 0;
+	for (; s[n]; n++)
+		text[n] = s[n];
+	rx_run r = {0};
+	if (rx_tokens(&r, rx_find_lexer(name), text, n, 0) != 0) {
+		printf("%s: %s\n", name, r.trouble);
+		return -1;
+	}
+	int count = 0;
+	for (int32_t i = 0; i < r.out.n; i++)
+		count += r.out.t[i].type / 100 == 32;
+	rx_run_free(&r);
+	return count;
+}
+
+int main(void) {
+	int html = numbers("html", "<script>let x = 1</script>\n");
+	int md = numbers("md", "`+"```JSON\\n[1, 2]\\n```\\n"+`");
+	printf("%d %d\n", html, md);
+	return 0;
+}
+`), 0o644)
+	src, err := filepath.Glob(filepath.Join(out, "*.c"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(t.TempDir(), "main")
+	if b, err := exec.Command(cc, append([]string{"-std=c11", "-w", "-I", out, main, "-o", bin}, src...)...).CombinedOutput(); err != nil {
+		t.Fatalf("cc: %v\n%s", err, b)
+	}
+	b, err := exec.Command(bin).CombinedOutput()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.TrimSpace(string(b)); got != "1 2" {
+		t.Errorf("numbers in HTML's script and Markdown's JSON: got %s, want 1 2", got)
+	}
+}

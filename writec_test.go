@@ -34,20 +34,20 @@ func TestWriteC(t *testing.T) {
 	}
 	pairs, _ := load()
 	var mu sync.Mutex
-	var idents []string
+	var written []cEntry
 	sources := []string{"tables.c", "all.c", "rt.c"}
 	each(pairs, func(p *pair) {
-		id, err := writeCLexer(dir, p.file, p.mine, codeStates)
+		e, err := writeCLexer(dir, p.file, p.mine, codeStates)
 		if err != nil {
 			t.Errorf("%s: %v", p.file, err)
 			return
 		}
 		mu.Lock()
-		idents = append(idents, id)
+		written = append(written, e)
 		sources = append(sources, cName(p.file)+".c")
 		mu.Unlock()
 	})
-	if err := writeCRuntime(dir, idents); err != nil {
+	if err := writeCRuntime(dir, written); err != nil {
 		t.Fatal(err)
 	}
 	cc := os.Getenv("CC")
@@ -78,5 +78,5 @@ func TestWriteC(t *testing.T) {
 	if out, err := exec.Command("ar", append([]string{"rcs", lib}, objs...)...).CombinedOutput(); err != nil {
 		t.Fatalf("ar: %v\n%s", err, out)
 	}
-	fmt.Printf("%d lexers as C in %s\n", len(idents), dir)
+	fmt.Printf("%d lexers as C in %s\n", len(written), dir)
 }

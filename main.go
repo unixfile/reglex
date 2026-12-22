@@ -24,7 +24,7 @@ const usage = `Usage:
   reglex [-C DIR] < FILE
   reglex gen [-C DIR] [--package=NAME] < FILE
   reglex dump [-C DIR] [--] OUT
-  reglex c [-C DIR] [--code-states=N] [--] OUT
+  reglex c [-C DIR] [--code-states=N] [--lang=NAME]... [--] OUT
   reglex -h | --help
   reglex -V | --version
 
@@ -41,6 +41,8 @@ Options:
   --code-states=N  Write automata of at most N states as C code, 0 none
                    and max all; the more, the longer the C takes to
                    build [default: 1000].
+  --lang=NAME      Write only this lexer, by its name, alias or XML file,
+                   and the lexers it calls by name; repeat for more.
   -h --help        Show this screen.
   -V --version     Show where and from which commit reglex was built.
 `
@@ -49,6 +51,7 @@ Options:
 type args struct {
 	cmd, dir, pkg, out string
 	codeStates         int
+	langs              []string
 	help, version      bool
 }
 
@@ -65,7 +68,7 @@ func parseArgs(argv []string) (args, error) {
 		case w == "--":
 			words = append(words, argv[i+1:]...)
 			i = len(argv)
-		case w == "-C" || name == "--package" || name == "--code-states":
+		case w == "-C" || name == "--package" || name == "--code-states" || name == "--lang":
 			if !eq {
 				if i+1 == len(argv) {
 					return a, fmt.Errorf("%s needs a value", name)
@@ -78,6 +81,11 @@ func parseArgs(argv []string) (args, error) {
 				a.dir = value
 			case "--package":
 				a.pkg, pkgSet = value, true
+			case "--lang":
+				if value == "" {
+					return a, errors.New("--lang needs a name")
+				}
+				a.langs = append(a.langs, value)
 			default:
 				n, err := parseCodeStates(value)
 				if err != nil {
@@ -116,6 +124,8 @@ func parseArgs(argv []string) (args, error) {
 		return a, errors.New("--package names the Go package, which only gen writes")
 	case statesSet && a.cmd != "c":
 		return a, errors.New("--code-states caps the C, which only c writes")
+	case a.langs != nil && a.cmd != "c":
+		return a, errors.New("--lang names a lexer for c, the only command that takes it")
 	case a.dir == "":
 		return a, errors.New("-C needs a directory")
 	case a.pkg == "":
@@ -186,7 +196,7 @@ func main() {
 	if a.cmd == "dump" || a.cmd == "c" {
 		all := dumpAll
 		if a.cmd == "c" {
-			all = func(dir, out string) syscall.Errno { return cAll(dir, out, a.codeStates) }
+			all = func(dir, out string) syscall.Errno { return cAll(dir, out, a.codeStates, a.langs...) }
 		}
 		if code := all(a.dir, a.out); code != 0 {
 			os.Exit(int(code))
@@ -216,7 +226,10 @@ func main() {
 
 // dumpAll writes the listing of every XML file in dir under out.
 func dumpAll(dir, out string) syscall.Errno {
-	files, code := xmlFiles(dir, out)
+	files, code := xmlFiles(dir)
+	if code == 0 {
+		code = makeDir(out)
+	}
 	if code != 0 {
 		return code
 	}
@@ -230,9 +243,16 @@ func dumpAll(dir, out string) syscall.Errno {
 // its tables and the registry of the lexers written. Two files of one C
 // name, or of the name of a runtime file, are trouble, and the first in
 // order is written. Automata of at most codeStates states are written as
-// code.
-func cAll(dir, out string, codeStates int) syscall.Errno {
-	files, code := xmlFiles(dir, out)
+// code. With langs, only their files are written and those they call.
+func cAll(dir, out string, codeStates int, langs ...string) syscall.Errno {
+	imp := dirImporter(dir)
+	files, code := xmlFiles(dir)
+	if code == 0 && len(langs) > 0 {
+		files, code = withCalls(files, langs, imp)
+	}
+	if code == 0 {
+		code = makeDir(out)
+	}
 	if code != 0 {
 		return code
 	}
@@ -252,26 +272,25 @@ func cAll(dir, out string, codeStates int) syscall.Errno {
 			admitted = append(admitted, f)
 		}
 	}
-	imp := dirImporter(dir)
 	var mu sync.Mutex
-	var idents []string
+	var written []cEntry
 	if c := eachFile(admitted, func(file string) (syscall.Errno, error) {
 		l, errno, err := readLexerFile(file, imp)
 		if err != nil {
 			return errno, err
 		}
-		id, err := writeCLexer(out, strings.TrimSuffix(filepath.Base(file), ".xml"), l, codeStates)
+		e, err := writeCLexer(out, strings.TrimSuffix(filepath.Base(file), ".xml"), l, codeStates)
 		if err != nil {
 			return errnoOf(err), err
 		}
 		mu.Lock()
-		idents = append(idents, id)
+		written = append(written, e)
 		mu.Unlock()
 		return 0, nil
 	}); c != 0 {
 		code = c
 	}
-	if err := writeCRuntime(out, idents); err != nil {
+	if err := writeCRuntime(out, written); err != nil {
 		report(errnoOf(err), "%v", err)
 		return errnoOf(err)
 	}
@@ -300,9 +319,9 @@ func report(errno syscall.Errno, format string, a ...any) {
 	fmt.Fprintf(os.Stderr, "E%d: %s\n", errno, fmt.Sprintf(format, a...))
 }
 
-// xmlFiles gives the XML files in dir, in order, after it makes out. It
-// reports trouble and gives its errno.
-func xmlFiles(dir, out string) ([]string, syscall.Errno) {
+// xmlFiles gives the XML files in dir, in order. It reports trouble and
+// gives its errno.
+func xmlFiles(dir string) ([]string, syscall.Errno) {
 	files, err := filepath.Glob(filepath.Join(dir, "*.xml"))
 	if err != nil {
 		report(syscall.EINVAL, "%v", err)
@@ -312,11 +331,17 @@ func xmlFiles(dir, out string) ([]string, syscall.Errno) {
 		report(syscall.ENOENT, "no XML files in %s", dir)
 		return nil, syscall.ENOENT
 	}
+	return files, 0
+}
+
+// makeDir makes the directory out, and reports trouble and gives its
+// errno.
+func makeDir(out string) syscall.Errno {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		report(errnoOf(err), "%v", err)
-		return nil, errnoOf(err)
+		return errnoOf(err)
 	}
-	return files, 0
+	return 0
 }
 
 // eachFile runs one on every file, on all threads. A file one fails on is

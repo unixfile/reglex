@@ -24,7 +24,7 @@ Usage:
   reglex [-C DIR] < FILE
   reglex gen [-C DIR] [--package=NAME] < FILE
   reglex dump [-C DIR] [--] OUT
-  reglex c [-C DIR] [--code-states=N] [--] OUT
+  reglex c [-C DIR] [--code-states=N] [--lang=NAME]... [--] OUT
   reglex -h | --help
   reglex -V | --version
 
@@ -41,6 +41,8 @@ Options:
   --code-states=N  Write automata of at most N states as C code, 0 none
                    and max all; the more, the longer the C takes to
                    build [default: 1000].
+  --lang=NAME      Write only this lexer, by its name, alias or XML file,
+                   and the lexers it calls by name; repeat for more.
   -h --help        Show this screen.
   -V --version     Show where and from which commit reglex was built.
 ```
@@ -60,7 +62,7 @@ The first prints a lexer's instructions, and the second writes it as Go, for a p
 
 The third writes the instructions of every XML file in `DIR` to `dump/NAME.rlx`, which `.gitignore` keeps out of git. A change in chroma or in reglex shows as a `diff -r` of two dumps. All 320 take 8 s and 31 MB.
 
-The fourth writes every lexer as C to `OUT`, with a runtime in C, so `OUT` builds with a C compiler alone; [doc/c.md](doc/c.md) says how.
+The fourth writes every lexer as C to `OUT`, or with `--lang=NAME` one and those it calls, with a runtime in C, so `OUT` builds with a C compiler alone; [doc/c.md](doc/c.md) says how.
 
 The fifth compares the instructions with chroma. On 2026-12-18 it took 379 s on the 8 performance threads of a Core Ultra 5 125H. The last times them against chroma. To time them on a directory of files, one per language, name it, eg `testdata/bench`, which holds 25 files from published projects, listed with their commits and licences in `testdata/bench/SOURCES`; with the tag `gen` the generated Go is timed too:
 

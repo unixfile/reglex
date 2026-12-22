@@ -309,11 +309,35 @@ int rx_match(const rx_rule *ru, const int32_t *text, int32_t n, int32_t pos, int
 	return ok;
 }
 
-const rx_lexer *rx_find_lexer(const char *name) {
-	for (int32_t i = 0; i < rx_nlexers; i++)
-		if (strcmp(rx_lexers[i]->name, name) == 0)
-			return rx_lexers[i];
+/* find_name gives the lexer rx_names has for the n bytes at name, in lower
+   case when low is set, or NULL. */
+static const rx_lexer *find_name(const char *name, size_t n, int low) {
+	int32_t lo = 0, hi = rx_nnames;
+	while (lo < hi) {
+		int32_t mid = (int32_t)((uint32_t)(lo + hi) >> 1);
+		const char *at = rx_names[mid].name;
+		int d = 0;
+		/* The NUL at the end is compared too. */
+		for (size_t i = 0; i <= n && d == 0; i++) {
+			unsigned char c = (unsigned char)name[i];
+			if (low && c >= 'A' && c <= 'Z')
+				c = (unsigned char)(c + ('a' - 'A'));
+			d = (int)c - (int)(unsigned char)at[i];
+		}
+		if (d == 0)
+			return rx_names[mid].lexer;
+		if (d < 0)
+			hi = mid;
+		else
+			lo = mid + 1;
+	}
 	return NULL;
+}
+
+const rx_lexer *rx_find_lexer(const char *name) {
+	size_t n = strlen(name);
+	const rx_lexer *l = find_name(name, n, 0);
+	return l ? l : find_name(name, n, 1);
 }
 
 /* The loop of states. */

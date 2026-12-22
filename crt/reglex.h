@@ -346,6 +346,17 @@ int rx_match(const rx_rule *ru, const int32_t *text, int32_t n, int32_t pos, int
 /* The lexers reglex wrote, by name. */
 extern const rx_lexer *const rx_lexers[];
 extern const int32_t rx_nlexers;
+
+/* A name or alias a lexer goes by; rx_names is sorted by name. */
+typedef struct rx_name {
+	const char *name;
+	const rx_lexer *lexer;
+} rx_name;
+extern const rx_name rx_names[];
+extern const int32_t rx_nnames;
+
+/* rx_find_lexer gives the lexer of a name or alias, as it is or else in
+   lower case, or NULL. */
 const rx_lexer *rx_find_lexer(const char *name);
 
 /* Tables reglex writes from Go's: token types, \w and lower case. */

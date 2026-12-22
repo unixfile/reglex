@@ -21,6 +21,7 @@ import (
 // lexer is one of chroma's XML files with its rules compiled.
 type lexer struct {
 	name     string
+	aliases  []string
 	delegate string // the lexer that lexes this one's Other tokens
 	ensureNL bool
 	states   map[string][]*rule
@@ -282,8 +283,15 @@ func readLexer(r io.Reader, imp importer) (*lexer, error) {
 	if flags != "" {
 		flags = "(?" + flags + ")"
 	}
+	var aliases []string
+	for i := range conf.Kids {
+		if k := &conf.Kids[i]; k.XMLName.Local == "alias" {
+			aliases = append(aliases, k.Text)
+		}
+	}
 	l := &lexer{
 		name:     conf.kid("name").Text,
+		aliases:  aliases,
 		delegate: strings.TrimSpace(conf.kid("delegate").Text),
 		ensureNL: conf.flag("ensure_nl"),
 	}
