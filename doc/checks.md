@@ -68,5 +68,7 @@ On 2026-12-22, 266 of the 320 languages had files, among them 68 of the 73 witho
 | generated Go | 40 | 4,066 | 22 MB | 0 |
 | C | 40 | 4,066 | 22 MB | 0 |
 | instructions | 600 | 29,770 | 171 MB | 0 |
+| generated Go | 600 | 29,770 | 171 MB | 0 |
+| C | 600 | 29,770 | 171 MB | 0 |
 
 The 40-file run took 54 s for the instructions on 10 threads of a Core Ultra 5 125H, the 600-file run 120 s.

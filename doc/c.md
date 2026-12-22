@@ -62,6 +62,15 @@ All 320 lexers take 217 s to build on 14 threads of a Core Ultra 5 125H, one fil
 
 On 2026-12-22 each of chroma's 729 samples went through each of the 320 lexers in this build, 233,280 texts, and nothing faulted. 25 lexers that delegate, call others or have large automata ran the same samples under Clang's memory sanitizer, which finds reads of memory never written, without a fault.
 
+The same day the fuzzers ran 35 minutes with calls found by alias, after 17 and 12 minutes before that. No input crashed, ran out of memory or took over 20 s. The coverage is what libFuzzer counts at the end, edges of the code reached.
+
+| Build | Processes | Texts, 35 minutes | Texts before | Edges |
+|---|---|---|---|---|
+| all 320 lexers, automata as tables | 5 | 848,565 | 583,858 | 116,360 |
+| 27 lexers, automata of at most 1,000 states as code, `RX_SIMD` | 4 | 1,309,370 | 518,713 | 78,396 |
+
+The first build has 2,254,860 edges, so the fuzzer reached 5% of them: most lexers saw a few thousand texts. A longer run may find more.
+
 ## Against chroma v3.1.1, 2026-12-18
 
 The four checks run on the C lexers with the tag `c`. No output differs from chroma.
