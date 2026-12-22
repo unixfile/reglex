@@ -28,7 +28,7 @@ type corpusSource struct {
 	names string // the directory whose subdirectories name languages, or ""
 }
 
-func corpusSources(t *testing.T) []corpusSource {
+func corpusSources(t testing.TB) []corpusSource {
 	f, err := os.Open("testdata/corpus/SOURCES")
 	if err != nil {
 		t.Fatal(err)
@@ -70,35 +70,23 @@ func corpusLexer(s corpusSource, rel string) chroma.Lexer {
 	return lexers.Get(lang)
 }
 
-// TestCorpus compares each language with chroma on files of real
-// projects, which testdata/corpus/fetch.sh fetches into the directory
-// REGLEX_CORPUS names. It takes at most REGLEX_CORPUS_FILES files of a
-// language, by default 40, spread over the projects by a hash of their
-// paths, so every run takes the same.
-func TestCorpus(t *testing.T) {
-	dir := os.Getenv("REGLEX_CORPUS")
-	if dir == "" {
-		t.Skip("REGLEX_CORPUS names no directory")
-	}
-	limit := 40
-	if v := os.Getenv("REGLEX_CORPUS_FILES"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 {
-			t.Fatalf("REGLEX_CORPUS_FILES: %q is no positive number", v)
-		}
-		limit = n
-	}
-	pairs, _ := load()
+// corpusFile is a file of a project, for a language.
+type corpusFile struct {
+	path string
+	hash uint64
+}
+
+// corpusFiles gives each language's files in dir, which
+// testdata/corpus/fetch.sh fetches the projects into, in the order of a
+// hash of their paths, so every run takes the same and they are spread
+// over the projects. It counts the files longer than corpusMaxBytes,
+// which it leaves out.
+func corpusFiles(t testing.TB, dir string, pairs []*pair) (files map[*pair][]corpusFile, large int) {
 	byName := map[string]*pair{}
 	for _, p := range pairs {
 		byName[p.mine.name] = p
 	}
-	type file struct {
-		path string
-		hash uint64
-	}
-	files := map[*pair][]file{}
-	large := 0
+	files = map[*pair][]corpusFile{}
 	for _, s := range corpusSources(t) {
 		root := filepath.Join(dir, strings.ReplaceAll(s.repo, "/", "_"))
 		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -122,45 +110,83 @@ func TestCorpus(t *testing.T) {
 			}
 			h := fnv.New64a()
 			fmt.Fprintf(h, "%s/%s", s.repo, rel)
-			files[p] = append(files[p], file{path, h.Sum64()})
+			files[p] = append(files[p], corpusFile{path, h.Sum64()})
 			return nil
 		})
 		if err != nil {
 			t.Fatalf("%s: %v", s.repo, err)
 		}
 	}
-	var jobs []job
-	var none []string
-	seen := map[string]bool{}
-	notText := 0
-	for _, p := range pairs {
-		fs := files[p]
-		slices.SortFunc(fs, func(a, b file) int {
+	for _, fs := range files {
+		slices.SortFunc(fs, func(a, b corpusFile) int {
 			return cmp.Or(cmp.Compare(a.hash, b.hash), cmp.Compare(a.path, b.path))
 		})
-		n := 0
-		for _, f := range fs {
-			if n == limit {
-				break
-			}
-			b, err := os.ReadFile(f.path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !utf8.Valid(b) {
-				notText++
-				continue
-			}
-			key := p.file + "\x00" + string(b)
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			rel, _ := filepath.Rel(dir, f.path)
-			jobs = append(jobs, job{p, sample{rel, string(b)}})
-			n++
+	}
+	return files, large
+}
+
+// corpusTexts gives the texts of files, in order, without those that are
+// not UTF-8 or that came before, until enough holds of the texts so far.
+// It counts the files that are not UTF-8.
+func corpusTexts(t testing.TB, dir string, files []corpusFile, enough func([]sample) bool) (out []sample, notText int) {
+	seen := map[string]bool{}
+	for _, f := range files {
+		if enough(out) {
+			break
 		}
-		if n == 0 {
+		b, err := os.ReadFile(f.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !utf8.Valid(b) {
+			notText++
+			continue
+		}
+		if seen[string(b)] {
+			continue
+		}
+		seen[string(b)] = true
+		rel, _ := filepath.Rel(dir, f.path)
+		out = append(out, sample{rel, string(b)})
+	}
+	return out, notText
+}
+
+// envCount gives the number the environment variable name holds, or def.
+func envCount(t testing.TB, name string, def int) int {
+	v := os.Getenv(name)
+	if v == "" {
+		return def
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 {
+		t.Fatalf("%s: %q is no positive number", name, v)
+	}
+	return n
+}
+
+// TestCorpus compares each language with chroma on files of real
+// projects, which testdata/corpus/fetch.sh fetches into the directory
+// REGLEX_CORPUS names. It takes at most REGLEX_CORPUS_FILES files of a
+// language, by default 40.
+func TestCorpus(t *testing.T) {
+	dir := os.Getenv("REGLEX_CORPUS")
+	if dir == "" {
+		t.Skip("REGLEX_CORPUS names no directory")
+	}
+	limit := envCount(t, "REGLEX_CORPUS_FILES", 40)
+	pairs, _ := load()
+	files, large := corpusFiles(t, dir, pairs)
+	var jobs []job
+	var none []string
+	notText := 0
+	for _, p := range pairs {
+		texts, bad := corpusTexts(t, dir, files[p], func(s []sample) bool { return len(s) == limit })
+		notText += bad
+		for _, s := range texts {
+			jobs = append(jobs, job{p, s})
+		}
+		if len(texts) == 0 {
 			none = append(none, p.file)
 		}
 	}
