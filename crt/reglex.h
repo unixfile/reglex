@@ -16,6 +16,11 @@
 #define RX_MAX_STEPS 5000000
 /* Steps a match takes before rx_seen keeps count. */
 #define RX_MEMO_AFTER 10000
+/* Calls to a lexer inside each other by default, each some 600 bytes of
+   the C stack. */
+#define RX_MAX_DEPTH 1000
+/* The longest text rx_tokens takes, so that positions fit in int32_t. */
+#define RX_MAX_TEXT (1 << 30)
 
 /* A set of characters: a bitmap of ASCII and sorted pairs of first and
    last for the rest. */
@@ -213,12 +218,10 @@ typedef struct rx_dfa {
 	rx_dfafn code; /* NULL, or the automaton as code */
 } rx_dfa;
 
-/* rx_dfa_class gives the class of character c, -1 for the end. */
+/* rx_dfa_class gives the class of character c. */
 static inline uint16_t rx_dfa_class(const rx_dfa *d, int32_t c) {
 	if ((uint32_t)c < 128)
 		return d->ascii[c];
-	if (c < 0)
-		return d->end;
 	int32_t lo = 0, hi = d->nranges / 2;
 	while (lo < hi) {
 		int32_t mid = (int32_t)((uint32_t)(lo + hi) >> 1);
@@ -310,13 +313,18 @@ typedef struct rx_run {
 	int32_t nbufs, capbufs;
 	rx_slow *slow;
 	int32_t nslow, capslow;
-	const char *trouble; /* where chroma panics, eg "no such lexer" */
+	const char *trouble; /* where chroma panics, eg "no such lexer", or a bound of the C */
 	rx_toks out;
+	int32_t maxdepth; /* calls inside each other, RX_MAX_DEPTH when 0 */
+	int32_t depth;
 } rx_run;
 
 /* rx_tokens lexes text from the root state, through the delegate when the
-   lexer names one, into r->out. It returns 0, or -1 with r->trouble set.
-   r keeps a pointer to text until rx_run_free. */
+   lexer names one, into r->out. It returns 0, or -1 with r->trouble set,
+   eg on a text longer than RX_MAX_TEXT or calls deeper than r->maxdepth.
+   r keeps a pointer to text until rx_run_free, which readies r for
+   another text. text may be NULL when n is 0. A number that is no code
+   point is safe, but its tokens depend on the build. */
 int rx_tokens(rx_run *r, const rx_lexer *l, const int32_t *text, int32_t n, int nested);
 void rx_run_free(rx_run *r);
 

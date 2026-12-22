@@ -12,6 +12,8 @@
 #define MAX_STUCK 1000
 
 static void *grow(void *p, int32_t *cap, size_t size) {
+	if (*cap > INT32_MAX / 2)
+		abort();
 	int32_t c = *cap ? 2 * *cap : 16;
 	p = realloc(p, (size_t)c * size);
 	if (!p)
@@ -354,7 +356,8 @@ void rx_add_values(rx_run *r, rx_toks *out, int32_t ntok, const int32_t *types, 
 	for (int32_t i = 0; i < ntok; i++)
 		total += lens[i];
 	int32_t *t = new_text(total);
-	memcpy(t, text, (size_t)total * sizeof *t);
+	if (total > 0)
+		memcpy(t, text, (size_t)total * sizeof *t);
 	int32_t buf = add_buf(r, t, total, 1), at = 0;
 	for (int32_t i = 0; i < ntok; i++) {
 		tok(out, types[i], buf, at, at + lens[i]);
@@ -362,7 +365,7 @@ void rx_add_values(rx_run *r, rx_toks *out, int32_t ntok, const int32_t *types, 
 	}
 }
 
-static int utf8_len(int32_t c) {
+static int utf8_len(uint32_t c) {
 	if (c < 0x80)
 		return 1;
 	if (c < 0x800)
@@ -376,7 +379,7 @@ static int utf8_len(int32_t c) {
 static char *utf8(const int32_t *t, int32_t n) {
 	size_t size = 1;
 	for (int32_t i = 0; i < n; i++)
-		size += (size_t)utf8_len(t[i]);
+		size += (size_t)utf8_len((uint32_t)t[i]);
 	char *s = malloc(size), *p = s;
 	if (!s)
 		abort();
@@ -577,12 +580,20 @@ static void note_slow(rx_run *r, const rx_lexer *l, int32_t state, int32_t i, in
 }
 
 static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nested, rx_toks *out) {
+	/* Each call inside a call takes C stack, which has no way to say that
+	   it is full. */
+	if (r->depth >= (r->maxdepth ? r->maxdepth : RX_MAX_DEPTH)) {
+		r->trouble = "calls too deep";
+		return;
+	}
+	r->depth++;
 	int32_t n = text.end - text.start;
 	const int32_t *t = text_of(r, text);
 	int32_t end = n;
 	if (!nested && l->ensure_nl && !(n > 0 && t[n - 1] == '\n')) {
 		int32_t *u = new_text(n + 1);
-		memcpy(u, t, (size_t)n * sizeof *u);
+		if (n > 0)
+			memcpy(u, t, (size_t)n * sizeof *u);
 		u[n] = '\n';
 		text.buf = add_buf(r, u, n + 1, 1), text.start = 0, text.end = n + 1;
 		t = u, n++;
@@ -727,20 +738,22 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 	free(groups);
 	free(stack);
 	m_free(&m);
+	r->depth--;
 }
 
 /* coalesce joins tokens of one type that follow each other in one
    buffer, as chroma does before it delegates, and drops empty ones. */
 static void coalesce(rx_run *r, rx_toks *v) {
-	int32_t n = 0, bytes = 0;
+	int32_t n = 0;
+	int64_t bytes = 0;
 	for (int32_t i = 0; i < v->n; i++) {
 		rx_token t = v->t[i];
 		if (t.start == t.end)
 			continue;
-		int32_t tb = 0;
+		int64_t tb = 0;
 		const int32_t *s = r->bufs[t.buf].text;
 		for (int32_t k = t.start; k < t.end; k++)
-			tb += utf8_len(s[k]);
+			tb += utf8_len((uint32_t)s[k]);
 		if (n > 0) {
 			rx_token *p = &v->t[n - 1];
 			if (p->type == t.type && p->buf == t.buf && p->end == t.start && bytes < 8192) {
@@ -842,7 +855,12 @@ done:
 }
 
 int rx_tokens(rx_run *r, const rx_lexer *l, const int32_t *text, int32_t n, int nested) {
-	int32_t buf = add_buf(r, (int32_t *)text, n, 0);
+	static const int32_t none[1];
+	if (n < 0 || n > RX_MAX_TEXT) {
+		r->trouble = "text too long";
+		return -1;
+	}
+	int32_t buf = add_buf(r, (int32_t *)(text ? text : none), n, 0);
 	view v = {buf, 0, n};
 	tokens(r, l, v, nested, &r->out);
 	return r->trouble ? -1 : 0;
@@ -856,4 +874,5 @@ void rx_run_free(rx_run *r) {
 	r->bufs = NULL, r->slow = NULL, r->out.t = NULL;
 	r->nbufs = r->capbufs = r->nslow = r->capslow = 0;
 	r->out.n = r->out.cap = 0;
+	r->trouble = NULL;
 }

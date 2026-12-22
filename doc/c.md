@@ -8,7 +8,17 @@ A token is a type, chroma's `TokenType` number, and a span of a buffer. Buffer 0
 
 A call to a lexer goes through `rx_run.resolve`, which gives a lexer of the library or a host's lexer by a number of its own. Without a resolver, `rx_find_lexer` finds a lexer of the library by its name. The host lexes its texts through `rx_run.hostlex`, eg chroma's lexers written in Go, such as HTTP.
 
-Where chroma panics, eg on a call to a lexer that does not exist, `rx_tokens` returns -1 and sets `rx_run.trouble`.
+Where chroma panics, eg on a call to a lexer that does not exist, `rx_tokens` returns -1 and sets `rx_run.trouble`. `rx_run_free` clears it, so one `rx_run` can lex text after text.
+
+## Bounds
+
+Two bounds are the C's own, and passing one gives trouble too.
+
+Calls inside each other go at most 1,000 deep, or `rx_run.maxdepth`. Each takes some 600 bytes of the C stack, which would overflow with no way to report it. A text can ask for more: RPMSpec lexes the rest of a line after `Name:` with itself, so `Name:` 20,000 times on one line overflowed a stack of 8 MB before the bound. chroma lexes such a text, since Go's stack grows to 1 GB. A caller with a small stack, eg a thread or wasm, sets `maxdepth` lower.
+
+A text holds at most 2^30 characters, `RX_MAX_TEXT`, so that every position fits in an `int32_t`.
+
+A number in the text that is no code point, eg -1, is safe, but its tokens may differ with `RX_SIMD` and without. Memory that runs out ends the process through `abort`.
 
 ## Writing
 
@@ -35,6 +45,20 @@ go test -tags c -count=1 -v -timeout 3600s .
 The first writes the same tree as `reglex c` to `clexers/`, which `.gitignore` keeps out of git, and builds it into `clexers/libreglex.a` with `CC`, by default `cc`, and with the flags in `REGLEX_CFLAGS` besides its own. The second runs the four checks on the C lexers through package `native`, the cgo glue, with chroma's lexers written in Go as the host's.
 
 The 320 lexers are 2,167,573 lines of C and 31 MB of code. gcc 12 builds them with `-O2` in 6 min 40 s on 8 threads of a Core Ultra 5 125H.
+
+## Fuzzing
+
+`crt/fuzz.c` is a target for libFuzzer, Clang's fuzzer, which feeds a program mutated texts and keeps those that reach new code. The target lexes each text and checks that every token lies in its buffer, under the address and undefined-behaviour sanitizers. The first two bytes of a text pick the lexer, unless `REGLEX_FUZZ` names one.
+
+```
+reglex c -C DIR --code-states=0 OUT
+clang -std=c11 -O1 -g1 -w -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined -IOUT crt/fuzz.c OUT/*.c -o fuzz
+mkdir corpus && ./fuzz -fork=8 -timeout=20 -max_len=4096 -max_total_time=1800 corpus
+```
+
+All 320 lexers take 217 s to build on 14 threads of a Core Ultra 5 125H, one file per `clang`. With automata as code the sanitizers take far longer.
+
+On 2026-12-22 each of chroma's 729 samples went through each of the 320 lexers in this build, 233,280 texts, and nothing faulted. 25 lexers that delegate, call others or have large automata ran the same samples under Clang's memory sanitizer, which finds reads of memory never written, without a fault.
 
 ## Against chroma v3.1.1, 2026-12-18
 
