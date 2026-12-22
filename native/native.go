@@ -18,7 +18,9 @@ import "C"
 import (
 	"math"
 	"runtime/cgo"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"unsafe"
 
 	"github.com/alecthomas/chroma/v3"
@@ -242,6 +244,38 @@ func (l *Lexer) States() map[string][]*rt.Rule {
 	return l.states
 }
 
+// decoded is a text as the C matcher takes it, which counts characters
+// where rt counts bytes: at holds the byte each character starts at, then
+// the length of the text.
+type decoded struct {
+	from string
+	text []rune // one character at least, for its address
+	at   []int
+}
+
+// lastDecoded holds texts matched last, by where they lie in memory: a
+// check matches one text at each of its positions, several at a time.
+var lastDecoded [256]atomic.Pointer[decoded]
+
+func decodedOf(text string) *decoded {
+	p := unsafe.StringData(text)
+	last := &lastDecoded[uintptr(unsafe.Pointer(p))>>4%256]
+	if d := last.Load(); d != nil && len(d.from) == len(text) && unsafe.StringData(d.from) == p {
+		return d
+	}
+	d := &decoded{from: text}
+	for b, r := range text {
+		d.text = append(d.text, r)
+		d.at = append(d.at, b)
+	}
+	d.at = append(d.at, len(text))
+	if len(d.text) == 0 {
+		d.text = []rune{0}
+	}
+	last.Store(d)
+	return d
+}
+
 func rule(ru *C.rx_rule) *rt.Rule {
 	n := int(ru.regs)
 	return &rt.Rule{
@@ -251,29 +285,12 @@ func rule(ru *C.rx_rule) *rt.Rule {
 			regs := make([]C.int32_t, max(n, 1))
 			var slow C.int
 			lim := int64(m.Limit)
-			// The C matcher counts characters, rt counts bytes.
-			var text []rune
-			var at []int
-			start := 0
-			for b, r := range m.Text {
-				if b == pos {
-					start = len(text)
-				}
-				text = append(text, r)
-				at = append(at, b)
-			}
-			if pos == len(m.Text) {
-				start = len(text)
-			}
-			at = append(at, len(m.Text))
-			size := len(text)
-			if len(text) == 0 {
-				text = []rune{0}
-			}
-			ok := C.rx_match(ru, (*C.int32_t)(unsafe.Pointer(&text[0])), C.int32_t(size), C.int32_t(start), C.int64_t(lim), &regs[0], &slow) != 0
+			d := decodedOf(m.Text)
+			start, _ := slices.BinarySearch(d.at, pos)
+			ok := C.rx_match(ru, (*C.int32_t)(unsafe.Pointer(&d.text[0])), C.int32_t(len(d.at)-1), C.int32_t(start), C.int64_t(lim), &regs[0], &slow) != 0
 			for i := range n {
 				if m.Regs[i] = int(regs[i]); regs[i] >= 0 {
-					m.Regs[i] = at[regs[i]]
+					m.Regs[i] = d.at[regs[i]]
 				}
 			}
 			if slow != 0 {

@@ -3,8 +3,11 @@ package main
 import (
 	"fmt"
 	"math/rand/v2"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,7 +18,7 @@ import (
 // Each departure, run as its lexer runs it, matches what chroma's rule
 // matches, with the groups its emitter uses, at every position of every
 // sample and of its lexers' generated texts, wherever chroma's rule
-// finishes in 100 ms.
+// finishes in 200 ms.
 func TestDepartures(t *testing.T) {
 	pairs, samples := load()
 	for _, d := range departures {
@@ -55,31 +58,31 @@ func TestDepartures(t *testing.T) {
 			continue
 		}
 		theirs := regexp2.MustCompile(`\G(?m)(?:`+d.chroma+`)`, regexp2.OptionMaxBacktrackingStackSize(-1))
-		theirs.MatchTimeout = 100 * time.Millisecond
-		positions, matches, gaveUp, slow := 0, 0, 0, 0
-		for _, x := range texts {
+		theirs.MatchTimeout = 200 * time.Millisecond
+		var positions, matches, gaveUp, slow, next atomic.Int64
+		check := func(x string) {
 			runes := []rune(lf(x))
 			text := string(runes)
 			m := &rt.M{Text: text}
 			for i, pos := range starts(text) {
 				a, err := theirs.FindRunesMatchStartingAt(runes, i)
 				if err != nil {
-					gaveUp++
+					gaveUp.Add(1)
 					continue
 				}
 				m.Reset(ours.Regs, pos)
 				ok := ours.Match(m, pos)
 				if m.Slow() {
-					slow++
+					slow.Add(1)
 					continue
 				}
-				positions++
+				positions.Add(1)
 				got, want := "", groupsOf(a, i, d.groups)
 				if ok {
 					got = regsOf(m, d.groups)
 				}
 				if got != "" {
-					matches++
+					matches.Add(1)
 				}
 				if got != want {
 					t.Errorf("%v at %.40q: got %s, want %s", d.lexers, string(text[pos:]), got, want)
@@ -87,9 +90,20 @@ func TestDepartures(t *testing.T) {
 				}
 			}
 		}
-		t.Logf("%v: %d positions, %d matches, chroma's rule gave up at %d, mine at %d", d.lexers, positions, matches, gaveUp, slow)
-		if slow > 0 {
-			t.Errorf("%v: the departure gave up at %d positions", d.lexers, slow)
+		// A worker for each processor Go may use, so that no text waits
+		// for one while chroma's rule runs out of time.
+		var wg sync.WaitGroup
+		for range runtime.GOMAXPROCS(0) {
+			wg.Go(func() {
+				for k := next.Add(1) - 1; int(k) < len(texts); k = next.Add(1) - 1 {
+					check(texts[k])
+				}
+			})
+		}
+		wg.Wait()
+		t.Logf("%v: %d positions, %d matches, chroma's rule gave up at %d, mine at %d", d.lexers, positions.Load(), matches.Load(), gaveUp.Load(), slow.Load())
+		if slow.Load() > 0 {
+			t.Errorf("%v: the departure gave up at %d positions", d.lexers, slow.Load())
 		}
 	}
 }

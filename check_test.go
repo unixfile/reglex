@@ -322,7 +322,7 @@ func verdict(p *pair, text string) (string, string, []rt.Slow) {
 func each[T any](items []T, f func(T)) {
 	var wg sync.WaitGroup
 	c := make(chan T)
-	for range runtime.NumCPU() {
+	for range runtime.GOMAXPROCS(0) {
 		wg.Go(func() {
 			for it := range c {
 				f(it)
