@@ -62,3 +62,20 @@ REGLEX_BENCH=testdata/bench go test -tags 'gen c' -run '^$' -bench Files .
 ```
 
 The four checks passed under the tag `c` at eb02379 in 1,507 s on alpha1, where TestWriteC built the C lexers in 80 s.
+
+## The speed work of the Go target in C, 2026-12-22
+
+From 325b58e to 8b8e3c3 the C lexers took the Go target's speed work step by step, except chunks. Each step was timed on alpha1 against the generated Go of 79e42fc: 10 rounds, each round timing every step's `c` side in turn, pinned to the 8 performance threads, once the load was below 1. The figures are medians of the C's time over the generated Go's on `testdata/bench`; the median spread of a language's 10 rounds was 4.4 to 6.5%.
+
+| Step | Commit | C over Go | Least | Most |
+|---|---|---|---|---|
+| Before, at 79e42fc | | 2.30 | 1.17 HTML | 8.24 Markdown |
+| Lists of rules by first character, runs of one character, emit kinds | 325b58e | 1.54 | 1.12 PHP | 7.40 CSS |
+| Plain loops, inline cuts, word tries | 6b8623f, automaton off | 1.14 | 0.86 XML | 4.48 Markdown |
+| The automaton | 6b8623f | 0.58 | 0.47 TOML | 1.25 Markdown |
+| Bygroups tokens as code | 8b8e3c3, automata as tables | 0.57 | 0.48 Bash | 1.29 Markdown |
+| Automata of at most 1,000 states as code | 8b8e3c3 | 0.46 | 0.37 TOML | 1.02 Markdown |
+
+The C now takes a median 0.46 times the generated Go's time, and less than it on every bench language but Markdown, where the two are level. The automaton gives the most: it halves the time of every language, and takes Python from 2.97 to 0.58 times Go and Ruby from 4.10 to 0.58. Bygroups tokens as code change only HTML, from 0.62 to 0.50; elsewhere they are within the spread.
+
+The automata as code cost in the build. gcc 12 with `-O2` took 38 min for `css.c` with automata of up to 6,000 states as code, Go's cap, against 10 s at 1,000, so the C keeps its own cap, `cCodeStates` in `cgen.go`. At 1,000 the C is 9.4 M lines, and TestWriteC writes and builds it on alpha1 in 225 s, against 82 s with the automata as tables.
