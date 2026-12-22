@@ -18,7 +18,7 @@
 #define RX_MEMO_AFTER 10000
 /* Calls to a lexer inside each other by default, each some 600 bytes of
    the C stack. */
-#define RX_MAX_DEPTH 1000
+#define RX_MAX_DEPTH 1024
 /* The longest text rx_tokens takes, so that positions fit in int32_t. */
 #define RX_MAX_TEXT (1 << 30)
 

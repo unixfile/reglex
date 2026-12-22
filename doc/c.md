@@ -14,7 +14,7 @@ Where chroma panics, eg on a call to a lexer that does not exist, `rx_tokens` re
 
 Two bounds are the C's own, and passing one gives trouble too.
 
-Calls inside each other go at most 1,000 deep, or `rx_run.maxdepth`. Each takes some 600 bytes of the C stack, which would overflow with no way to report it. A text can ask for more: RPMSpec lexes the rest of a line after `Name:` with itself, so `Name:` 20,000 times on one line overflowed a stack of 8 MB before the bound. chroma lexes such a text, since Go's stack grows to 1 GB. A caller with a small stack, eg a thread or wasm, sets `maxdepth` lower.
+Calls inside each other go at most 1,024 deep, or `rx_run.maxdepth`. Each takes some 600 bytes of the C stack, which would overflow with no way to report it. A text can ask for more: RPMSpec lexes the rest of a line after `Name:` with itself, so `Name:` 20,000 times on one line overflowed a stack of 8 MB before the bound. chroma lexes such a text, since Go's stack grows to 1 GB. A caller with a small stack, eg a thread or wasm, sets `maxdepth` lower.
 
 A text holds at most 2^30 characters, `RX_MAX_TEXT`, so that every position fits in an `int32_t`.
 
