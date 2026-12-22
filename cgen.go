@@ -882,7 +882,7 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
 			if flag(s, rt.Accept) {
 				w.WriteString("\tfrom = pos;\n")
 			}
-			fmt.Fprintf(w, "\t{\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_dfa(&sp, t, pos, n);\n\t}\n", cSpan(loop))
+			fmt.Fprintf(w, "\t{\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_end(&sp, t, pos, n);\n\t}\n", cSpan(loop))
 			if flag(s, rt.Accept) {
 				w.WriteString("\tif (pos > from)\n\t\t*end = pos - 1;\n")
 			}
@@ -950,15 +950,15 @@ func (g *cgen) charTest(w *bytes.Buffer, p *prog, pc int) {
 }
 
 // takeAll writes a loop that takes every character of the char at pc's
-// set that follows: the ASCII ones with rx_span_take, then any past ASCII
+// set that follows: the ASCII ones with rx_span_end, then any past ASCII
 // one at a time.
 func (g *cgen) takeAll(w *bytes.Buffer, p *prog, pc int) {
 	s := p.code[pc].class.runes()
 	if len(s.ranges) == 0 {
-		fmt.Fprintf(w, "\t{\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_take(&sp, t, pos, tn);\n\t}\n", cSpan(s.ascii))
+		fmt.Fprintf(w, "\t{\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_end(&sp, t, pos, tn);\n\t}\n", cSpan(s.ascii))
 		return
 	}
-	fmt.Fprintf(w, "\tfor (;;) {\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_take(&sp, t, pos, tn);\n\t\tif (pos < tn && (uint32_t)t[pos] >= 128 && rx_has(&%s, t[pos])) {\n\t\t\tpos++;\n\t\t\tcontinue;\n\t\t}\n\t\tbreak;\n\t}\n", cSpan(s.ascii), g.set(s))
+	fmt.Fprintf(w, "\tfor (;;) {\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_end(&sp, t, pos, tn);\n\t\tif (pos < tn && (uint32_t)t[pos] >= 128 && rx_has(&%s, t[pos])) {\n\t\t\tpos++;\n\t\t\tcontinue;\n\t\t}\n\t\tbreak;\n\t}\n", cSpan(s.ascii), g.set(s))
 }
 
 // cSpan gives the initializer of an rx_span of the ASCII characters of

@@ -21,7 +21,7 @@ cc -std=c11 -O2 -c OUT/*.c
 
 `--code-states=N` writes the automata of at most N states as C code, and the larger ones as tables, which the runtime's loop follows. It trades build time for speed: 0 writes none as code, `max` writes all, and the default is 1,000. TestWriteC takes the same values in `REGLEX_CODE_STATES`.
 
-With `-DRX_SIMD -mssse3` the runtime tests 16 characters at a time where a loop takes a run of ASCII characters, through SSSE3's byte shuffle; without them it tests one at a time. Both give the same tokens. `RX_SIMD_RUN`, `RX_SIMD_TAKE` and `RX_SIMD_DFA` turn it on at one kind of loop each: a rule's run of one character, a loop that need not give back, and an automaton's loop over a state's characters.
+With `-DRX_SIMD` the runtime tests 16 characters at a time where a loop takes a run of ASCII characters, through the byte shuffle of SSSE3, a feature of x86 CPUs since 2006. It checks the CPU at run time and tests one character at a time where SSSE3 is missing, so one build runs on every x86 CPU. On other CPUs and compilers than gcc and Clang the flag changes nothing. The tokens are the same with it and without.
 
 A file that does not translate is reported and the rest are written, as with `dump`. So is a file whose C name another file or the runtime already has, eg `rt.xml`; the first in order is written. All 320 take 13 s.
 
@@ -101,4 +101,23 @@ At 1,000, 124 of the 2,084 automata stay tables, in 80 lexers, among them Python
 
 The gain is the automaton's: its loop over a state's characters takes XML from 0.44 to 0.30 times Go and JSON from 0.42 to 0.32. A run of one character and a loop that need not give back gain nothing beyond the spread, since the runs they take on these texts are short.
 
-Two languages moved where nothing in their code did. Lua took 1.00 times Go in the plain build against 0.43 at 8b8e3c3, and YAML 0.66 with `RX_SIMD_DFA` against 0.51 without. Neither showed outside the Go test binary: built alone on alpha1, the Lua lexer took 55.8 µs a run against 54.3, and here YAML's took 44.0 µs with `RX_SIMD_DFA` against 44.6. The plain build with `-falign-loops=32` took Lua back to 0.46. A change in where the code of a 9.4 M-line library lands moves a language by as much as a factor of 2.3, so one language's figure in one build is not evidence of a change in its code.
+The part switches and the compile-time choice timed here are gone: `RX_SIMD` is the one switch and picks the scan at run time, as the next section tells.
+
+Lua took 1.00 times Go in the plain build against 0.43 at 8b8e3c3, where nothing in its code changed. It did not show outside the Go test binary: built alone on alpha1, the Lua lexer took 55.8 µs a run against 54.3. The plain build with `-falign-loops=32` took Lua back to 0.46. A change in where the code of a 9.4 M-line library lands can move a language that far, so one language's figure in one build is not evidence of a change in its code.
+
+## SIMD picked at run time, 2026-12-22
+
+gcc does not inline a function built for SSSE3 into code that is not, so the run-time choice costs a call per scan. It was timed on alpha1, on one performance thread of a Core Ultra 5 125H, in C alone with `perf stat`. The figures are cycles over the plain build's, medians over the languages; wall time agreed.
+
+| Text | SSSE3 at compile time | Picked at run time |
+|---|---|---|
+| The 25 files of `testdata/bench`, repeated, 10 rounds | 0.928 | 0.934 |
+| 4 MB of different files for each of ten texts, 3 rounds | 0.909 | 0.928 |
+
+On 4 MB, picked at run time, the least is 0.83 for JSON and the most 1.01 for one of two YAML texts. C takes 0.95, XML 0.87 and CSS 0.99.
+
+On the YAML file of `testdata/bench` SIMD is slower, 1.40 times plain. That comes from the repeats: the CPU's branch predictor learns a 12 kB file lexed thousands of times, so the plain build misses 209 of 99,826 branches a run and its branch on every character looks free. On 4 MB of YAML the plain build misses 98 branches per kB and SIMD 59.
+
+The same holds for every lexer timed on `testdata/bench`: its figures are for texts the CPU has learned, and a file read once takes longer.
+
+An AVX2 scan, 32 characters at a time, is not written. From the lengths of the runs on `testdata/bench` it would save an estimated median 0.3% of cycles, and 3% at most.

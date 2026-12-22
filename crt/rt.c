@@ -3,6 +3,9 @@
 
 #include <stdlib.h>
 #include <string.h>
+#ifdef RX_SSSE3
+#include <tmmintrin.h>
+#endif
 
 /* How often chroma's loop stays at one position before it gives the
    character there as an error and moves on. */
@@ -16,6 +19,37 @@ static void *grow(void *p, int32_t *cap, size_t size) {
 	*cap = c;
 	return p;
 }
+
+#ifdef RX_SSSE3
+/* rx_span_ssse3 gives what rx_span_plain does, 16 characters at a time:
+   it packs 16 code points into bytes, past ASCII to 128 or more, and
+   tests them with two lookups by nibble (SSSE3's pshufb). */
+__attribute__((target("ssse3")))
+int32_t rx_span_ssse3(const rx_span *s, const int32_t *t, int32_t pos, int32_t n) {
+	if (pos + 16 <= n) {
+		const __m128i nib = _mm_loadu_si128((const __m128i *)s->nib);
+		const __m128i bit = _mm_setr_epi8(1, 2, 4, 8, 16, 32, 64, (char)128, 0, 0, 0, 0, 0, 0, 0, 0);
+		const __m128i low = _mm_set1_epi8(0x0f);
+		do {
+			__m128i a = _mm_loadu_si128((const __m128i *)(t + pos));
+			__m128i b = _mm_loadu_si128((const __m128i *)(t + pos + 4));
+			__m128i c = _mm_loadu_si128((const __m128i *)(t + pos + 8));
+			__m128i d = _mm_loadu_si128((const __m128i *)(t + pos + 12));
+			/* Signed saturation keeps every code point past 32,767 at
+			   255, past ASCII. */
+			__m128i x = _mm_packus_epi16(_mm_packs_epi32(a, b), _mm_packs_epi32(c, d));
+			__m128i lo = _mm_and_si128(x, low);
+			__m128i hi = _mm_and_si128(_mm_srli_epi16(x, 4), low);
+			__m128i in = _mm_and_si128(_mm_shuffle_epi8(nib, lo), _mm_shuffle_epi8(bit, hi));
+			int out = _mm_movemask_epi8(_mm_cmpeq_epi8(in, _mm_setzero_si128()));
+			if (out)
+				return pos + __builtin_ctz((unsigned)out);
+			pos += 16;
+		} while (pos + 16 <= n);
+	}
+	return rx_span_plain(s, t, pos, n);
+}
+#endif
 
 void rx_grow_stack(rx_m *m) { m->stack = grow(m->stack, &m->capstack, sizeof *m->stack); }
 
@@ -505,7 +539,7 @@ int32_t rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos
 			/* Stay in s over a run of its characters, as a matcher's
 			   loop does. */
 			int32_t from = pos;
-			pos = rx_span_dfa(&d->loops[d->loop[s]], t, pos, n);
+			pos = rx_span_end(&d->loops[d->loop[s]], t, pos, n);
 			if (pos > from && (d->flags[s] & RX_ACCEPT))
 				*end = pos - 1;
 		}
@@ -523,7 +557,7 @@ int32_t rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos
 static int32_t onerun(const rx_state *st, int32_t i, const int32_t *t, int32_t n, int32_t pos, int32_t end) {
 	const rx_onerun *ru = st->runs[i];
 	while (pos < end) {
-		pos = rx_span_run(&ru->ascii, t, pos, end);
+		pos = rx_span_end(&ru->ascii, t, pos, end);
 		if (pos >= end)
 			break;
 		int32_t c = t[pos];

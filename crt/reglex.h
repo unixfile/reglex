@@ -6,17 +6,10 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
-/* RX_SIMD turns on the SIMD scan at each of its uses: RX_SIMD_RUN in
-   one-character runs, RX_SIMD_TAKE in loops that need not give back and
-   RX_SIMD_DFA in an automaton's loop over a state's characters. */
-#ifdef RX_SIMD
-#define RX_SIMD_RUN
-#define RX_SIMD_TAKE
-#define RX_SIMD_DFA
-#endif
-#if defined(RX_SIMD_RUN) || defined(RX_SIMD_TAKE) || defined(RX_SIMD_DFA)
-#define RX_SIMD_ANY
-#include <tmmintrin.h>
+/* RX_SIMD scans runs of ASCII characters 16 at a time on an x86 CPU that
+   has SSSE3, checked at run time, and one at a time on any other. */
+#if defined(RX_SIMD) && defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__))
+#define RX_SSSE3
 #endif
 
 /* Steps one match may take by default, where chroma allows 2 s. */
@@ -48,51 +41,19 @@ static inline int32_t rx_span_plain(const rx_span *s, const int32_t *t, int32_t 
 	return pos;
 }
 
-#ifdef RX_SIMD_ANY
-/* rx_span_simd gives what rx_span_plain does, 16 characters at a time: it
-   packs 16 code points into bytes, past ASCII to 128 or more, and tests
-   them with two lookups by nibble (SSSE3's pshufb). */
-static inline int32_t rx_span_simd(const rx_span *s, const int32_t *t, int32_t pos, int32_t n) {
-	if (pos + 16 <= n) {
-		const __m128i nib = _mm_loadu_si128((const __m128i *)s->nib);
-		const __m128i bit = _mm_setr_epi8(1, 2, 4, 8, 16, 32, 64, (char)128, 0, 0, 0, 0, 0, 0, 0, 0);
-		const __m128i low = _mm_set1_epi8(0x0f);
-		do {
-			__m128i a = _mm_loadu_si128((const __m128i *)(t + pos));
-			__m128i b = _mm_loadu_si128((const __m128i *)(t + pos + 4));
-			__m128i c = _mm_loadu_si128((const __m128i *)(t + pos + 8));
-			__m128i d = _mm_loadu_si128((const __m128i *)(t + pos + 12));
-			/* Signed saturation keeps every code point past 32,767 at
-			   255, past ASCII. */
-			__m128i x = _mm_packus_epi16(_mm_packs_epi32(a, b), _mm_packs_epi32(c, d));
-			__m128i lo = _mm_and_si128(x, low);
-			__m128i hi = _mm_and_si128(_mm_srli_epi16(x, 4), low);
-			__m128i in = _mm_and_si128(_mm_shuffle_epi8(nib, lo), _mm_shuffle_epi8(bit, hi));
-			int out = _mm_movemask_epi8(_mm_cmpeq_epi8(in, _mm_setzero_si128()));
-			if (out)
-				return pos + __builtin_ctz((unsigned)out);
-			pos += 16;
-		} while (pos + 16 <= n);
-	}
-	return rx_span_plain(s, t, pos, n);
-}
+#ifdef RX_SSSE3
+int32_t rx_span_ssse3(const rx_span *s, const int32_t *t, int32_t pos, int32_t n);
 #endif
 
-#ifdef RX_SIMD_RUN
-#define rx_span_run rx_span_simd
-#else
-#define rx_span_run rx_span_plain
+/* rx_span_end gives what rx_span_plain does, with the fastest scan the
+   build and the CPU have. */
+static inline int32_t rx_span_end(const rx_span *s, const int32_t *t, int32_t pos, int32_t n) {
+#ifdef RX_SSSE3
+	if (__builtin_cpu_supports("ssse3"))
+		return rx_span_ssse3(s, t, pos, n);
 #endif
-#ifdef RX_SIMD_TAKE
-#define rx_span_take rx_span_simd
-#else
-#define rx_span_take rx_span_plain
-#endif
-#ifdef RX_SIMD_DFA
-#define rx_span_dfa rx_span_simd
-#else
-#define rx_span_dfa rx_span_plain
-#endif
+	return rx_span_plain(s, t, pos, n);
+}
 
 typedef struct rx_branch {
 	int32_t pc, pos, trail;
