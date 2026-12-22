@@ -30,7 +30,7 @@ type cstate struct {
 	// automaton gives; it is nil when the automaton follows no match.
 	// follow is then the automaton, as code where it has some.
 	steps  []step
-	follow func(d *DFA, t string, pos int) (w, end int)
+	follow func(d *DFA, t string, pos int, g *Sink) (w, end, at int)
 }
 
 // step is what a match of a rule does where that is simple: a token of
@@ -144,7 +144,7 @@ func (s *cstate) makeSteps(self int) {
 	if s.dfa == nil || s.dfa.Named == nil {
 		return
 	}
-	s.follow = (*DFA).RunEnd
+	s.follow = (*DFA).runEnd
 	if s.dfa.Code != nil {
 		s.follow = s.dfa.Code
 	}
@@ -245,7 +245,18 @@ func (s *cstate) run(i int, t string, pos, end int) int {
 			pos += n
 			continue
 		}
-		if s.dfa == nil || !ru.one.Has(c) || s.dfa.Run(t, pos) != i {
+		if s.dfa == nil || !ru.one.Has(c) {
+			break
+		}
+		// Where the automaton follows matches, it tells more surely that
+		// no earlier rule matches, and as code it asks itself.
+		w := -1
+		if s.dfa.Named != nil {
+			w, _ = s.dfa.RunEnd(t, pos)
+		} else {
+			w = s.dfa.Run(t, pos)
+		}
+		if w != i {
 			break
 		}
 		pos += n

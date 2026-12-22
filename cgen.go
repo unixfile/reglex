@@ -203,7 +203,7 @@ func writeC(l *lexer, ident string, codeStates int) ([]byte, error) {
 		if !ok {
 			if d := automatonOf(l.states[s]); d != nil {
 				name = fmt.Sprintf("a%d", len(autos))
-				writeCDFA(w, name, d, codeStates)
+				writeCDFA(w, name, d, codeStates, cStays(l.states[s]))
 				if d.Named != nil {
 					followOf[name] = "rx_dfa_run_end"
 					if len(d.Win) <= codeStates {
@@ -811,7 +811,7 @@ func (g *cgen) writeWords(name string, w *wordPart) {
 
 // writeCDFA writes d as the static rx_dfa name, with the loops rt's
 // findLoops finds at run time.
-func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int) {
+func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int, stays []cStay) {
 	nums := func(field, typ string, n int, at func(i int) int64) string {
 		if n == 0 {
 			return "NULL"
@@ -869,7 +869,7 @@ func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int) {
 	code := "NULL"
 	if len(d.Win) <= codeStates {
 		code = name + "_run"
-		writeCDFACode(w, code, d)
+		writeCDFACode(w, code, d, stays)
 	}
 	fmt.Fprintf(w, "static const rx_dfa %s = {{", name)
 	for c := range 128 {
@@ -889,78 +889,124 @@ const cCodeStates = 1000
 // writeCDFACode writes d as the static function name, a label for each
 // state that reads on, which gives what rx_dfa_run_end gives, as gen.go's
 // writeDFACode does in Go.
-func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
+func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 	classes := int(d.End) + 1
 	flag := func(s int, f uint8) bool { return d.Flags != nil && d.Flags[s]&f != 0 }
 	settled := func(s int) bool { return d.Win[s] != -2 }
-	// end is the end of the match a settled state gives, -1 for none.
-	end := func(s int) string {
-		if flag(s, rt.Exact) {
-			return "end"
-		}
-		return "-1"
-	}
-	// to writes the move to state s, past the character at pos.
-	to := func(s int) string {
-		switch {
-		case flag(s, rt.Past):
-			return fmt.Sprintf("\treturn rx_hit_of(%d, pos + 1);\n", d.Win[s])
-		case settled(s) && flag(s, rt.Accept):
-			return fmt.Sprintf("\treturn rx_hit_of(%d, pos);\n", d.Win[s])
-		case settled(s):
-			return fmt.Sprintf("\treturn rx_hit_of(%d, %s);\n", d.Win[s], end(s))
-		case flag(s, rt.Accept):
-			return fmt.Sprintf("\tend = pos;\n\tpos += pos < n;\n\tgoto s%d;\n", s)
-		}
-		return fmt.Sprintf("\tpos += pos < n;\n\tgoto s%d;\n", s)
-	}
-	fmt.Fprintf(w, "static rx_hit %s(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos) {\n\tuint16_t c;\n\tint32_t from, end = -1;\n\t(void)c, (void)from, (void)end;\n", name)
-	// begin writes the move to the start state s, before any character.
-	begin := func(s int) {
-		if settled(s) {
-			fmt.Fprintf(w, "\treturn rx_hit_of(%d, %s);\n", d.Win[s], end(s))
-		} else {
-			fmt.Fprintf(w, "\tgoto s%d;\n", s)
-		}
-	}
+	stay := func(s int) bool { return d.Named != nil && d.Win[s] >= 0 && stays[d.Win[s]].ok }
 	order, of := startsOf(d)
-	if len(order) > 1 {
-		w.WriteString("\tc = pos > 0 ? rx_dfa_class(d, t[pos - 1]) : d->end;\n\tswitch (c) {\n")
-		for _, s := range order[1:] {
-			for _, c := range of[s] {
-				fmt.Fprintf(w, "\tcase %s:\n", c)
-			}
-			begin(s)
-		}
-		w.WriteString("\t}\n")
+	start := order[0]
+	starts := map[int]bool{}
+	for _, s := range order {
+		starts[s] = true
 	}
-	begin(order[0])
-	for s := range d.Win {
-		if settled(s) {
-			continue
-		}
-		fmt.Fprintf(w, "s%d:\n", s)
-		next := make([]int, classes)
+	next := func(s int) []int {
+		out := make([]int, classes)
 		for c := range classes {
-			next[c] = d.Step(s, uint16(c))
+			out[c] = d.Step(s, uint16(c))
 		}
-		// A run of ASCII characters that keep the automaton in s.
-		var loop [2]uint64
+		return out
+	}
+	// loopOf gives the ASCII characters that keep the automaton in s.
+	loopOf := func(s int, next []int) (loop [2]uint64) {
 		for b := range 128 {
 			if next[d.ASCII[b]] == s {
 				loop[b>>6] |= 1 << (b & 63)
 			}
 		}
-		if loop != [2]uint64{} {
-			if flag(s, rt.Accept) {
-				w.WriteString("\tfrom = pos;\n")
+		return loop
+	}
+	// Where all begin in one state that reads on, a match that ends before
+	// the character just read goes on there with that character's class.
+	reuse := len(order) == 1 && !settled(start) && loopOf(start, next(start)) == [2]uint64{}
+	used := map[string]bool{}
+	take := func(s int, kept bool) string {
+		l := fmt.Sprintf("w%d", d.Win[s])
+		if kept && reuse && stays[d.Win[s]].ascii == [2]uint64{} {
+			l += "c"
+		}
+		used[l] = true
+		return l
+	}
+	// settle writes what the settled state s, come to from state from, or
+	// from no state at -1, gives.
+	settle := func(from, s int) string {
+		win := d.Win[s]
+		switch {
+		case flag(s, rt.Past):
+			if stay(s) {
+				return fmt.Sprintf("\tend = pos + 1;\n\tgoto %s;\n", take(s, false))
 			}
-			fmt.Fprintf(w, "\t{\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_end(&sp, t, pos, n);\n\t}\n", cSpan(loop))
+			return fmt.Sprintf("\treturn rx_hit_of(%d, pos + 1, at);\n", win)
+		case flag(s, rt.Accept) && from >= 0:
+			if !stay(s) {
+				return fmt.Sprintf("\treturn rx_hit_of(%d, pos, at);\n", win)
+			}
+			if !starts[from] {
+				return fmt.Sprintf("\tend = pos;\n\tgoto %s;\n", take(s, true))
+			}
+			return fmt.Sprintf("\tend = pos;\n\tif (end > at)\n\t\tgoto %s;\n\treturn rx_hit_of(%d, end, at);\n", take(s, true), win)
+		case flag(s, rt.Exact):
+			if stay(s) {
+				return fmt.Sprintf("\tif (end > at)\n\t\tgoto %s;\n\treturn rx_hit_of(%d, end, at);\n", take(s, false), win)
+			}
+			return fmt.Sprintf("\treturn rx_hit_of(%d, end, at);\n", win)
+		}
+		return fmt.Sprintf("\treturn rx_hit_of(%d, -1, at);\n", win)
+	}
+	// to writes the move from state from to state s, past the character at
+	// pos.
+	to := func(from, s int) string {
+		switch {
+		case settled(s):
+			return settle(from, s)
+		case flag(s, rt.Accept):
+			return fmt.Sprintf("\tend = pos;\n\tpos += pos < n;\n\tgoto s%d;\n", s)
+		}
+		return fmt.Sprintf("\tpos += pos < n;\n\tgoto s%d;\n", s)
+	}
+	var body bytes.Buffer
+	b := &body
+	b.WriteString("\tat = pos, end = -1;\n")
+	// begin writes the move to the start state s, before any character.
+	begin := func(s int) {
+		if settled(s) {
+			b.WriteString(settle(-1, s))
+		} else {
+			fmt.Fprintf(b, "\tgoto s%d;\n", s)
+		}
+	}
+	if len(order) > 1 {
+		b.WriteString("\tc = pos > 0 ? rx_dfa_class(d, t[pos - 1]) : d->end;\n\tswitch (c) {\n")
+		for _, s := range order[1:] {
+			for _, c := range of[s] {
+				fmt.Fprintf(b, "\tcase %s:\n", c)
+			}
+			begin(s)
+		}
+		b.WriteString("\t}\n")
+	}
+	begin(start)
+	againAt := -1
+	for s := range d.Win {
+		if settled(s) {
+			continue
+		}
+		fmt.Fprintf(b, "s%d:\n", s)
+		next := next(s)
+		if loop := loopOf(s, next); loop != [2]uint64{} {
 			if flag(s, rt.Accept) {
-				w.WriteString("\tif (pos > from)\n\t\tend = pos - 1;\n")
+				b.WriteString("\tfrom = pos;\n")
+			}
+			fmt.Fprintf(b, "\t{\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_end(&sp, t, pos, n);\n\t}\n", cSpan(loop))
+			if flag(s, rt.Accept) {
+				b.WriteString("\tif (pos > from)\n\t\tend = pos - 1;\n")
 			}
 		}
-		w.WriteString("\tc = pos < n ? rx_dfa_class(d, t[pos]) : d->end;\n")
+		b.WriteString("\tc = pos < n ? rx_dfa_class(d, t[pos]) : d->end;\n")
+		if reuse && s == start {
+			againAt = b.Len()
+		}
 		// The most common next state is the default.
 		count := map[int]int{}
 		var order []int
@@ -977,25 +1023,112 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
 			}
 		}
 		if len(order) == 1 {
-			w.WriteString(to(def))
+			b.WriteString(to(s, def))
 			continue
 		}
-		w.WriteString("\tswitch (c) {\n")
+		b.WriteString("\tswitch (c) {\n")
 		for _, x := range order {
 			if x == def {
 				continue
 			}
 			for c, y := range next {
 				if y == x {
-					fmt.Fprintf(w, "\tcase %d:\n", c)
+					fmt.Fprintf(b, "\tcase %d:\n", c)
 				}
 			}
-			w.WriteString("\t{\n" + to(x) + "\t}\n")
+			b.WriteString("\t{\n" + to(s, x) + "\t}\n")
 		}
-		w.WriteString("\t}\n")
-		w.WriteString(to(def))
+		b.WriteString("\t}\n")
+		b.WriteString(to(s, def))
+	}
+	// A match of rule i whose step is only a token goes on here with the
+	// next one: wIc where c is the class of the character at end.
+	more, again, runs := false, false, false
+	for i, st := range stays {
+		for _, kept := range []string{"", "c"} {
+			l := fmt.Sprintf("w%d%s", i, kept)
+			if !used[l] {
+				continue
+			}
+			fmt.Fprintf(b, "%s:\n", l)
+			if st.ascii != [2]uint64{} {
+				fmt.Fprintf(b, "\t{\n\t\tstatic const rx_span sp = %s;\n\t\tend = rx_span_end(&sp, t, end, g->end);\n\t}\n", cSpan(st.ascii))
+			}
+			switch {
+			case st.token && st.run:
+				runs = true
+				fmt.Fprintf(b, "\tif (run == %d && at == last)\n\t\trx_extend(g, end);\n\telse\n\t\trx_put(g, %d, at, end);\n\trun = %d, last = end;\n", i, st.typ, i)
+			case st.token:
+				fmt.Fprintf(b, "\trx_put(g, %d, at, end);\n", st.typ)
+			}
+			if kept == "" {
+				more = true
+				b.WriteString("\tgoto more;\n")
+			} else {
+				again = true
+				b.WriteString("\tgoto morec;\n")
+			}
+		}
+	}
+	if more {
+		b.WriteString("more:\n\tpos = end;\n\tif (pos < g->end)\n\t\tgoto begin;\n\treturn rx_hit_of(-1, -1, pos);\n")
+	}
+	if again {
+		b.WriteString("morec:\n\tif (pos < g->end) {\n\t\tat = pos, end = -1;\n\t\tgoto again;\n\t}\n\treturn rx_hit_of(-1, -1, pos);\n")
+	}
+	fmt.Fprintf(w, "static rx_hit %s(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g) {\n\tuint16_t c;\n\tint32_t from, end, at;\n\t(void)c, (void)from, (void)end, (void)g;\n", name)
+	if runs {
+		// The run rule whose token was the last one given, and its end.
+		w.WriteString("\tint32_t run = -1, last = -1;\n")
+	}
+	if more {
+		w.WriteString("begin:\n")
+	}
+	if again {
+		w.Write(body.Bytes()[:againAt])
+		w.WriteString("again:\n")
+		w.Write(body.Bytes()[againAt:])
+	} else {
+		w.Write(body.Bytes())
 	}
 	w.WriteString("}\n\n")
+}
+
+// cStay is what a rule's match gives where that is a token or none and no
+// move of the stack, so that an automaton as code can go on by itself.
+type cStay struct {
+	ok, token bool
+	typ       int
+	// run is set for a rule that takes one character, whose matches in a
+	// row give one token, as rt's makeRuns decides it; ascii holds the
+	// ASCII characters it takes that no earlier rule starts with.
+	run   bool
+	ascii [2]uint64
+}
+
+// cStays gives the cStay of each of a state's rules.
+func cStays(rules []*rule) []cStay {
+	_, runs := dispatchOf(rules)
+	out := make([]cStay, len(rules))
+	for i, ru := range rules {
+		emits := cEmits(ru)
+		if emits == "RX_EMIT_OTHER" {
+			continue
+		}
+		if len(ru.moves) > 0 && (len(ru.moves) > 1 || ru.moves[0].pop > 0 || !ru.moves[0].check) {
+			continue
+		}
+		st := &out[i]
+		st.ok = true
+		if emits == "RX_EMIT_TOKEN" {
+			st.token, st.typ = true, int(ru.emit.typ)
+		}
+		st.run = len(ru.moves) == 0 && oneChar(ru.prog) != nil
+		if runs != nil && runs[i] != nil {
+			st.ascii = runs[i].ascii
+		}
+	}
+	return out
 }
 
 // groupTokens writes the function name, which adds the tokens of e's

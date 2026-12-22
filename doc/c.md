@@ -117,9 +117,9 @@ From 325b58e to 8b8e3c3 the C lexers took the Go target's speed work step by ste
 
 The C now takes a median 0.46 times the generated Go's time, and less than it on every bench language but Markdown, where the two are level. The automaton gives the most: it halves the time of every language, and takes Python from 2.97 to 0.58 times Go and Ruby from 4.10 to 0.58. Bygroups tokens as code change only HTML, from 0.62 to 0.50; elsewhere they are within the spread.
 
-The automata as code cost in the build. gcc 12 with `-O2` took 38 min for `css.c` with automata of up to 6,000 states as code, Go's cap, against 10 s at 1,000, so the C keeps its own cap, by default 1,000, which `--code-states` sets. At 1,000 the C is 9.4 M lines, and TestWriteC writes and builds it on alpha1 in 225 s, against 82 s with the automata as tables.
+The automata as code cost in the build. gcc 12 with `-O2` took 38 min for `css.c` with automata of up to 6,000 states as code, Go's cap, against 10 s at 1,000, so the C keeps its own cap, by default 1,000, which `--code-states` sets. At 1,000 the C is 7.8 M lines, and TestWriteC writes and builds it on alpha1 in 230 s, against 82 s with the automata as tables.
 
-At 1,000, 124 of the 2,084 automata stay tables, in 80 lexers, among them Python with five, CSS with four and Ruby with three. What they would gain as code is unmeasured.
+At 1,000, 71 of the 2,084 automata stay tables, in 48 lexers, among them CSS, SCSS and Stylus with four each. What they would gain as code is unmeasured.
 
 ## SIMD, 2026-12-22
 

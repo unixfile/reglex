@@ -196,20 +196,30 @@ enum { RX_ACCEPT = 1, RX_EXACT = 2, RX_PAST = 4 };
 
 struct rx_dfa;
 
-/* What an automaton gives at a position: a rule or -1, and where the
-   rule's match ends, or -1 when the automaton does not follow it. */
+/* What an automaton gives at pos: a rule or -1, and where the rule's match
+   ends, or -1 when the automaton does not follow it. what holds the rule
+   in its low half and the end in its high half: gcc builds a struct of
+   three int32_t in memory to return it, which costs a stall. */
 typedef struct rx_hit {
-	int32_t rule, end;
+	uint64_t what;
+	int64_t pos;
 } rx_hit;
 
-static inline rx_hit rx_hit_of(int32_t rule, int32_t end) {
-	rx_hit h = {rule, end};
+static inline rx_hit rx_hit_of(int32_t rule, int32_t end, int32_t pos) {
+	rx_hit h = {(uint64_t)(uint32_t)end << 32 | (uint32_t)rule, pos};
 	return h;
 }
 
+/* Where an automaton written as code puts the tokens it can give itself:
+   the list, the buffer t lies in at base, and the position to stop at. */
+typedef struct rx_sink {
+	struct rx_toks *out;
+	int32_t buf, base, end;
+} rx_sink;
+
 /* An automaton written as code: it gives what rx_dfa_run_end gives, and
    what rx_dfa_run gives when named is NULL. */
-typedef rx_hit (*rx_dfafn)(const struct rx_dfa *d, const int32_t *t, int32_t n, int32_t pos);
+typedef rx_hit (*rx_dfafn)(const struct rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g);
 
 typedef struct rx_dfa {
 	uint16_t ascii[128];
@@ -248,7 +258,7 @@ int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos);
 
 /* rx_dfa_run_end gives the rule win settles on from pos, as rx_dfa_run
    does, and the end of its match when the automaton follows it. */
-rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos);
+rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g);
 
 /* What a match of a rule does where that is simple: a token of type when
    token is set, and a move of the stack by one state at most. RX_STEP_OTHER
@@ -350,6 +360,22 @@ void rx_run_free(rx_run *r);
    rx_emit_group gives the tokens of e for that text, as one group of a
    bygroups match. */
 void rx_tok(rx_toks *out, int32_t type, int32_t buf, int32_t start, int32_t end);
+
+/* rx_put adds a token of type for g's text from start to end. */
+static inline void rx_put(const rx_sink *g, int32_t type, int32_t start, int32_t end) {
+	rx_toks *v = g->out;
+	if (v->n == v->cap) {
+		rx_tok(v, type, g->buf, g->base + start, g->base + end);
+		return;
+	}
+	rx_token *k = &v->t[v->n++];
+	k->type = type, k->buf = g->buf, k->start = g->base + start, k->end = g->base + end;
+}
+
+/* rx_extend makes the last token end at end. */
+static inline void rx_extend(const rx_sink *g, int32_t end) {
+	g->out->t[g->out->n - 1].end = g->base + end;
+}
 void rx_emit_group(rx_run *r, const rx_lexer *l, const rx_emitter *e, int32_t buf, int32_t start, int32_t end, rx_toks *out);
 
 /* rx_add_values gives a host lexer's tokens: their types and lengths, and

@@ -166,7 +166,7 @@ func writeGo(l *lexer, pkg string) ([]byte, error) {
 			name = fmt.Sprintf("%s_a%d", g.prefix, len(autoNames))
 			autos[key.String()] = name
 			autoNames = append(autoNames, name)
-			writeDFA(&g.defs, name, d)
+			writeDFA(&g.defs, name, d, cStays(l.states[s]))
 		}
 		if name != "" {
 			fmt.Fprintf(w, "\t\t%q: %s,\n", s, name)
@@ -762,7 +762,7 @@ func (g *generator) entry(name string, p *prog, e int) {
 }
 
 // writeDFA writes d as the variable name.
-func writeDFA(w *bytes.Buffer, name string, d *rt.DFA) {
+func writeDFA(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 	nums := func(field string, n int, at func(i int) int64) {
 		if n == 0 {
 			return
@@ -810,7 +810,7 @@ func writeDFA(w *bytes.Buffer, name string, d *rt.DFA) {
 	}
 	w.WriteString("}\n\n")
 	if len(d.Win) <= codeStates {
-		writeDFACode(w, name+"_run", d)
+		writeDFACode(w, name+"_run", d, stays)
 	}
 }
 
@@ -837,80 +837,123 @@ func startsOf(d *rt.DFA) (order []int, of map[int][]string) {
 
 // writeDFACode writes d as the function name, a label for each state
 // that reads on, which gives what d.RunEnd gives.
-func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
+func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 	classes := int(d.End) + 1
 	flag := func(s int, f uint8) bool { return d.Flags != nil && d.Flags[s]&f != 0 }
 	settled := func(s int) bool { return d.Win[s] != -2 }
-	// end is the end of the match a settled state gives, -1 for none.
-	end := func(s int) string {
-		if flag(s, rt.Exact) {
-			return "end"
-		}
-		return "-1"
-	}
-	// to writes the move to state s, past a character of length n at pos.
-	to := func(s int) string {
-		var b strings.Builder
-		if flag(s, rt.Accept) && settled(s) {
-			return fmt.Sprintf("return %d, pos\n", d.Win[s])
-		}
-		if flag(s, rt.Accept) {
-			b.WriteString("end = pos\n")
-		}
-		if flag(s, rt.Past) {
-			fmt.Fprintf(&b, "return %d, pos + n\n", d.Win[s])
-		} else if settled(s) {
-			fmt.Fprintf(&b, "return %d, %s\n", d.Win[s], end(s))
-		} else {
-			fmt.Fprintf(&b, "pos += n\ngoto s%d\n", s)
-		}
-		return b.String()
-	}
-	fmt.Fprintf(w, "func %s(d *rt.DFA, t string, pos int) (int, int) {\nend := -1\nvar c uint16\nvar n int\n_, _, _ = end, c, n\n", name)
-	// begin writes the move to the start state s, before any character.
-	begin := func(s int) {
-		if settled(s) {
-			fmt.Fprintf(w, "return %d, %s\n", d.Win[s], end(s))
-		} else {
-			fmt.Fprintf(w, "goto s%d\n", s)
-		}
-	}
+	stay := func(s int) bool { return d.Named != nil && d.Win[s] >= 0 && stays[d.Win[s]].ok }
 	order, of := startsOf(d)
-	if len(order) > 1 {
-		fmt.Fprintf(w, "c = %d\nif pos > 0 {\nif b := t[pos-1]; b < 0x80 {\nc = d.ASCII[b]\n} else {\nc = d.ClassBefore(t, pos)\n}\n}\nswitch c {\n", d.End)
-		for _, s := range order[1:] {
-			fmt.Fprintf(w, "case %s:\n", strings.Join(of[s], ", "))
-			begin(s)
-		}
-		w.WriteString("}\n")
+	start := order[0]
+	starts := map[int]bool{}
+	for _, s := range order {
+		starts[s] = true
 	}
-	begin(order[0])
-	for s := range d.Win {
-		if settled(s) {
-			continue
-		}
-		fmt.Fprintf(w, "s%d:\n", s)
-		next := make([]int, classes)
+	next := func(s int) []int {
+		out := make([]int, classes)
 		for c := range classes {
-			next[c] = d.Step(s, uint16(c))
+			out[c] = d.Step(s, uint16(c))
 		}
-		// A run of ASCII bytes that keep the automaton in s.
-		var loop [2]uint64
+		return out
+	}
+	// loopOf gives the ASCII bytes that keep the automaton in s.
+	loopOf := func(s int, next []int) (loop [2]uint64) {
 		for b := range 128 {
 			if next[d.ASCII[b]] == s {
 				loop[b>>6] |= 1 << (b & 63)
 			}
 		}
-		if loop != [2]uint64{} {
-			if flag(s, rt.Accept) {
-				w.WriteString("if from := pos; true {\n")
+		return loop
+	}
+	// Where all begin in one state that reads on, a match that ends before
+	// the character just read goes on there with that character's class.
+	reuse := len(order) == 1 && !settled(start) && loopOf(start, next(start)) == [2]uint64{}
+	used := map[string]bool{}
+	take := func(s int, kept bool) string {
+		l := fmt.Sprintf("w%d", d.Win[s])
+		if kept && reuse && stays[d.Win[s]].ascii == [2]uint64{} {
+			l += "c"
+		}
+		used[l] = true
+		return l
+	}
+	// settle writes what the settled state s, come to from state from, or
+	// from no state at -1, gives.
+	settle := func(from, s int) string {
+		win := d.Win[s]
+		switch {
+		case flag(s, rt.Past):
+			if stay(s) {
+				return fmt.Sprintf("end = pos + n\ngoto %s\n", take(s, false))
 			}
-			fmt.Fprintf(w, "for pos < len(t) {\nb := t[pos]\nm := uint64(%#x)\nif b >= 64 {\nm = %#x\n}\nif b >= 128 || m>>(b&63)&1 == 0 {\nbreak\n}\npos++\n}\n", loop[0], loop[1])
+			return fmt.Sprintf("return %d, pos + n, at\n", win)
+		case flag(s, rt.Accept) && from >= 0:
+			if !stay(s) {
+				return fmt.Sprintf("return %d, pos, at\n", win)
+			}
+			if !starts[from] {
+				return fmt.Sprintf("end = pos\ngoto %s\n", take(s, true))
+			}
+			return fmt.Sprintf("end = pos\nif end > at {\ngoto %s\n}\nreturn %d, end, at\n", take(s, true), win)
+		case flag(s, rt.Exact):
+			if stay(s) {
+				return fmt.Sprintf("if end > at {\ngoto %s\n}\nreturn %d, end, at\n", take(s, false), win)
+			}
+			return fmt.Sprintf("return %d, end, at\n", win)
+		}
+		return fmt.Sprintf("return %d, -1, at\n", win)
+	}
+	// to writes the move from state from to state s, past a character of
+	// length n at pos.
+	to := func(from, s int) string {
+		switch {
+		case settled(s):
+			return settle(from, s)
+		case flag(s, rt.Accept):
+			return fmt.Sprintf("end = pos\npos += n\ngoto s%d\n", s)
+		}
+		return fmt.Sprintf("pos += n\ngoto s%d\n", s)
+	}
+	var body bytes.Buffer
+	b := &body
+	// begin writes the move to the start state s, before any character.
+	begin := func(s int) {
+		if settled(s) {
+			b.WriteString(settle(-1, s))
+		} else {
+			fmt.Fprintf(b, "goto s%d\n", s)
+		}
+	}
+	b.WriteString("at, end = pos, -1\n")
+	if len(order) > 1 {
+		fmt.Fprintf(b, "c = %d\nif pos > 0 {\nif b := t[pos-1]; b < 0x80 {\nc = d.ASCII[b]\n} else {\nc = d.ClassBefore(t, pos)\n}\n}\nswitch c {\n", d.End)
+		for _, s := range order[1:] {
+			fmt.Fprintf(b, "case %s:\n", strings.Join(of[s], ", "))
+			begin(s)
+		}
+		b.WriteString("}\n")
+	}
+	begin(start)
+	againAt := -1
+	for s := range d.Win {
+		if settled(s) {
+			continue
+		}
+		fmt.Fprintf(b, "s%d:\n", s)
+		next := next(s)
+		// A run of ASCII bytes that keep the automaton in s.
+		if loop := loopOf(s, next); loop != [2]uint64{} {
 			if flag(s, rt.Accept) {
-				w.WriteString("if pos > from {\nend = pos - 1\n}\n}\n")
+				b.WriteString("if from := pos; true {\n")
+			}
+			fmt.Fprintf(b, "for pos < len(t) {\nb := t[pos]\nm := uint64(%#x)\nif b >= 64 {\nm = %#x\n}\nif b >= 128 || m>>(b&63)&1 == 0 {\nbreak\n}\npos++\n}\n", loop[0], loop[1])
+			if flag(s, rt.Accept) {
+				b.WriteString("if pos > from {\nend = pos - 1\n}\n}\n")
 			}
 		}
-		w.WriteString("if pos < len(t) && t[pos] < 0x80 {\nc, n = d.ASCII[t[pos]], 1\n} else {\nc, n = d.ClassSlow(t, pos)\n}\n")
+		b.WriteString("if pos < len(t) && t[pos] < 0x80 {\nc, n = d.ASCII[t[pos]], 1\n} else {\nc, n = d.ClassSlow(t, pos)\n}\n")
+		if reuse && s == start {
+			againAt = b.Len()
+		}
 		// The most common next state is the default.
 		count := map[int]int{}
 		var order []int
@@ -927,27 +970,84 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
 			}
 		}
 		if len(order) == 1 {
-			w.WriteString(to(def))
+			b.WriteString(to(s, def))
 			continue
 		}
-		w.WriteString("switch c {\n")
+		b.WriteString("switch c {\n")
 		for _, x := range order {
 			if x == def {
 				continue
 			}
-			w.WriteString("case ")
+			b.WriteString("case ")
 			sep := ""
 			for c, y := range next {
 				if y == x {
-					fmt.Fprintf(w, "%s%d", sep, c)
+					fmt.Fprintf(b, "%s%d", sep, c)
 					sep = ", "
 				}
 			}
-			w.WriteString(":\n")
-			w.WriteString(to(x))
+			b.WriteString(":\n")
+			b.WriteString(to(s, x))
 		}
-		w.WriteString("}\n")
-		w.WriteString(to(def))
+		b.WriteString("}\n")
+		b.WriteString(to(s, def))
+	}
+	// A match of rule i whose step is only a token goes on here with the
+	// next one: wIc where c is the class of the character at end.
+	more, again, runs := false, false, false
+	for i, st := range stays {
+		for _, kept := range []string{"", "c"} {
+			l := fmt.Sprintf("w%d%s", i, kept)
+			if !used[l] {
+				continue
+			}
+			fmt.Fprintf(b, "%s:\n", l)
+			if st.ascii != [2]uint64{} {
+				fmt.Fprintf(b, "for end < g.End {\nb := t[end]\nm := uint64(%#x)\nif b >= 64 {\nm = %#x\n}\nif b >= 128 || m>>(b&63)&1 == 0 {\nbreak\n}\nend++\n}\n", st.ascii[0], st.ascii[1])
+			}
+			if st.token && st.run {
+				runs = true
+				fmt.Fprintf(b, "if run == %d && at == last {\ng.Out[len(g.Out)-1].Value = t[from:end]\n} else {\nfrom = at\ng.Out = append(g.Out, chroma.Token{Type: %d, Value: t[at:end]})\n}\nrun, last = %d, end\n", i, st.typ, i)
+			} else if st.token {
+				fmt.Fprintf(b, "g.Out = append(g.Out, chroma.Token{Type: %d, Value: t[at:end]})\n", st.typ)
+			}
+			if st.run {
+				// The run goes on past the bounds, as in the loop.
+				fmt.Fprintf(b, "if end >= g.Limit || len(g.Out) >= g.Batch {\npos = g.Run(%d, t, end)\n", i)
+				if st.token {
+					b.WriteString("g.Out[len(g.Out)-1].Value = t[from:pos]\n")
+				}
+				b.WriteString("return -1, -1, pos\n}\n")
+			}
+			if kept == "" {
+				more = true
+				b.WriteString("goto more\n")
+			} else {
+				again = true
+				b.WriteString("goto morec\n")
+			}
+		}
+	}
+	if more {
+		b.WriteString("more:\npos = end\nif pos < g.Limit && len(g.Out) < g.Batch {\ngoto begin\n}\nreturn -1, -1, pos\n")
+	}
+	if again {
+		b.WriteString("morec:\nif pos < g.Limit && len(g.Out) < g.Batch {\nat, end = pos, -1\ngoto again\n}\nreturn -1, -1, pos\n")
+	}
+	fmt.Fprintf(w, "func %s(d *rt.DFA, t string, pos int, g *rt.Sink) (int, int, int) {\nvar at, end, n int\nvar c uint16\n_, _, _, _ = at, end, c, n\n", name)
+	if runs {
+		// The run rule whose token was the last one given, and its bounds.
+		w.WriteString("run, from, last := -1, 0, -1\n")
+	}
+	if more {
+		w.WriteString("begin:\n")
+	}
+	if again {
+		w.Write(body.Bytes()[:againAt])
+		w.WriteString("again:\n")
+		w.Write(body.Bytes()[againAt:])
+	} else {
+		w.Write(body.Bytes())
 	}
 	w.WriteString("}\n\n")
 }

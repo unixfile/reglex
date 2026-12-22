@@ -283,6 +283,29 @@ The C also tests an ASCII character's class, and whether it is a word character,
 
 This was timed against the step before it, in three rounds with a median spread of 0.9% for the C and 1.5% for Go. The C took 0.924 of the time, from 0.845 for Lua to 0.997 for CSS. Go took 0.997, within its spread.
 
+### An automaton that goes on by itself
+
+After each match the automaton returned to the loop, which added the token and called the automaton again, in the same state wherever the rule moves no stack. Now an automaton as code adds the token of such a match itself and starts on the next one with a jump. It returns at a match that moves the stack or gives more than one token, at the end of the text and, in Go, at a full batch. Where it has a single start and has read the character after the match, it goes on with that character's class in hand.
+
+A rule that takes one character gives one token for its matches in a row. The code runs over the ASCII characters that only this rule can take, and joins a match to the last token where that is of the same rule and ends there. The first form in Go left that out, and Markdown, with one token for each character of plain text, took 2.40 times the time. In the C the joining is new for some rules, so Markdown gives 60,673 tokens in place of 542,908.
+
+In the C the first form returned three 32-bit numbers in a struct, which gcc 12 writes to memory in parts and reads back whole. The processor waits for that, and five languages took up to 1.105 times the time. Two 64-bit fields come back in registers.
+
+This was timed against the step before it. The C took 0.932 of the time, from 0.793 for Markdown to 0.982 for CSS, in three rounds with a median spread of 0.9%. Go took 0.959, from 0.875 for Markdown to 1.042 for HTML, in six rounds with a median spread of 3.0%.
+
 ### Tried and not kept
+
+Each was timed on the C, in three rounds with a median spread of 0.7% to 0.9%, against the code before the automaton went on by itself.
+
+| Attempt | Median | Least | Most |
+|---|---|---|---|
+| A full row of next states for every state of an automaton in tables | 1.302 | 0.954 CSS | 1.688 JSON |
+| The same only for automata above the C's cap of 1,000 states | 1.000 | 0.878 CSS | 1.010 Kotlin |
+| Matches through a look ahead at their end | 1.002 | 0.737 C | 1.010 C# |
+| That and matches of nothing on the short way | 1.010 | 0.735 C | 1.041 JSON |
+
+The first ran every automaton from its tables, so its figure is what code saves over full tables. The second gained only for CSS and added 1.2 MB to the 15.9 MB of program text. The third let the automaton follow a rule that ends in a look ahead. In Go it took 0.997 at the median and 0.804 for the language C, whose rule for function names ends in one. The language Go took 0.952 in the C, and the rest moved within 3%, so it gains nothing at the median.
+
+Building with gcc's profile feedback took 0.937, from 0.894 for HTML to 0.972 for XML. That is a bound and not a result, since gcc trained on the same texts it was timed on. It shows about how much a better order of the same code can give.
 
 The C moved on with `pos += pos < n`, which stays in place at the end of the text. Every state settles there, so a plain `pos++` gives the same. It saved 0.9% of the instructions and took 1.009 times the time, from 0.976 to 1.047 for MySQL, at a spread of 0.9%.

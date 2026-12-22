@@ -3,6 +3,8 @@ package rt
 import (
 	"sync"
 	"unicode/utf8"
+
+	"github.com/alecthomas/chroma/v3"
 )
 
 // DFA is the automaton of a state, which reglex builds: from a position
@@ -40,14 +42,41 @@ type DFA struct {
 	Tmpl  []int32
 	Dense []uint16
 
-	// Code, when not nil, is the automaton written as Go, which gives what
-	// RunEnd gives, and what Run gives when Named is nil.
-	Code func(d *DFA, t string, pos int) (w, end int)
+	// Code, when not nil, is the automaton written as Go. It gives what
+	// RunEnd gives at a position at, and what Run gives when Named is nil.
+	// at is pos, or past matches from pos on that give a token or none and
+	// leave the stack: it adds their tokens to g itself, up to g's bounds,
+	// where it gives -1.
+	Code func(d *DFA, t string, pos int, g *Sink) (w, end, at int)
 
 	templates map[string]int32 // while rows are added
 
 	loopOnce sync.Once
 	loops    []*[2]uint64 // the ASCII bytes after which each state stays, or nil
+}
+
+// Sink is where an automaton as code puts the tokens it can give itself,
+// until the position Limit or Batch tokens. A run of matches of one
+// character goes on to End.
+type Sink struct {
+	Out               []chroma.Token
+	Limit, Batch, End int
+	state             *cstate
+}
+
+// Run gives where the run of rule i of the state that ends at pos so far
+// ends.
+func (g *Sink) Run(i int, t string, pos int) int {
+	if g.state == nil {
+		return pos
+	}
+	return g.state.run(i, t, pos, g.End)
+}
+
+// runEnd is RunEnd as Code is called.
+func (d *DFA) runEnd(t string, pos int, _ *Sink) (w, end, at int) {
+	w, end = d.RunEnd(t, pos)
+	return w, end, pos
 }
 
 // The flags of a state.

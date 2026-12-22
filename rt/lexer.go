@@ -2,6 +2,7 @@ package rt
 
 import (
 	"iter"
+	"math"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -279,6 +280,10 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 	if stop >= 0 {
 		limit = min(end, stop)
 	}
+	g := &Sink{Limit: limit, Batch: math.MaxInt, End: end}
+	if flush != nil {
+		g.Batch = batch
+	}
 	for pos < limit && len(stack) > 0 {
 		if flush != nil && len(out) >= batch {
 			if !flush(out) {
@@ -307,8 +312,13 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 			// As long as it gives whole matches of rules that give one token
 			// or none and move the stack by one state at most, the loop needs
 			// nothing else, so it goes from a token straight on to the next.
+			g.Out, g.state = out, st
 			for {
-				w, wend = st.follow(st.dfa, t, pos)
+				w, wend, pos = st.follow(st.dfa, t, pos, g)
+				if pos >= limit || len(g.Out) >= g.Batch {
+					w = stepped
+					break
+				}
 				if wend <= pos {
 					break
 				}
@@ -320,7 +330,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 					wend = st.run(w, t, wend, end)
 				}
 				if a.token {
-					out = append(out, chroma.Token{Type: a.typ, Value: t[pos:wend]})
+					g.Out = append(g.Out, chroma.Token{Type: a.typ, Value: t[pos:wend]})
 				}
 				pos = wend
 				if a.kind != stepStay {
@@ -336,12 +346,14 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 						break
 					}
 					st = c.states[state]
+					g.state = st
 				}
-				if pos >= limit || len(out) >= batch && flush != nil {
+				if pos >= limit || len(g.Out) >= g.Batch {
 					w = stepped
 					break
 				}
 			}
+			out = g.Out
 			if w == stepped {
 				continue
 			}

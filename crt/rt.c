@@ -566,12 +566,13 @@ int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos) {
 	}
 }
 
-rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos) {
-	int32_t s = dfa_start(d, t, pos), end = -1;
+rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g) {
+	int32_t s = dfa_start(d, t, pos), end = -1, at = pos;
+	(void)g;
 	for (;;) {
 		if (d->win[s] != -2) {
 			uint8_t f = d->flags[s];
-			return rx_hit_of(d->win[s], !(f & RX_EXACT) ? -1 : f & RX_PAST ? pos : end);
+			return rx_hit_of(d->win[s], !(f & RX_EXACT) ? -1 : f & RX_PAST ? pos : end, at);
 		}
 		if (d->loop[s] >= 0) {
 			/* Stay in s over a run of its characters, as a matcher's
@@ -647,6 +648,7 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 	view *groups = NULL;
 	int32_t capgroups = 0;
 	int32_t pos = 0, last = -1, stuck = 0;
+	const rx_sink sink = {out, buf, base, end};
 	while (pos < end && nstack > 0 && !r->trouble) {
 		if (pos != last)
 			last = pos, stuck = 0;
@@ -672,8 +674,13 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 			   next. */
 			int stepped = 0;
 			for (;;) {
-				rx_hit h = st->follow(st->dfa, t, n, pos);
-				w = h.rule, wend = h.end;
+				rx_hit h = st->follow(st->dfa, t, n, pos, &sink);
+				pos = (int32_t)h.pos;
+				if (pos >= end) {
+					stepped = 1;
+					break;
+				}
+				w = (int32_t)(uint32_t)h.what, wend = (int32_t)(h.what >> 32);
 				if (wend <= pos)
 					break;
 				const rx_step *s = &st->steps[w];
