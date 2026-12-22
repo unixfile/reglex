@@ -13,10 +13,11 @@ import (
 	"github.com/unixfile/reglex/rt"
 )
 
-// BenchmarkFiles times chroma, the instructions and, with the tag gen, the
-// generated Go from a source to its tokens, on each file in the directory
-// REGLEX_BENCH names, eg testdata/bench. The lexer is chroma's
-// for the file's name.
+// BenchmarkFiles times chroma, the instructions, with the tag gen the
+// generated Go, and with the tag c the C lexers, from a source to its
+// tokens, on each file in the directory REGLEX_BENCH names, eg
+// testdata/bench. The lexer is chroma's for the file's name. The C lexers
+// are timed through cgo to Go's tokens, c-cgo, and in C alone, c.
 func BenchmarkFiles(b *testing.B) {
 	dir := os.Getenv("REGLEX_BENCH")
 	if dir == "" {
@@ -27,6 +28,10 @@ func BenchmarkFiles(b *testing.B) {
 		b.Fatal(err)
 	}
 	pairs, _ := load()
+	byName := map[string]*pair{}
+	for _, p := range pairs {
+		byName[p.mine.name] = p
+	}
 	for _, f := range files {
 		l := lexers.Match(f.Name())
 		if f.IsDir() || l == nil {
@@ -45,22 +50,29 @@ func BenchmarkFiles(b *testing.B) {
 		}
 		text := string(src)
 		lines := strings.Count(text, "\n")
-		sides := []struct {
+		type side struct {
 			name string
-			l    chroma.Lexer
-		}{{"chroma", p.ref}, {"vm", p.vm}}
+			run  func(b *testing.B, text string)
+		}
+		lexer := func(name string, l chroma.Lexer) side {
+			return side{name, func(b *testing.B, text string) { tokens(b, l, text) }}
+		}
+		sides := []side{lexer("chroma", p.ref), lexer("vm", p.vm)}
 		if p.gen != nil {
-			sides = append(sides, struct {
-				name string
-				l    chroma.Lexer
-			}{"gen", p.gen})
+			sides = append(sides, lexer("gen", p.gen))
+		}
+		if p.nat != nil {
+			sides = append(sides, side{"c-cgo", func(_ *testing.B, text string) { p.nat.Tokens(&rt.Run{}, text, false) }})
+			run, free := cTimer(p, byName, text)
+			defer free()
+			sides = append(sides, side{"c", func(*testing.B, string) { run() }})
 		}
 		for _, s := range sides {
 			b.Run("lang="+name+"/lexer="+s.name, func(b *testing.B) {
-				tokens(b, s.l, "x\n")
+				s.run(b, "x\n")
 				b.ReportAllocs()
 				for b.Loop() {
-					tokens(b, s.l, text)
+					s.run(b, text)
 				}
 				b.ReportMetric(float64(b.Elapsed().Nanoseconds())/1000/float64(b.N)/float64(lines), "µs/line")
 			})

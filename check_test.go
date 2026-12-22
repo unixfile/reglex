@@ -54,6 +54,11 @@ type tokenizer interface {
 // every check runs on it.
 var cSideOf func(p *pair, byName map[string]*pair)
 
+// cTimer gives a function that lexes text with p's C lexer without handing
+// the tokens to Go, and a function that frees the text, when the build has
+// the C lexers.
+var cTimer func(p *pair, byName map[string]*pair, text string) (run func() int, free func())
+
 // tok is the side of p the checks compare with chroma.
 func (p *pair) tok() tokenizer {
 	if p.nat != nil {

@@ -48,3 +48,17 @@ The checks ran again on 2026-12-19 on a Core Ultra 5 125H, after reglex stopped 
 The 25 left out are texts chroma gives up on under the load of a full run, as `doc/checks.md` describes. On two of them, a C match ran out of steps too: Fortran's string rule on a WebAssembly text and JSONata's `'(\\|\\'|[^'])*'` on a TLA+ text.
 
 On the 720 samples, one run after another on all 8 threads of a Core Ultra 5 125H, chroma takes 1.59 s, the instructions 0.78 s, the generated Go 0.54 s and the generated C 0.41 s. The 54 rules written as instructions run in the C runtime's VM, as they run in Go's.
+
+## Against the generated Go, 2026-12-22
+
+With the tags `gen` and `c`, `BenchmarkFiles` times the C lexers beside chroma and the generated Go in two ways. `c-cgo` is what a Go caller pays: the text goes to C as code points and the tokens come back as Go strings. `c` times the lexing in C alone, on text already in C, with the tokens left in C.
+
+At reglex eb02379 the C lexers lack the speed work the Go lexers got after e041898. On alpha1, pinned to its 8 performance threads, as medians of five runs on `testdata/bench`, `c` took a median 2.34 times the generated Go's time, from 1.18 for HTML to 8.25 for Markdown, and `c-cgo` 3.25 times. Markdown, CSS and Ruby took the longest, at 7.7 to 8.3 times.
+
+```
+REGLEX_GO=$PWD/lexers go test -count=1 -run TestWriteGo .
+REGLEX_C=$PWD/clexers go test -count=1 -run '^TestWriteC$' -timeout 1800s .
+REGLEX_BENCH=testdata/bench go test -tags 'gen c' -run '^$' -bench Files .
+```
+
+The four checks passed under the tag `c` at eb02379 in 1,507 s on alpha1, where TestWriteC built the C lexers in 80 s.

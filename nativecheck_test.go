@@ -10,7 +10,14 @@ import (
 
 // With the tag c, every check runs on the lexers written as C, which
 // TestWriteC builds in clexers/.
-func init() { cSideOf = useC }
+func init() { cSideOf, cTimer = useC, timeC }
+
+// timeC gives native.Lexer's Timer for p's C lexer, with calls going where
+// the checks send them.
+func timeC(p *pair, byName map[string]*pair, text string) (func() int, func()) {
+	c := &cSide{nativeLexer(p.mine.name), byName}
+	return c.l.Timer(text, c.find)
+}
 
 func useC(p *pair, byName map[string]*pair) {
 	l := nativeLexer(p.mine.name)

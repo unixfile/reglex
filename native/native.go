@@ -180,6 +180,40 @@ func (l *Lexer) Tokens(text string, nested bool, limit int, find Finder) ([]chro
 	return toks, slow, ""
 }
 
+// Timer gives a function that lexes text as Tokens does, with the text
+// already in C, and gives the number of tokens without handing them to Go:
+// it times the lexing in C alone. free releases the text.
+func (l *Lexer) Timer(text string, find Finder) (run func() int, free func()) {
+	rs := []rune(text)
+	ct := (*C.int32_t)(C.malloc(C.size_t(4 * max(len(rs), 1))))
+	if len(rs) > 0 {
+		copy(unsafe.Slice((*rune)(unsafe.Pointer(ct)), len(rs)), rs)
+	}
+	c := &call{find: find}
+	h := cgo.NewHandle(c)
+	hp := (*cgo.Handle)(C.malloc(C.size_t(unsafe.Sizeof(h))))
+	*hp = h
+	run = func() int {
+		c.hosts = c.hosts[:0]
+		var r C.rx_run
+		C.rx_go_setup(&r, unsafe.Pointer(hp), C.int64_t(math.MaxInt64))
+		defer C.rx_run_free(&r)
+		if C.rx_tokens(&r, l.p, ct, C.int32_t(len(rs)), 0) != 0 {
+			panic(rt.Trouble(C.GoString(r.trouble)))
+		}
+		if c.panicked != nil {
+			panic(c.panicked)
+		}
+		return int(r.out.n)
+	}
+	free = func() {
+		h.Delete()
+		C.free(unsafe.Pointer(hp))
+		C.free(unsafe.Pointer(ct))
+	}
+	return run, free
+}
+
 func b2c(b bool) C.int {
 	if b {
 		return 1
