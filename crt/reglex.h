@@ -185,13 +185,13 @@ typedef struct rx_onerun {
    to begin in by the class of the character before the position, and its
    last for none. win is the rule a state settles on, -1 for none, or -2
    while it reads on. named, when not NULL, is the rule rx_dfa_run gives,
-   and then flags holds RX_ACCEPT and RX_EXACT for each state and
+   and then flags holds rt's Accept, Exact and Past for each state and
    rx_dfa_run_end follows a rule's whole match. Row s lists classes
    keys[off[s]..off[s+1]) with their states in next, and for the other
    classes it is the template that starts at dense[tmpl[s]]. loop[s], when
    not -1, is the index in loops of the ASCII characters after which s
    stays s. */
-enum { RX_ACCEPT = 1, RX_EXACT = 2 };
+enum { RX_ACCEPT = 1, RX_EXACT = 2, RX_PAST = 4 };
 
 struct rx_dfa;
 

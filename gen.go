@@ -832,7 +832,9 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
 		if flag(s, rt.Accept) {
 			b.WriteString("end = pos\n")
 		}
-		if settled(s) {
+		if flag(s, rt.Past) {
+			fmt.Fprintf(&b, "return %d, pos + n, true\n", d.Win[s])
+		} else if settled(s) {
 			fmt.Fprintf(&b, "return %d, end, %v\n", d.Win[s], flag(s, rt.Exact))
 		} else {
 			fmt.Fprintf(&b, "pos += n\ngoto s%d\n", s)

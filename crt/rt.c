@@ -554,6 +554,8 @@ int32_t rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos
 	*end = -1;
 	for (;;) {
 		if (d->win[s] != -2) {
+			if (d->flags[s] & RX_PAST)
+				*end = pos;
 			*exact = (d->flags[s] & RX_EXACT) != 0;
 			return d->win[s];
 		}

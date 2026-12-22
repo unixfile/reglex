@@ -249,6 +249,7 @@ Each figure is a median over the languages, of three rounds on a Core Ultra 5 12
 | Step, on top of those above it | C | Least | Most | Go | Least | Most |
 |---|---|---|---|---|---|---|
 | Alike states merged | 0.985 | 0.753 Java | 1.010 C# | 0.998 | 0.964 Bash | 1.015 JavaScript |
+| States that settle a character early | 0.974 | 0.750 Java | 0.997 C# | 0.998 | 0.955 Bash | 1.019 C# |
 
 ### Alike states merged
 
@@ -257,3 +258,7 @@ The builders make a state for each set of threads, and many sets do the same fro
 Before that it drops the note of a match's end where every way on notes a later one first. An identifier's states after its first letter and after the next differ in nothing else.
 
 On the 25 languages 57,567 states become 34,388. Fewer automata pass the C's cap of 1,000 states: Python has one in place of five, and Ruby's three, Java's one and MySQL's one are gone, while CSS keeps its four. Those languages gain the most, since their automata now run as code.
+
+### States that settle early
+
+After the one character of a rule for a bracket, the automaton read the next character before it gave the match, though nothing the character could be changed the answer. A state that every class leads to the same settled state from now settles itself. Its flag `Past` says that the match ends after the character that led to it.

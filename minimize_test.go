@@ -135,13 +135,16 @@ func randomTable(r *rand.Rand, classes int, whole bool) *table {
 // random automata and texts.
 func TestMinimizeKeepsWhatItGives(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
-	fewer := 0
+	fewer, past := 0, 0
 	for i := range 4000 {
 		classes, whole := 1+r.IntN(5), i%4 > 0
 		b, in := letters(classes), randomTable(r, classes, whole)
 		d := in.clone().dfa(b)
 		if len(d.Win) < len(in.win) {
 			fewer++
+		}
+		if slices.ContainsFunc(d.Flags, func(f uint8) bool { return f&rt.Past != 0 }) {
+			past++
 		}
 		for range 20 {
 			text := make([]byte, r.IntN(9))
@@ -166,8 +169,34 @@ func TestMinimizeKeepsWhatItGives(t *testing.T) {
 			}
 		}
 	}
-	if fewer < 1000 {
-		t.Errorf("only %d automata lost states", fewer)
+	if fewer < 1000 || past < 100 {
+		t.Errorf("only %d automata lost states and %d settle early", fewer, past)
+	}
+}
+
+func TestSettleEarly(t *testing.T) {
+	const u = undecided
+	// State 0 reads one character of class 0 into state 1, from where
+	// everything leads to state 2, which notes the end and settles.
+	in := &table{
+		start: []int{0, 0, 0},
+		rows:  [][]int{{1, 3, 3}, {2, 2, 2}, nil, nil},
+		win:   []int16{u, u, 0, -1},
+		named: []int16{u, 0, 0, -1},
+		flags: []uint8{0, 0, rt.Accept | rt.Exact, 0},
+	}
+	in.settleEarly()
+	if in.rows[1] != nil || in.win[1] != 0 || in.flags[1] != rt.Exact|rt.Past {
+		t.Errorf("state 1 has row %v, win %d, flags %d, want it settled on 0 past its character", in.rows[1], in.win[1], in.flags[1])
+	}
+	if in.rows[0] == nil {
+		t.Error("the start settled, and no character led to it")
+	}
+	// A start keeps its row even where every class leads to one state.
+	in = &table{start: []int{0, 0}, rows: [][]int{{1, 1}, nil}, win: []int16{u, 0}, named: []int16{0, 0}, flags: []uint8{0, rt.Accept | rt.Exact}}
+	in.settleEarly()
+	if in.rows[0] == nil {
+		t.Error("a start with one way on settled")
 	}
 }
 

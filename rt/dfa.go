@@ -28,7 +28,8 @@ type DFA struct {
 	// reads on. An automaton with Named follows the matches of some rules
 	// past that point, and Win settles where RunEnd stops.
 	Named []int16
-	// Flags holds Accept and Exact for each state, when Named is not nil.
+	// Flags holds Accept, Exact and Past for each state, when Named is not
+	// nil.
 	Flags []uint8
 	// Row s lists classes Keys[Off[s]:Off[s+1]] with their states in
 	// Next, and for the other classes it is the template that starts at
@@ -57,6 +58,9 @@ const (
 	// Exact: the state settles on a rule whose match ends where the last
 	// state with Accept says.
 	Exact
+	// Past: the state settles, and the match ends past the character that
+	// led to it.
+	Past
 )
 
 // maxKeys is the most classes a row lists before it is a template of its
@@ -231,6 +235,9 @@ func (d *DFA) RunEnd(t string, pos int) (w, end int, exact bool) {
 	end = -1
 	for {
 		if w := d.Win[s]; w != -2 {
+			if d.Flags[s]&Past != 0 {
+				end = pos
+			}
 			return int(w), end, d.Flags[s]&Exact != 0
 		}
 		if l := d.loops[s]; l != nil {

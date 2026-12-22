@@ -18,6 +18,46 @@ type table struct {
 	flags []uint8 // nil as named is
 }
 
+// settleEarly settles a state that every next character leads to the same
+// settled state from, eg after the one character of a rule for a bracket,
+// so the automaton stops without looking at the next character. Where the
+// match ends at the position the state is in, the state takes Past. A
+// start keeps its row, since no character has led to it.
+func (t *table) settleEarly() {
+	start := make([]bool, len(t.rows))
+	for _, s := range t.start {
+		start[s] = true
+	}
+	for changed := true; changed; {
+		changed = false
+		for s := len(t.rows) - 1; s >= 0; s-- {
+			row := t.rows[s]
+			if row == nil || start[s] || t.rows[row[0]] != nil {
+				continue
+			}
+			to := row[0]
+			if slices.ContainsFunc(row, func(n int) bool { return n != to }) {
+				continue
+			}
+			if t.flags != nil {
+				switch f := t.flags[to]; {
+				case f&rt.Past != 0:
+					continue // the match ends a character on
+				case f&rt.Exact == 0:
+					t.flags[s] = 0
+				case f&rt.Accept != 0:
+					t.flags[s] = rt.Exact | rt.Past
+				default:
+					t.flags[s] = rt.Exact | t.flags[s]&rt.Accept
+				}
+				t.named[s] = t.win[to]
+			}
+			t.win[s], t.rows[s] = t.win[to], nil
+			changed = true
+		}
+	}
+}
+
 // dropEnds clears Accept where no state reads the end it notes: every way
 // on notes a later one first, or settles on a rule whose end is not
 // exact. An identifier's states after its first letter and after the
@@ -28,7 +68,7 @@ func (t *table) dropEnds() {
 	}
 	reads := make([]bool, len(t.rows)) // the end noted so far may be given
 	for s, row := range t.rows {
-		reads[s] = row == nil && t.flags[s]&rt.Exact != 0
+		reads[s] = row == nil && t.flags[s]&rt.Exact != 0 && t.flags[s]&rt.Past == 0
 	}
 	for changed := true; changed; {
 		changed = false
@@ -165,6 +205,7 @@ func (t *table) classes() []int {
 // dfa gives the automaton of t, whose classes are b's, with as few states
 // and classes as give the same.
 func (t *table) dfa(b *automatonBuilder) *rt.DFA {
+	t.settleEarly()
 	t.dropEnds()
 	t.merge()
 	class := t.classes()

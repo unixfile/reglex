@@ -853,7 +853,9 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
 		if flag(s, rt.Accept) {
 			b.WriteString("\t*end = pos;\n")
 		}
-		if settled(s) {
+		if flag(s, rt.Past) {
+			fmt.Fprintf(&b, "\t*end = pos + 1;\n\t*exact = 1;\n\treturn %d;\n", d.Win[s])
+		} else if settled(s) {
 			fmt.Fprintf(&b, "\t*exact = %d;\n\treturn %d;\n", b2i(flag(s, rt.Exact)), d.Win[s])
 		} else {
 			fmt.Fprintf(&b, "\tpos += pos < n;\n\tgoto s%d;\n", s)
