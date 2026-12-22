@@ -105,6 +105,15 @@ typedef struct rx_emitter {
 	int32_t nremap;
 } rx_emitter;
 
+struct rx_run;
+struct rx_lexer;
+struct rx_toks;
+
+/* A rule's tokens of a bygroups match, from its registers, as reglex
+   writes them as code: buf and base give the text the registers count
+   in. */
+typedef void (*rx_tokensfn)(struct rx_run *r, const struct rx_lexer *l, const rx_emitter *e, const int32_t *regs, int32_t buf, int32_t base, struct rx_toks *out);
+
 /* How a rule gives its tokens: none, eg a token of Ignore; one token of
    the match; or as its emitter says. */
 enum { RX_EMIT_NONE, RX_EMIT_TOKEN, RX_EMIT_OTHER };
@@ -116,6 +125,7 @@ typedef struct rx_rule {
 	int32_t nmoves;
 	const rx_emitter *emit;
 	uint8_t emits; /* RX_EMIT_NONE, RX_EMIT_TOKEN or RX_EMIT_OTHER */
+	rx_tokensfn tokens; /* NULL, or the tokens of a bygroups match as code */
 } rx_rule;
 
 /* A run of a rule that matches one character of one, moves no state and
@@ -143,6 +153,12 @@ typedef struct rx_onerun {
    after which s stays s, in loops. */
 enum { RX_ACCEPT = 1, RX_EXACT = 2 };
 
+struct rx_dfa;
+
+/* An automaton written as code: it gives what rx_dfa_run_end gives, and
+   what rx_dfa_run gives when named is NULL. */
+typedef int32_t (*rx_dfafn)(const struct rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int32_t *end, int *exact);
+
 typedef struct rx_dfa {
 	uint16_t ascii[128];
 	const int32_t *ranges;
@@ -159,7 +175,32 @@ typedef struct rx_dfa {
 	const uint16_t *dense;
 	const int32_t *loop;
 	const uint64_t *loops;
+	rx_dfafn code; /* NULL, or the automaton as code */
 } rx_dfa;
+
+/* rx_dfa_class gives the class of character c, -1 for the end. */
+static inline uint16_t rx_dfa_class(const rx_dfa *d, int32_t c) {
+	if ((uint32_t)c < 128)
+		return d->ascii[c];
+	if (c < 0)
+		return d->end;
+	int32_t lo = 0, hi = d->nranges / 2;
+	while (lo < hi) {
+		int32_t mid = (int32_t)((uint32_t)(lo + hi) >> 1);
+		if (d->ranges[2 * mid] <= c)
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+	if (lo > 0 && c <= d->ranges[2 * lo - 1])
+		return d->rclass[lo - 1];
+	return d->other;
+}
+
+/* rx_dfa_start gives the state the automaton begins in at pos. */
+static inline int32_t rx_dfa_start(const rx_dfa *d, const int32_t *t, int32_t pos) {
+	return pos == 0 ? d->start[d->nstart - 1] : d->start[rx_dfa_class(d, t[pos - 1])];
+}
 
 /* rx_dfa_run gives the first rule that may match in t at pos, or -1. */
 int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos);
@@ -243,6 +284,12 @@ typedef struct rx_run {
    r keeps a pointer to text until rx_run_free. */
 int rx_tokens(rx_run *r, const rx_lexer *l, const int32_t *text, int32_t n, int nested);
 void rx_run_free(rx_run *r);
+
+/* rx_tok adds a token of type for the text from start to end of buf, and
+   rx_emit_group gives the tokens of e for that text, as one group of a
+   bygroups match. */
+void rx_tok(rx_toks *out, int32_t type, int32_t buf, int32_t start, int32_t end);
+void rx_emit_group(rx_run *r, const rx_lexer *l, const rx_emitter *e, int32_t buf, int32_t start, int32_t end, rx_toks *out);
 
 /* rx_add_values gives a host lexer's tokens: their types and lengths, and
    their texts one after the other. */

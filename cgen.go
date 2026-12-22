@@ -137,7 +137,12 @@ func writeC(l *lexer, ident string) ([]byte, error) {
 		if ru.emit != nil {
 			em = "&" + g.emitter(w, fmt.Sprintf("e%d", i), ru.emit, index)
 		}
-		fmt.Fprintf(w, "static const rx_rule r%d = {%s, %d, %d, %s, %d, %s, %s};\n", i, name, ru.prog.regs, ru.prog.groups, mv, len(ru.moves), em, cEmits(ru))
+		tokens := "NULL"
+		if groupsAsGo(ru) {
+			tokens = fmt.Sprintf("t%d", i)
+			g.groupTokens(tokens, ru.emit)
+		}
+		fmt.Fprintf(w, "static const rx_rule r%d = {%s, %d, %d, %s, %d, %s, %s, %s};\n", i, name, ru.prog.regs, ru.prog.groups, mv, len(ru.moves), em, cEmits(ru), tokens)
 	}
 	lists := &cLists{at: map[string]int{}}
 	for k, s := range names {
@@ -805,12 +810,138 @@ func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA) {
 		}
 		w.WriteString("\n};\n")
 	}
+	code := "NULL"
+	if len(d.Win) <= cCodeStates {
+		code = name + "_run"
+		writeCDFACode(w, code, d)
+	}
 	fmt.Fprintf(w, "static const rx_dfa %s = {{", name)
 	for c := range 128 {
 		fmt.Fprintf(w, "%d, ", d.ASCII[c])
 	}
-	fmt.Fprintf(w, "}, %s, %s, %d, %d, %d, %s, %d, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s};\n",
-		ranges, rclass, len(d.Ranges), d.Other, d.End, start, len(d.Start), win, named, flags, off, keys, next, tmpl, dense, loopName, loopsName)
+	fmt.Fprintf(w, "}, %s, %s, %d, %d, %d, %s, %d, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s};\n",
+		ranges, rclass, len(d.Ranges), d.Other, d.End, start, len(d.Start), win, named, flags, off, keys, next, tmpl, dense, loopName, loopsName, code)
+}
+
+// cCodeStates is the most states an automaton has to be written as C
+// code; a larger one runs from its tables alone. It is smaller than Go's
+// codeStates, since gcc takes far longer than Go's compiler on a large
+// function of labels and switches.
+var cCodeStates = 1000
+
+// writeCDFACode writes d as the static function name, a label for each
+// state that reads on, which gives what rx_dfa_run_end gives, as gen.go's
+// writeDFACode does in Go.
+func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
+	classes := int(d.End) + 1
+	flag := func(s int, f uint8) bool { return d.Flags != nil && d.Flags[s]&f != 0 }
+	settled := func(s int) bool { return d.Win[s] != -2 }
+	// to writes the move to state s, past the character at pos.
+	to := func(s int) string {
+		var b strings.Builder
+		if flag(s, rt.Accept) {
+			b.WriteString("\t*end = pos;\n")
+		}
+		if settled(s) {
+			fmt.Fprintf(&b, "\t*exact = %d;\n\treturn %d;\n", b2i(flag(s, rt.Exact)), d.Win[s])
+		} else {
+			fmt.Fprintf(&b, "\tpos += pos < n;\n\tgoto s%d;\n", s)
+		}
+		return b.String()
+	}
+	fmt.Fprintf(w, "static int32_t %s(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int32_t *end, int *exact) {\n\tuint16_t c;\n\tint32_t from;\n\t(void)c, (void)from;\n\t*end = -1;\n\tswitch (rx_dfa_start(d, t, pos)) {\n", name)
+	starts := map[int]bool{}
+	for _, s := range d.Start {
+		if starts[int(s)] {
+			continue
+		}
+		starts[int(s)] = true
+		if settled(int(s)) {
+			fmt.Fprintf(w, "\tcase %d:\n\t\t*exact = %d;\n\t\treturn %d;\n", s, b2i(flag(int(s), rt.Exact)), d.Win[s])
+		} else {
+			fmt.Fprintf(w, "\tcase %d:\n\t\tgoto s%d;\n", s, s)
+		}
+	}
+	w.WriteString("\t}\n\tabort();\n")
+	for s := range d.Win {
+		if settled(s) {
+			continue
+		}
+		fmt.Fprintf(w, "s%d:\n", s)
+		next := make([]int, classes)
+		for c := range classes {
+			next[c] = d.Step(s, uint16(c))
+		}
+		// A run of ASCII characters that keep the automaton in s.
+		var loop [2]uint64
+		for b := range 128 {
+			if next[d.ASCII[b]] == s {
+				loop[b>>6] |= 1 << (b & 63)
+			}
+		}
+		if loop != [2]uint64{} {
+			if flag(s, rt.Accept) {
+				w.WriteString("\tfrom = pos;\n")
+			}
+			fmt.Fprintf(w, "\twhile (pos < n && (uint32_t)t[pos] < 128 && (((t[pos] < 64 ? %#xULL : %#xULL) >> (t[pos] & 63)) & 1))\n\t\tpos++;\n", loop[0], loop[1])
+			if flag(s, rt.Accept) {
+				w.WriteString("\tif (pos > from)\n\t\t*end = pos - 1;\n")
+			}
+		}
+		w.WriteString("\tc = pos < n ? rx_dfa_class(d, t[pos]) : d->end;\n")
+		// The most common next state is the default.
+		count := map[int]int{}
+		var order []int
+		for _, x := range next {
+			if count[x] == 0 {
+				order = append(order, x)
+			}
+			count[x]++
+		}
+		def := order[0]
+		for _, x := range order {
+			if count[x] > count[def] {
+				def = x
+			}
+		}
+		if len(order) == 1 {
+			w.WriteString(to(def))
+			continue
+		}
+		w.WriteString("\tswitch (c) {\n")
+		for _, x := range order {
+			if x == def {
+				continue
+			}
+			for c, y := range next {
+				if y == x {
+					fmt.Fprintf(w, "\tcase %d:\n", c)
+				}
+			}
+			w.WriteString("\t{\n" + to(x) + "\t}\n")
+		}
+		w.WriteString("\t}\n")
+		w.WriteString(to(def))
+	}
+	w.WriteString("}\n\n")
+}
+
+// groupTokens writes the function name, which adds the tokens of e's
+// groups from the registers and skips empty ones, as gen.go's does in Go.
+// A group for another lexer goes to the runtime's emit.
+func (g *cgen) groupTokens(name string, e *emitter) {
+	w := &g.funcs
+	fmt.Fprintf(w, "static void %s(rx_run *r, const rx_lexer *l, const rx_emitter *e, const int32_t *regs, int32_t buf, int32_t base, rx_toks *out) {\n\tint32_t a, b;\n\t(void)r, (void)l, (void)e, (void)a, (void)b;\n", name)
+	for i, k := range e.kids {
+		a, b := 2*(i+1), 2*(i+1)+1
+		switch {
+		case k.kind != "token":
+			fmt.Fprintf(w, "\ta = regs[%d], b = regs[%d];\n\tif (a < 0)\n\t\ta = b = 0;\n\trx_emit_group(r, l, e->kids[%d], buf, base + a, base + b, out);\n", a, b, i)
+		case k.typ != chroma.Ignore:
+			fmt.Fprintf(w, "\ta = regs[%d], b = regs[%d];\n\tif (a >= 0 && b > a)\n\t\trx_tok(out, %d, buf, base + a, base + b);\n", a, b, int(k.typ))
+		}
+	}
+	w.WriteString("}\n\n")
 }
 
 // charTest writes the test of the forward char at pc, which goes to fail

@@ -405,6 +405,15 @@ static void call(rx_run *r, callee c, view text, int nested, rx_toks *out) {
 
 static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nested, rx_toks *out);
 
+static void emit(rx_run *r, const rx_lexer *l, const rx_emitter *e, const view *groups, int32_t ngroups, rx_toks *out);
+
+void rx_tok(rx_toks *out, int32_t type, int32_t buf, int32_t start, int32_t end) { tok(out, type, buf, start, end); }
+
+void rx_emit_group(rx_run *r, const rx_lexer *l, const rx_emitter *e, int32_t buf, int32_t start, int32_t end, rx_toks *out) {
+	view g = {buf, start, end};
+	emit(r, l, e, &g, 1, out);
+}
+
 static void emit(rx_run *r, const rx_lexer *l, const rx_emitter *e, const view *groups, int32_t ngroups, rx_toks *out) {
 	switch (e->kind) {
 	case RX_TOKEN:
@@ -460,31 +469,11 @@ static void emit(rx_run *r, const rx_lexer *l, const rx_emitter *e, const view *
 	}
 }
 
-static inline uint16_t dfa_class_of(const rx_dfa *d, int32_t c) {
-	if ((uint32_t)c < 128)
-		return d->ascii[c];
-	if (c < 0)
-		return d->end;
-	int32_t lo = 0, hi = d->nranges / 2;
-	while (lo < hi) {
-		int32_t mid = (int32_t)((uint32_t)(lo + hi) >> 1);
-		if (d->ranges[2 * mid] <= c)
-			lo = mid + 1;
-		else
-			hi = mid;
-	}
-	if (lo > 0 && c <= d->ranges[2 * lo - 1])
-		return d->rclass[lo - 1];
-	return d->other;
-}
-
 static inline uint16_t dfa_class(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos) {
-	return pos < n ? dfa_class_of(d, t[pos]) : d->end;
+	return pos < n ? rx_dfa_class(d, t[pos]) : d->end;
 }
 
-static inline int32_t dfa_start(const rx_dfa *d, const int32_t *t, int32_t pos) {
-	return pos == 0 ? d->start[d->nstart - 1] : d->start[dfa_class_of(d, t[pos - 1])];
-}
+static inline int32_t dfa_start(const rx_dfa *d, const int32_t *t, int32_t pos) { return rx_dfa_start(d, t, pos); }
 
 static inline int32_t dfa_step(const rx_dfa *d, int32_t s, uint16_t c) {
 	for (uint32_t i = d->off[s], e = d->off[s + 1]; i < e; i++)
@@ -613,7 +602,9 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 			   end, the rule needs no matcher. */
 			int32_t w, wend = -1;
 			int exact = 0;
-			if (st->dfa->named)
+			if (st->dfa->code)
+				w = st->dfa->code(st->dfa, t, n, pos, &wend, &exact);
+			else if (st->dfa->named)
 				w = rx_dfa_run_end(st->dfa, t, n, pos, &wend, &exact);
 			else
 				w = rx_dfa_run(st->dfa, t, n, pos);
@@ -687,6 +678,8 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		}
 		if (ru->emits == RX_EMIT_TOKEN)
 			tok(out, ru->emit->type, buf, base + regs[0], base + regs[1]);
+		else if (ru->emits == RX_EMIT_OTHER && ru->tokens)
+			ru->tokens(r, l, ru->emit, regs, buf, base, out);
 		else if (ru->emits == RX_EMIT_OTHER) {
 			if (ru->groups > capgroups) {
 				capgroups = ru->groups;
