@@ -862,20 +862,27 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
 		}
 		return b.String()
 	}
-	fmt.Fprintf(w, "static int32_t %s(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int32_t *end, int *exact) {\n\tuint16_t c;\n\tint32_t from;\n\t(void)c, (void)from;\n\t*end = -1;\n\tswitch (rx_dfa_start(d, t, pos)) {\n", name)
-	starts := map[int]bool{}
-	for _, s := range d.Start {
-		if starts[int(s)] {
-			continue
-		}
-		starts[int(s)] = true
-		if settled(int(s)) {
-			fmt.Fprintf(w, "\tcase %d:\n\t\t*exact = %d;\n\t\treturn %d;\n", s, b2i(flag(int(s), rt.Exact)), d.Win[s])
+	fmt.Fprintf(w, "static int32_t %s(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int32_t *end, int *exact) {\n\tuint16_t c;\n\tint32_t from;\n\t(void)c, (void)from;\n\t*end = -1;\n", name)
+	// begin writes the move to the start state s, before any character.
+	begin := func(s int) {
+		if settled(s) {
+			fmt.Fprintf(w, "\t*exact = %d;\n\treturn %d;\n", b2i(flag(s, rt.Exact)), d.Win[s])
 		} else {
-			fmt.Fprintf(w, "\tcase %d:\n\t\tgoto s%d;\n", s, s)
+			fmt.Fprintf(w, "\tgoto s%d;\n", s)
 		}
 	}
-	w.WriteString("\t}\n\tabort();\n")
+	order, of := startsOf(d)
+	if len(order) > 1 {
+		w.WriteString("\tc = pos > 0 ? rx_dfa_class(d, t[pos - 1]) : d->end;\n\tswitch (c) {\n")
+		for _, s := range order[1:] {
+			for _, c := range of[s] {
+				fmt.Fprintf(w, "\tcase %s:\n", c)
+			}
+			begin(s)
+		}
+		w.WriteString("\t}\n")
+	}
+	begin(order[0])
 	for s := range d.Win {
 		if settled(s) {
 			continue

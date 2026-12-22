@@ -250,6 +250,7 @@ Each figure is a median over the languages, of three rounds on a Core Ultra 5 12
 |---|---|---|---|---|---|---|
 | Alike states merged | 0.985 | 0.753 Java | 1.010 C# | 0.998 | 0.964 Bash | 1.015 JavaScript |
 | States that settle a character early | 0.974 | 0.750 Java | 0.997 C# | 0.998 | 0.955 Bash | 1.019 C# |
+| A start without a table | 0.948 | 0.748 Java | 0.983 CSS | 0.976 | 0.959 JSON | 1.003 Markdown |
 
 ### Alike states merged
 
@@ -262,3 +263,7 @@ On the 25 languages 57,567 states become 34,388. Fewer automata pass the C's cap
 ### States that settle early
 
 After the one character of a rule for a bracket, the automaton read the next character before it gave the match, though nothing the character could be changed the answer. A state that every class leads to the same settled state from now settles itself. Its flag `Past` says that the match ends after the character that led to it.
+
+### A start without a table
+
+An automaton begins in a state that depends on the character before the position, eg for `\b`. The code read that state from a table and went through a `switch` over all the starts. Now it tests the character before only where the automaton has more than one start, and goes straight to the start's label.

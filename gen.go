@@ -820,6 +820,21 @@ func writeDFA(w *bytes.Buffer, name string, d *rt.DFA) {
 // saves.
 const codeStates = 6000
 
+// startsOf gives the start states of d, the one of most classes first,
+// and for each the classes of the character before the position it is for,
+// where the class of the end stands for no character.
+func startsOf(d *rt.DFA) (order []int, of map[int][]string) {
+	of = map[int][]string{}
+	for c, s := range d.Start {
+		if of[int(s)] == nil {
+			order = append(order, int(s))
+		}
+		of[int(s)] = append(of[int(s)], fmt.Sprint(c))
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return len(of[b]) - len(of[a]) })
+	return order, of
+}
+
 // writeDFACode writes d as the function name, a label for each state
 // that reads on, which gives what d.RunEnd gives.
 func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
@@ -842,20 +857,24 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
 		return b.String()
 	}
 	fmt.Fprintf(w, "func %s(d *rt.DFA, t string, pos int) (int, int, bool) {\nend := -1\nvar c uint16\nvar n int\n_, _ = c, n\n", name)
-	starts := map[int]bool{}
-	w.WriteString("switch d.StartState(t, pos) {\n")
-	for _, s := range d.Start {
-		if starts[int(s)] {
-			continue
-		}
-		starts[int(s)] = true
-		if settled(int(s)) {
-			fmt.Fprintf(w, "case %d:\nreturn %d, end, %v\n", s, d.Win[s], flag(int(s), rt.Exact))
+	// begin writes the move to the start state s, before any character.
+	begin := func(s int) {
+		if settled(s) {
+			fmt.Fprintf(w, "return %d, end, %v\n", d.Win[s], flag(s, rt.Exact))
 		} else {
-			fmt.Fprintf(w, "case %d:\ngoto s%d\n", s, s)
+			fmt.Fprintf(w, "goto s%d\n", s)
 		}
 	}
-	w.WriteString("}\npanic(\"reglex: no such state\")\n")
+	order, of := startsOf(d)
+	if len(order) > 1 {
+		fmt.Fprintf(w, "c = %d\nif pos > 0 {\nif b := t[pos-1]; b < 0x80 {\nc = d.ASCII[b]\n} else {\nc = d.ClassBefore(t, pos)\n}\n}\nswitch c {\n", d.End)
+		for _, s := range order[1:] {
+			fmt.Fprintf(w, "case %s:\n", strings.Join(of[s], ", "))
+			begin(s)
+		}
+		w.WriteString("}\n")
+	}
+	begin(order[0])
 	for s := range d.Win {
 		if settled(s) {
 			continue

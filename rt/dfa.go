@@ -128,16 +128,11 @@ func (d *DFA) class(t string, pos int) (uint16, int) {
 // the end of the text and characters past ASCII.
 func (d *DFA) ClassSlow(t string, pos int) (uint16, int) { return d.classSlow(t, pos) }
 
-// StartState gives the state the automaton begins in at pos.
-func (d *DFA) StartState(t string, pos int) int {
-	if pos == 0 {
-		return int(d.Start[len(d.Start)-1])
-	}
-	if c := t[pos-1]; c < utf8.RuneSelf {
-		return int(d.Start[d.ASCII[c]])
-	}
+// ClassBefore gives the class of the character before pos, for one past
+// ASCII.
+func (d *DFA) ClassBefore(t string, pos int) uint16 {
 	r, _ := utf8.DecodeLastRuneInString(t[:pos])
-	return int(d.Start[d.classOf(r)])
+	return d.classOf(r)
 }
 
 // Step gives the state after s on class c.
