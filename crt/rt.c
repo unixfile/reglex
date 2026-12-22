@@ -332,11 +332,6 @@ static void tok(rx_toks *v, int32_t type, int32_t buf, int32_t start, int32_t en
 	t->type = type, t->buf = buf, t->start = start, t->end = end;
 }
 
-static void toks_append(rx_toks *v, const rx_toks *w) {
-	for (int32_t i = 0; i < w->n; i++)
-		tok(v, w->t[i].type, w->t[i].buf, w->t[i].start, w->t[i].end);
-}
-
 static int32_t add_buf(rx_run *r, int32_t *text, int32_t n, int owned) {
 	if (r->nbufs == r->capbufs)
 		r->bufs = grow(r->bufs, &r->capbufs, sizeof *r->bufs);

@@ -1,6 +1,6 @@
 # reglex
 
-reglex builds lexers from chroma's deterministically. It reads one of chroma's XML lexer files, turns every regex in it into a list of simple instructions, and runs that list in a small loop, or writes it as Go. A generated lexer is a `chroma.Lexer`, so chroma's styles and formatters work with it, and its tokens are chroma's.
+reglex builds lexers from chroma's deterministically. It reads one of chroma's XML lexer files, turns every regex in it into a list of simple instructions, and runs that list in a small loop, or writes it as Go or C. A lexer generated as Go is a `chroma.Lexer`, so chroma's styles and formatters work with it, and its tokens are chroma's.
 
 The form is Ken Thompson's, "Regular Expression Search Algorithm", 1968, in the spelling of Rob Pike's and Russ Cox's virtual machine. Four instructions are his: `char`, `split`, `jmp` and `match`. Seven more cover what chroma's regexes add:
 

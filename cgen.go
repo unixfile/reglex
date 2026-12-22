@@ -406,6 +406,16 @@ func (g *cgen) test(s *runeSet, c string) string {
 	return "rx_has(&" + g.set(s) + ", " + c + ")"
 }
 
+// cond is test as the whole condition of an if, without its own
+// parentheses, which Clang warns of around one ==.
+func (g *cgen) cond(s *runeSet, c string) string {
+	t := g.test(s, c)
+	if strings.HasPrefix(t, "(") {
+		return t[1 : len(t)-1]
+	}
+	return t
+}
+
 var cOpNames = []string{"RX_CHAR", "RX_SPLIT", "RX_JMP", "RX_MATCH", "RX_SAVE", "RX_CAP", "RX_MOVED", "RX_LOOK", "RX_CUT", "RX_SAME", "RX_AT"}
 
 // rule writes the matcher of p as the function name and one function for
@@ -578,11 +588,11 @@ func (g *cgen) entry(name string, p *prog, e int) {
 			}
 			switch {
 			case fx != nil && fy != nil:
-				fmt.Fprintf(&body, "\tif (%s) {\n\tif (%s) {\n", g.test(fx, "c"), g.test(fy, "c"))
+				fmt.Fprintf(&body, "\tif (%s) {\n\tif (%s) {\n", g.cond(fx, "c"), g.cond(fy, "c"))
 				push(in.y)
 				body.WriteString("\t}\n")
 				labels[in.x] = true
-				fmt.Fprintf(&body, "\tgoto L%d;\n\t}\n\tif (%s)\n\t\tgoto L%d;\n\tgoto fail;\n", in.x, g.test(fy, "c"), in.y)
+				fmt.Fprintf(&body, "\tgoto L%d;\n\t}\n\tif (%s)\n\t\tgoto L%d;\n\tgoto fail;\n", in.x, g.cond(fy, "c"), in.y)
 				labels[in.y] = true
 			case fx != nil:
 				labels[in.y] = true
@@ -590,7 +600,7 @@ func (g *cgen) entry(name string, p *prog, e int) {
 				push(in.y)
 				jump(pc, in.x)
 			case fy != nil:
-				fmt.Fprintf(&body, "\tif (%s) {\n", g.test(fy, "c"))
+				fmt.Fprintf(&body, "\tif (%s) {\n", g.cond(fy, "c"))
 				push(in.y)
 				body.WriteString("\t}\n")
 				jump(pc, in.x)
@@ -660,7 +670,9 @@ func (g *cgen) entry(name string, p *prog, e int) {
 		}
 		w.WriteString(line)
 	}
-	w.WriteString("fail:\n")
+	if strings.Contains(body.String(), "goto fail;") {
+		w.WriteString("fail:\n")
+	}
 	if len(pushed) == 0 {
 		w.WriteString("\trx_undo(m, mark);\n\treturn -1;\n}\n\n")
 		return
