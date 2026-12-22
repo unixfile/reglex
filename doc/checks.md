@@ -48,3 +48,25 @@ The same four checks run on the generated lexers with the tag `gen`, on 2026-12-
 | each rule at each position of a text, with the groups it captures | 8,580,157 | 0 | 0 |
 
 The 18 left out are the texts chroma gives up on when asked one at a time, listed above. Run one at a time on the performance cores of a Core Ultra 5 125H, the 720 samples take 0.33 s in the generated lexers, 0.42 s in the instructions and 0.89 s in chroma. Half the generated lexers' time goes to the 54 rules written as instructions.
+
+## Files of real projects
+
+`TestCorpus` compares each language with chroma on files of 44 published projects, which `testdata/corpus/SOURCES` lists with their commits. Two of them, GitHub's linguist and Pygments, hold samples sorted by language, so they reach languages the others lack. The files stay out of git; the script fetches them, and run again it goes on where it stopped.
+
+```
+testdata/corpus/fetch.sh DIR
+REGLEX_CORPUS=DIR go test -count=1 -v -timeout 7200s -run '^TestCorpus$' .
+```
+
+It takes at most 40 files of a language, or `REGLEX_CORPUS_FILES`, chosen by a hash of their paths, so every run takes the same. It leaves out files over 100,000 bytes and those that are not UTF-8. With the tags `gen` and `c` it checks the generated Go and the C.
+
+On 2026-12-22, 266 of the 320 languages had files, among them 68 of the 73 without a chroma sample. No output differed from chroma's.
+
+| Side | Files of a language | Comparisons | Bytes | Differ |
+|---|---|---|---|---|
+| instructions | 40 | 4,066 | 22 MB | 0 |
+| generated Go | 40 | 4,066 | 22 MB | 0 |
+| C | 40 | 4,066 | 22 MB | 0 |
+| instructions | 600 | 29,770 | 171 MB | 0 |
+
+The 40-file run took 54 s for the instructions on 10 threads of a Core Ultra 5 125H, the 600-file run 120 s.

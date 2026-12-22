@@ -1,0 +1,47 @@
+# The projects TestCorpus takes files from; fetch.sh fetches them.
+# names is a directory of the project whose subdirectories name languages, - where the file names tell.
+# repository commit names
+github-linguist/linguist ebda35ed17a8c60935e25f0a9845507b1417e479 samples
+pygments/pygments 3396fef49a9176c162b0227ae3e8bd95215df376 tests/examplefiles
+BurntSushi/ripgrep 3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f -
+FFmpeg/FFmpeg e9abcb89f6b9742694020a1bc3fecc6c22f59ba1 -
+JetBrains/Exposed 2155033acd9f22d67a10bdee5a1daa2a989dd39a -
+Kong/kong e329db8a35cce33dd88c74ca08dcd9bc8b8ed137 -
+NixOS/nixpkgs 76b866b3758a3f6c48caae3761be549b2d53f461 -
+WordPress/WordPress aec18fbd66f0b3d05383408e8a4b0de2c77659da -
+abseil/abseil-cpp 93fd65d0d069c7bf0f6b5a46979e6da1b20deab4 -
+angular/angular 0af5e2a2b8b56d7a63557985bb77873e7f95f3f9 -
+apache/kafka 8b917e401b19f05fa3f287b00c9aa88776a5261f -
+curl/curl f37c182e2f25d80251e6f74993906fa929406867 -
+cython/cython d63026e4f4918e53f8705e484bb9cbf953757976 -
+discourse/discourse a7cfab6b6818165344bcddc0063a942d0297de15 -
+dotnet/aspnetcore d40b9714968747a13ac24921ebdf70a513e27b81 -
+dotnet/roslyn 232cbff4747119cbdc15858b91d6ffaa75d2c7be -
+fmtlib/fmt f66293d715a216080032708ff9e725b6d4e5017f -
+git/git dbf0ae4b031f87a2770f0f1c1d9c7db24354236f -
+godotengine/godot a87a55fe557a764fdf1f9f9f4e952e02b9b4342a -
+google/guava 809b9390ef5bbb0d359df7e5fe53acabd6ae5b9a -
+google/leveldb 29465588d3dfdc80fba5e198037582b8fdb5dd60 -
+ktorio/ktor e3120fd63e512b56aec864a4b851682217787d7c -
+kubernetes/kubernetes 471bc4539b3d7d4d3d2e550e5048706be691615a -
+laravel/framework e044a6d6ce0042f88c8a3f9c1f99ca4bf49b9ce7 -
+microsoft/TypeScript ead0cb347317c6bb635f7d44934bf5526b2cced5 -
+microsoft/vscode fcd69c2b9364e21022493a158cb6421cffb60df4 -
+neovim/neovim bac5471a3505f02ad6505ea4aeef47139fec5f16 -
+nginx/nginx e76b6746c92d8b1167f361977032d123f8f92393 -
+nlohmann/json 0d64be771432e05b25eca119918c666cf8e9aa0e -
+open-policy-agent/opa ab50890b98a0c438b2280aba94401907c590f5f9 -
+opencv/opencv d3408217b5980149be7939956f26cd33b9c31911 -
+postgres/postgres 4e088f253bfb66b5ffd3b65742bb9e003fece614 -
+protocolbuffers/protobuf dafeba10a3aeddb46686aae28662ccabaaf4da5e -
+rails/rails e283f50dedab4c37f570ec7b58c1b1747c639092 -
+redis/redis b5e642e03d7bc1206ebecdf1d911e8108cf58e3a -
+rust-lang/rust 08e65cea5968ab0ae12edfeed29f35ce309e51d7 -
+serde-rs/serde 0233d417233589e5429d6235cacdb93d738d543a -
+spring-projects/spring-framework a2e362d782579ada30d2555c5054a05ff0417522 -
+sqlite/sqlite e524460b1b24fd5eff4a5952f8ece42115006d4f -
+symfony/symfony 3f916ca2c19d4bbb692588e5280a384d118c2142 -
+tokio-rs/tokio feddb7f71e17f7506df1119f9be10f8fdff78ca6 -
+torvalds/linux b83b037f934ea2bca81cc159e11e6814bb435ac7 -
+twbs/bootstrap 738f2d22593f70b8a9630d6572e05246049930eb -
+vercel/next.js de16387083468d91ff499345ddc2db9cc2d045a0 -
