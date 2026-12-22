@@ -24,7 +24,7 @@ A number in the text that is no code point, eg -1, is safe, but its tokens may d
 
 ```
 reglex c -C DIR OUT
-cc -std=c11 -O2 -c OUT/*.c
+cc -std=c11 -O3 -c OUT/*.c
 ```
 
 `reglex c` writes every XML file in `DIR` as `OUT/NAME.c`, where `NAME.xml` is the file and `NAME` is made a C name, eg `c_.c` for `c#.xml`. Beside them it writes `tables.c`, the token types and Unicode tables the runtime takes from the Go and chroma that reglex was built with, and `all.c`, the list of the lexers written, with their names and aliases, which `rx_find_lexer` searches. It copies the runtime, `reglex.h` and `rt.c`, so `OUT` builds with a C compiler and nothing of reglex. reglex does not compile: the compiler, its flags and the target, eg wasm, are the caller's.
@@ -36,6 +36,45 @@ cc -std=c11 -O2 -c OUT/*.c
 With `-DRX_SIMD` the runtime tests 16 characters at a time where a loop takes a run of ASCII characters, through the byte shuffle of SSSE3, a feature of x86 CPUs since 2006. It checks the CPU at run time and tests one character at a time where SSSE3 is missing, so one build runs on every x86 CPU. On other CPUs and compilers than gcc and Clang the flag changes nothing. The tokens are the same with it and without.
 
 A file that does not translate is reported and the rest are written, as with `dump`. So is a file whose C name another file or the runtime already has, eg `rt.xml`; the first in order is written. All 320 take 13 s.
+
+### Compilers and flags
+
+`-O3` takes a median 0.978 of the time of `-O2`, and no language gets slower. The tests build with `-O2`, as do the timings elsewhere in these docs.
+
+For a program that ships, gcc's profile feedback takes 0.942. gcc builds the program once with counters, the program lexes typical files, and gcc builds it again with what it counted. With `main.c` a program that lexes the files it is given:
+
+```
+gcc -std=c11 -O2 -fprofile-generate -IOUT -c main.c OUT/*.c
+gcc -fprofile-generate *.o -o train
+./train FILES
+gcc -std=c11 -O2 -fprofile-use -IOUT -c main.c OUT/*.c
+gcc *.o -o main
+```
+
+Both compile steps run in one directory, since gcc finds the counts by the names of the object files. Train on files of every language the program lexes, for gcc treats code that never ran as rare.
+
+The table gives the times over `gcc -O2`, on 2026-12-23 at b1aa760: gcc 14.2 and clang 19.1.7, 23 languages on 1 MB of files each, on one performance core of a Core Ultra 5 125H. Each figure is a median of three rounds with three orders of functions, and the median spread was 0.9%. The profiles came from other files than the timed ones, 1.5 MB per language. Every build gave the same tokens.
+
+| Build | Median | Least | Most |
+|---|---|---|---|
+| gcc -O1 | 1.069 | 0.973 | 1.162 |
+| gcc -Os | 1.390 | 1.232 | 1.783 |
+| gcc -O3 | 0.978 | 0.938 | 1.003 |
+| gcc -O2 -march=native | 1.001 | 0.943 | 1.032 |
+| gcc -O2, BOLT | 0.971 | 0.897 | 0.999 |
+| gcc -O2, profile | 0.942 | 0.882 | 0.993 |
+| gcc -O2, profile, BOLT | 0.944 | 0.884 | 1.003 |
+| clang -O1 | 0.987 | 0.898 | 1.206 |
+| clang -O2 | 0.970 | 0.896 | 1.184 |
+| clang -O3 | 0.963 | 0.899 | 1.167 |
+| clang -O2 -march=native | 0.972 | 0.894 | 1.194 |
+| clang -O2, BOLT | 0.961 | 0.873 | 1.140 |
+| clang -O2, profile | 0.941 | 0.869 | 1.124 |
+| clang -O2, profile, BOLT | 0.936 | 0.867 | 1.117 |
+
+BOLT, LLVM's tool that reorders a linked program by a recorded run, gains 3% on a plain gcc build and next to nothing on top of a profile. clang compiles in half the time of gcc, but its HTML lexer is slower in every build. The branch misses stay within 3% in all of them.
+
+`-O3` with a profile is not timed.
 
 ## Checking
 
