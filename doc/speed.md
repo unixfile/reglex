@@ -246,6 +246,8 @@ These steps change the automaton and the loop of the Go and the C alike, so this
 
 Each figure is a median over the languages, of three rounds on a Core Ultra 5 125H, the C on one performance thread and Go on eight. Each round links the functions in another order, so that where code lands does not pass for a gain. The median spread of a language's three rounds was 0.8% for the C and 1.4% for Go. Every step gave the tokens of a3161ab on every text.
 
+All the steps of this section together, 0672754 over a3161ab, take the C to a median 0.613 of the time, from 0.474 for MySQL to 0.895 for CSS. Go takes 0.831, from 0.752 for Nix to 0.974 for HTML. The program text of the C with the 25 languages and those they call shrinks from 20.6 MB to 16.0 MB. The table has the first four; the sections after it give the figures of the later ones.
+
 | Step, on top of those above it | C | Least | Most | Go | Least | Most |
 |---|---|---|---|---|---|---|
 | Alike states merged | 0.985 | 0.753 Java | 1.010 C# | 0.998 | 0.964 Bash | 1.015 JavaScript |
@@ -310,13 +312,14 @@ Each was timed on the C, in three rounds with a median spread of 0.7% to 0.9%, a
 | Matches through a look ahead at their end | 1.002 | 0.737 C | 1.010 C# |
 | That and matches of nothing on the short way | 1.010 | 0.735 C | 1.041 JSON |
 
-The first ran every automaton from its tables, so its figure is what code saves over full tables. The second gained only for CSS and added 1.2 MB to the 15.9 MB of program text. The third let the automaton follow a rule that ends in a look ahead. In Go it took 0.997 at the median and 0.804 for the language C, whose rule for function names ends in one. The language Go took 0.952 in the C, and the rest moved within 3%, so it gains nothing at the median.
+The first ran every automaton from its tables, so its figure is what code saves over full tables. The second gained only for CSS and added 1.2 MB to the 15.9 MB of program text. The third let the automaton follow a rule that ends in a look ahead. In Go it took 0.997 at the median and 0.804 for the language C, whose rule for function names ends in one. The language Go took 0.952 in the C, and the rest moved within 3%, so it gains nothing at the median. Timed again on top of 0672754 it took 0.998 in the C, with 0.726 for the language C and 0.947 for Go, and 1.000 in Go, with 0.796 for the language C. No language took more than 1.025.
 
 Building with gcc's profile feedback took 0.937, from 0.894 for HTML to 0.972 for XML. That is a bound and not a result, since gcc trained on the same texts it was timed on. It shows about how much a better order of the same code can give.
 
-Two more were timed on the C against the automaton that goes on by itself, in three rounds with a median spread of 0.8% and 0.9%:
+Three more were timed on the C on top of the steps above:
 
 - A match that pushes a fixed state or pops one jumped straight into the next state's automaton, without a return to the loop. It took 1.008 of the time, from 0.989 for JSON to 1.150 for XML, where the branch misses doubled.
 - Positions of 64 bits, which save a sign extension at each character, took 1.020, from 0.991 to 1.060 for Python, with 1.013 times the instructions.
+- A test for a space before the `switch` of a state that begins a match, on the guess that a space is common there, took 0.993, from 0.959 for Lua to 1.034 for HTML. That was in nine rounds with a median spread of 1.2%. The branch misses stayed the same.
 
 The C moved on with `pos += pos < n`, which stays in place at the end of the text. Every state settles there, so a plain `pos++` gives the same. It saved 0.9% of the instructions and took 1.009 times the time, from 0.976 to 1.047 for MySQL, at a spread of 0.9%.
