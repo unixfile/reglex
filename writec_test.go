@@ -13,7 +13,8 @@ import (
 
 // TestWriteC writes the C of every lexer under the directory REGLEX_C
 // names, with the runtime, its tables and the registry, and builds them
-// into libreglex.a there with CC, by default cc.
+// into libreglex.a there with CC, by default cc, and the flags in
+// REGLEX_CFLAGS besides its own, eg -DRX_SIMD -mssse3.
 func TestWriteC(t *testing.T) {
 	dir := os.Getenv("REGLEX_C")
 	if dir == "" {
@@ -47,7 +48,10 @@ func TestWriteC(t *testing.T) {
 	var objs []string
 	each(sources, func(src string) {
 		obj := filepath.Join(dir, strings.TrimSuffix(src, ".c")+".o")
-		out, err := exec.Command(cc, "-std=c11", "-O2", "-fPIC", "-w", "-c", filepath.Join(dir, src), "-o", obj).CombinedOutput()
+		args := []string{"-std=c11", "-O2", "-fPIC", "-w"}
+		args = append(args, strings.Fields(os.Getenv("REGLEX_CFLAGS"))...)
+		args = append(args, "-c", filepath.Join(dir, src), "-o", obj)
+		out, err := exec.Command(cc, args...).CombinedOutput()
 		if err != nil {
 			t.Errorf("%s: %v\n%.2000s", src, err, out)
 			return

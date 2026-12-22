@@ -6,6 +6,18 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+/* RX_SIMD turns on the SIMD scan at each of its uses: RX_SIMD_RUN in
+   one-character runs, RX_SIMD_TAKE in loops that need not give back and
+   RX_SIMD_DFA in an automaton's loop over a state's characters. */
+#ifdef RX_SIMD
+#define RX_SIMD_RUN
+#define RX_SIMD_TAKE
+#define RX_SIMD_DFA
+#endif
+#if defined(RX_SIMD_RUN) || defined(RX_SIMD_TAKE) || defined(RX_SIMD_DFA)
+#define RX_SIMD_ANY
+#include <tmmintrin.h>
+#endif
 
 /* Steps one match may take by default, where chroma allows 2 s. */
 #define RX_MAX_STEPS 5000000
@@ -19,6 +31,68 @@ typedef struct rx_set {
 	const int32_t *ranges;
 	int32_t nranges; /* int32s in ranges, twice the pairs */
 } rx_set;
+
+/* A set of ASCII characters for a scan: its bitmap, and for each low
+   nibble of a character the bits of the high nibbles that the set holds
+   with it, which RX_SIMD tests 16 characters at a time with. */
+typedef struct rx_span {
+	uint64_t ascii[2];
+	uint8_t nib[16];
+} rx_span;
+
+/* rx_span_plain gives the first position from pos, before n, whose
+   character is not in s, one character at a time. */
+static inline int32_t rx_span_plain(const rx_span *s, const int32_t *t, int32_t pos, int32_t n) {
+	while (pos < n && (uint32_t)t[pos] < 128 && ((s->ascii[t[pos] >> 6] >> (t[pos] & 63)) & 1))
+		pos++;
+	return pos;
+}
+
+#ifdef RX_SIMD_ANY
+/* rx_span_simd gives what rx_span_plain does, 16 characters at a time: it
+   packs 16 code points into bytes, past ASCII to 128 or more, and tests
+   them with two lookups by nibble (SSSE3's pshufb). */
+static inline int32_t rx_span_simd(const rx_span *s, const int32_t *t, int32_t pos, int32_t n) {
+	if (pos + 16 <= n) {
+		const __m128i nib = _mm_loadu_si128((const __m128i *)s->nib);
+		const __m128i bit = _mm_setr_epi8(1, 2, 4, 8, 16, 32, 64, (char)128, 0, 0, 0, 0, 0, 0, 0, 0);
+		const __m128i low = _mm_set1_epi8(0x0f);
+		do {
+			__m128i a = _mm_loadu_si128((const __m128i *)(t + pos));
+			__m128i b = _mm_loadu_si128((const __m128i *)(t + pos + 4));
+			__m128i c = _mm_loadu_si128((const __m128i *)(t + pos + 8));
+			__m128i d = _mm_loadu_si128((const __m128i *)(t + pos + 12));
+			/* Signed saturation keeps every code point past 32,767 at
+			   255, past ASCII. */
+			__m128i x = _mm_packus_epi16(_mm_packs_epi32(a, b), _mm_packs_epi32(c, d));
+			__m128i lo = _mm_and_si128(x, low);
+			__m128i hi = _mm_and_si128(_mm_srli_epi16(x, 4), low);
+			__m128i in = _mm_and_si128(_mm_shuffle_epi8(nib, lo), _mm_shuffle_epi8(bit, hi));
+			int out = _mm_movemask_epi8(_mm_cmpeq_epi8(in, _mm_setzero_si128()));
+			if (out)
+				return pos + __builtin_ctz((unsigned)out);
+			pos += 16;
+		} while (pos + 16 <= n);
+	}
+	return rx_span_plain(s, t, pos, n);
+}
+#endif
+
+#ifdef RX_SIMD_RUN
+#define rx_span_run rx_span_simd
+#else
+#define rx_span_run rx_span_plain
+#endif
+#ifdef RX_SIMD_TAKE
+#define rx_span_take rx_span_simd
+#else
+#define rx_span_take rx_span_plain
+#endif
+#ifdef RX_SIMD_DFA
+#define rx_span_dfa rx_span_simd
+#else
+#define rx_span_dfa rx_span_plain
+#endif
 
 typedef struct rx_branch {
 	int32_t pc, pos, trail;
@@ -133,7 +207,7 @@ typedef struct rx_rule {
    round while they are in ascii, or past ASCII when other holds and one
    has them, since no earlier rule of the state can start with them. */
 typedef struct rx_onerun {
-	uint64_t ascii[2];
+	rx_span ascii;
 	uint8_t other;
 	const rx_set *one;
 } rx_onerun;
@@ -149,8 +223,8 @@ typedef struct rx_onerun {
    rx_dfa_run_end follows a rule's whole match. Row s lists classes
    keys[off[s]..off[s+1]) with their states in next, and for the other
    classes it is the template that starts at dense[tmpl[s]]. loop[s], when
-   not -1, starts the two words of the ASCII bitmap of the characters
-   after which s stays s, in loops. */
+   not -1, is the index in loops of the ASCII characters after which s
+   stays s. */
 enum { RX_ACCEPT = 1, RX_EXACT = 2 };
 
 struct rx_dfa;
@@ -174,7 +248,7 @@ typedef struct rx_dfa {
 	const int32_t *tmpl;
 	const uint16_t *dense;
 	const int32_t *loop;
-	const uint64_t *loops;
+	const rx_span *loops;
 	rx_dfafn code; /* NULL, or the automaton as code */
 } rx_dfa;
 

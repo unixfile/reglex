@@ -504,10 +504,8 @@ int32_t rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos
 		if (d->loop[s] >= 0) {
 			/* Stay in s over a run of its characters, as a matcher's
 			   loop does. */
-			const uint64_t *l = &d->loops[d->loop[s]];
 			int32_t from = pos;
-			while (pos < n && (uint32_t)t[pos] < 128 && ((l[t[pos] >> 6] >> (t[pos] & 63)) & 1))
-				pos++;
+			pos = rx_span_dfa(&d->loops[d->loop[s]], t, pos, n);
 			if (pos > from && (d->flags[s] & RX_ACCEPT))
 				*end = pos - 1;
 		}
@@ -525,13 +523,11 @@ int32_t rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos
 static int32_t onerun(const rx_state *st, int32_t i, const int32_t *t, int32_t n, int32_t pos, int32_t end) {
 	const rx_onerun *ru = st->runs[i];
 	while (pos < end) {
+		pos = rx_span_run(&ru->ascii, t, pos, end);
+		if (pos >= end)
+			break;
 		int32_t c = t[pos];
-		if ((uint32_t)c < 128) {
-			if ((ru->ascii[c >> 6] >> (c & 63)) & 1) {
-				pos++;
-				continue;
-			}
-		} else if (ru->other && rx_has(ru->one, c)) {
+		if ((uint32_t)c >= 128 && ru->other && rx_has(ru->one, c)) {
 			pos++;
 			continue;
 		}

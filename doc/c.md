@@ -19,6 +19,8 @@ cc -std=c11 -O2 -c OUT/*.c
 
 `reglex c` writes every XML file in `DIR` as `OUT/NAME.c`, where `NAME.xml` is the file and `NAME` is made a C name, eg `c_.c` for `c#.xml`. Beside them it writes `tables.c`, the token types and Unicode tables the runtime takes from the Go and chroma that reglex was built with, and `all.c`, the list of the lexers written, which `rx_find_lexer` searches. It copies the runtime, `reglex.h` and `rt.c`, so `OUT` builds with a C compiler and nothing of reglex. reglex does not compile: the compiler, its flags and the target, eg wasm, are the caller's.
 
+With `-DRX_SIMD -mssse3` the runtime tests 16 characters at a time where a loop takes a run of ASCII characters, through SSSE3's byte shuffle; without them it tests one at a time. Both give the same tokens. `RX_SIMD_RUN`, `RX_SIMD_TAKE` and `RX_SIMD_DFA` turn it on at one kind of loop each: a rule's run of one character, a loop that need not give back, and an automaton's loop over a state's characters.
+
 A file that does not translate is reported and the rest are written, as with `dump`. So is a file whose C name another file or the runtime already has, eg `rt.xml`; the first in order is written. All 320 take 13 s.
 
 ## Checking
@@ -28,7 +30,7 @@ REGLEX_C=$PWD/clexers go test -count=1 -run '^TestWriteC$' -timeout 1800s .
 go test -tags c -count=1 -v -timeout 3600s .
 ```
 
-The first writes the same tree as `reglex c` to `clexers/`, which `.gitignore` keeps out of git, and builds it into `clexers/libreglex.a` with `CC`, by default `cc`. The second runs the four checks on the C lexers through package `native`, the cgo glue, with chroma's lexers written in Go as the host's.
+The first writes the same tree as `reglex c` to `clexers/`, which `.gitignore` keeps out of git, and builds it into `clexers/libreglex.a` with `CC`, by default `cc`, and with the flags in `REGLEX_CFLAGS` besides its own. The second runs the four checks on the C lexers through package `native`, the cgo glue, with chroma's lexers written in Go as the host's.
 
 The 320 lexers are 2,167,573 lines of C and 31 MB of code. gcc 12 builds them with `-O2` in 6 min 40 s on 8 threads of a Core Ultra 5 125H.
 
@@ -79,3 +81,20 @@ From 325b58e to 8b8e3c3 the C lexers took the Go target's speed work step by ste
 The C now takes a median 0.46 times the generated Go's time, and less than it on every bench language but Markdown, where the two are level. The automaton gives the most: it halves the time of every language, and takes Python from 2.97 to 0.58 times Go and Ruby from 4.10 to 0.58. Bygroups tokens as code change only HTML, from 0.62 to 0.50; elsewhere they are within the spread.
 
 The automata as code cost in the build. gcc 12 with `-O2` took 38 min for `css.c` with automata of up to 6,000 states as code, Go's cap, against 10 s at 1,000, so the C keeps its own cap, `cCodeStates` in `cgen.go`. At 1,000 the C is 9.4 M lines, and TestWriteC writes and builds it on alpha1 in 225 s, against 82 s with the automata as tables.
+
+## SIMD, 2026-12-22
+
+`RX_SIMD` and its three parts, `RX_SIMD_RUN`, `RX_SIMD_TAKE` and `RX_SIMD_DFA`, were timed on alpha1 like the steps above: 10 rounds of six builds, against the generated Go. Every build passed the four checks under the tag c, the plain one and the one with `RX_SIMD` on in full; a build with one part alone runs a subset of that code.
+
+| Build | C over Go | Least | Most |
+|---|---|---|---|
+| 8b8e3c3 | 0.45 | 0.36 TOML | 1.04 Markdown |
+| Plain, without `RX_SIMD` | 0.46 | 0.33 TOML | 1.02 Markdown |
+| `RX_SIMD_RUN` | 0.47 | 0.34 TOML | 1.07 Lua |
+| `RX_SIMD_TAKE` | 0.46 | 0.34 TOML | 1.04 Markdown |
+| `RX_SIMD_DFA` | 0.42 | 0.28 TOML | 1.01 Markdown |
+| `RX_SIMD` | 0.42 | 0.29 TOML | 1.06 Markdown |
+
+The gain is the automaton's: its loop over a state's characters takes XML from 0.44 to 0.30 times Go and JSON from 0.42 to 0.32. A run of one character and a loop that need not give back gain nothing beyond the spread, since the runs they take on these texts are short.
+
+Two languages moved where nothing in their code did. Lua took 1.00 times Go in the plain build against 0.43 at 8b8e3c3, and YAML 0.66 with `RX_SIMD_DFA` against 0.51 without. Neither showed outside the Go test binary: built alone on alpha1, the Lua lexer took 55.8 µs a run against 54.3, and here YAML's took 44.0 µs with `RX_SIMD_DFA` against 44.6. The plain build with `-falign-loops=32` took Lua back to 0.46. A change in where the code of a 9.4 M-line library lands moves a language by as much as a factor of 2.3, so one language's figure in one build is not evidence of a change in its code.

@@ -164,7 +164,7 @@ func writeC(l *lexer, ident string) ([]byte, error) {
 		if runs != nil {
 			for i, ru := range runs {
 				if ru != nil {
-					fmt.Fprintf(w, "static const rx_onerun st%d_run%d = {{%#xULL, %#xULL}, %d, &%s};\n", k, i, ru.ascii[0], ru.ascii[1], b2i(ru.other), g.set(ru.one))
+					fmt.Fprintf(w, "static const rx_onerun st%d_run%d = {%s, %d, &%s};\n", k, i, cSpan(ru.ascii), b2i(ru.other), g.set(ru.one))
 				}
 			}
 			fmt.Fprintf(w, "static const rx_onerun *const st%d_runs[] = {", k)
@@ -769,7 +769,7 @@ func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA) {
 	}
 	// The ASCII characters after which each state that reads on stays.
 	loop := make([]int, len(d.Win))
-	var loops []uint64
+	var loops [][2]uint64
 	for s := range d.Win {
 		loop[s] = -1
 		if d.Win[s] != -2 {
@@ -783,7 +783,7 @@ func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA) {
 		}
 		if l != [2]uint64{} {
 			loop[s] = len(loops)
-			loops = append(loops, l[0], l[1])
+			loops = append(loops, l)
 		}
 	}
 	ranges := nums("ranges", "int32_t", len(d.Ranges), func(i int) int64 { return int64(d.Ranges[i]) })
@@ -801,12 +801,9 @@ func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA) {
 	loopsName := "NULL"
 	if len(loops) > 0 {
 		loopsName = name + "_loops"
-		fmt.Fprintf(w, "static const uint64_t %s[] = {", loopsName)
-		for i, x := range loops {
-			if i%8 == 0 {
-				w.WriteString("\n\t")
-			}
-			fmt.Fprintf(w, "%#xULL, ", x)
+		fmt.Fprintf(w, "static const rx_span %s[] = {", loopsName)
+		for _, l := range loops {
+			fmt.Fprintf(w, "\n\t%s,", cSpan(l))
 		}
 		w.WriteString("\n};\n")
 	}
@@ -883,7 +880,7 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
 			if flag(s, rt.Accept) {
 				w.WriteString("\tfrom = pos;\n")
 			}
-			fmt.Fprintf(w, "\twhile (pos < n && (uint32_t)t[pos] < 128 && (((t[pos] < 64 ? %#xULL : %#xULL) >> (t[pos] & 63)) & 1))\n\t\tpos++;\n", loop[0], loop[1])
+			fmt.Fprintf(w, "\t{\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_dfa(&sp, t, pos, n);\n\t}\n", cSpan(loop))
 			if flag(s, rt.Accept) {
 				w.WriteString("\tif (pos > from)\n\t\t*end = pos - 1;\n")
 			}
@@ -951,9 +948,37 @@ func (g *cgen) charTest(w *bytes.Buffer, p *prog, pc int) {
 }
 
 // takeAll writes a loop that takes every character of the char at pc's
-// set that follows.
+// set that follows: the ASCII ones with rx_span_take, then any past ASCII
+// one at a time.
 func (g *cgen) takeAll(w *bytes.Buffer, p *prog, pc int) {
-	fmt.Fprintf(w, "\twhile (pos < tn && %s)\n\t\tpos++;\n", g.test(p.code[pc].class.runes(), "t[pos]"))
+	s := p.code[pc].class.runes()
+	if len(s.ranges) == 0 {
+		fmt.Fprintf(w, "\t{\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_take(&sp, t, pos, tn);\n\t}\n", cSpan(s.ascii))
+		return
+	}
+	fmt.Fprintf(w, "\tfor (;;) {\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_take(&sp, t, pos, tn);\n\t\tif (pos < tn && (uint32_t)t[pos] >= 128 && rx_has(&%s, t[pos])) {\n\t\t\tpos++;\n\t\t\tcontinue;\n\t\t}\n\t\tbreak;\n\t}\n", cSpan(s.ascii), g.set(s))
+}
+
+// cSpan gives the initializer of an rx_span of the ASCII characters of
+// bitmap a: the bitmap and, for each low nibble, the bits of the high
+// nibbles whose characters a holds with it.
+func cSpan(a [2]uint64) string {
+	var nib [16]uint8
+	for c := range 128 {
+		if a[c>>6]>>(c&63)&1 != 0 {
+			nib[c&15] |= 1 << (c >> 4)
+		}
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "{{%#xULL, %#xULL}, {", a[0], a[1])
+	for i, x := range nib {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		fmt.Fprintf(&b, "%d", x)
+	}
+	b.WriteString("}}")
+	return b.String()
 }
 
 // inlineCut writes the body of the simple cut at pc, as gen.go's does.
