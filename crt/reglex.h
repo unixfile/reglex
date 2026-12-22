@@ -89,19 +89,40 @@ typedef struct rx_emitter {
 	int32_t nremap;
 } rx_emitter;
 
+/* How a rule gives its tokens: none, eg a token of Ignore; one token of
+   the match; or as its emitter says. */
+enum { RX_EMIT_NONE, RX_EMIT_TOKEN, RX_EMIT_OTHER };
+
 typedef struct rx_rule {
 	rx_matchfn match;
 	int32_t regs, groups;
 	const rx_move *moves;
 	int32_t nmoves;
 	const rx_emitter *emit;
+	uint8_t emits; /* RX_EMIT_NONE, RX_EMIT_TOKEN or RX_EMIT_OTHER */
 } rx_rule;
 
-/* A state; nrules is -1 for a state a move names that the file lacks. */
+/* A run of a rule that matches one character of one, moves no state and
+   gives at most one token: the loop takes the next characters in the same
+   round while they are in ascii, or past ASCII when other holds and one
+   has them, since no earlier rule of the state can start with them. */
+typedef struct rx_onerun {
+	uint64_t ascii[2];
+	uint8_t other;
+	const rx_set *one;
+} rx_onerun;
+
+/* A state; nrules is -1 for a state a move names that the file lacks.
+   lists[at[c]] is the number of rules that can match before character c,
+   then their indexes in order; at[128] is for a character past ASCII.
+   runs, when not NULL, holds a rule's run or NULL, by rule. */
 typedef struct rx_state {
 	const char *name;
 	const rx_rule *const *rules;
 	int32_t nrules;
+	const int32_t *lists;
+	const uint32_t *at;
+	const rx_onerun *const *runs;
 } rx_state;
 
 typedef struct rx_lexer {

@@ -136,28 +136,68 @@ func writeC(l *lexer, ident string) ([]byte, error) {
 		if ru.emit != nil {
 			em = "&" + g.emitter(w, fmt.Sprintf("e%d", i), ru.emit, index)
 		}
-		fmt.Fprintf(w, "static const rx_rule r%d = {%s, %d, %d, %s, %d, %s};\n", i, name, ru.prog.regs, ru.prog.groups, mv, len(ru.moves), em)
+		fmt.Fprintf(w, "static const rx_rule r%d = {%s, %d, %d, %s, %d, %s, %s};\n", i, name, ru.prog.regs, ru.prog.groups, mv, len(ru.moves), em, cEmits(ru))
 	}
+	lists := &cLists{at: map[string]int{}}
 	for k, s := range names {
-		if len(l.states[s]) == 0 {
+		rules := l.states[s]
+		if len(rules) == 0 {
 			continue
 		}
 		fmt.Fprintf(w, "static const rx_rule *const st%d[] = {", k)
-		for _, ru := range l.states[s] {
+		for _, ru := range rules {
 			fmt.Fprintf(w, "&r%d, ", ids[ru])
 		}
 		w.WriteString("};\n")
+		at, runs := dispatchOf(rules)
+		fmt.Fprintf(w, "static const uint32_t st%d_at[] = {", k)
+		for _, list := range at {
+			fmt.Fprintf(w, "%d, ", lists.add(list))
+		}
+		w.WriteString("};\n")
+		if runs != nil {
+			for i, ru := range runs {
+				if ru != nil {
+					fmt.Fprintf(w, "static const rx_onerun st%d_run%d = {{%#xULL, %#xULL}, %d, &%s};\n", k, i, ru.ascii[0], ru.ascii[1], b2i(ru.other), g.set(ru.one))
+				}
+			}
+			fmt.Fprintf(w, "static const rx_onerun *const st%d_runs[] = {", k)
+			for i, ru := range runs {
+				if ru != nil {
+					fmt.Fprintf(w, "&st%d_run%d, ", k, i)
+				} else {
+					w.WriteString("NULL, ")
+				}
+			}
+			w.WriteString("};\n")
+		}
 	}
+	w.WriteString("static const int32_t lists[] = {")
+	for i, v := range lists.flat {
+		if i%32 == 0 {
+			w.WriteString("\n\t")
+		}
+		fmt.Fprintf(w, "%d, ", v)
+	}
+	if len(lists.flat) == 0 {
+		w.WriteString("0")
+	}
+	w.WriteString("\n};\n")
 	w.WriteString("static const rx_state states[] = {\n")
 	for k, s := range names {
 		if len(l.states[s]) == 0 {
-			fmt.Fprintf(w, "\t{%s, NULL, 0},\n", cString(s))
+			fmt.Fprintf(w, "\t{%s, NULL, 0, NULL, NULL, NULL},\n", cString(s))
 			continue
 		}
-		fmt.Fprintf(w, "\t{%s, st%d, %d},\n", cString(s), k, len(l.states[s]))
+		_, runs := dispatchOf(l.states[s])
+		rs := "NULL"
+		if runs != nil {
+			rs = fmt.Sprintf("st%d_runs", k)
+		}
+		fmt.Fprintf(w, "\t{%s, st%d, %d, lists, st%d_at, %s},\n", cString(s), k, len(l.states[s]), k, rs)
 	}
 	for _, s := range unknown {
-		fmt.Fprintf(w, "\t{%s, NULL, -1},\n", cString(s))
+		fmt.Fprintf(w, "\t{%s, NULL, -1, NULL, NULL, NULL},\n", cString(s))
 	}
 	w.WriteString("};\n\n")
 	delegate := "NULL"
@@ -175,6 +215,87 @@ func writeC(l *lexer, ident string) ([]byte, error) {
 	out.Write(g.funcs.Bytes())
 	out.Write(tables.Bytes())
 	return out.Bytes(), nil
+}
+
+// cEmits gives how ru gives its tokens, as the C runtime's RX_EMIT_ names
+// it and rt's loop decides it.
+func cEmits(ru *rule) string {
+	switch e := ru.emit; {
+	case e == nil, e.kind == "token" && e.typ == chroma.Ignore:
+		return "RX_EMIT_NONE"
+	case e.kind == "token":
+		return "RX_EMIT_TOKEN"
+	}
+	return "RX_EMIT_OTHER"
+}
+
+// cLists holds a lexer's lists of rules, each its length and then its
+// indexes, sharing equal lists.
+type cLists struct {
+	flat []int
+	at   map[string]int
+}
+
+// add gives where list starts in flat.
+func (c *cLists) add(list []int) int {
+	key := fmt.Sprint(list)
+	if at, ok := c.at[key]; ok {
+		return at
+	}
+	at := len(c.flat)
+	c.at[key] = at
+	c.flat = append(c.flat, len(list))
+	c.flat = append(c.flat, list...)
+	return at
+}
+
+// cOneRun is a rule's run as the C runtime's rx_onerun holds it.
+type cOneRun struct {
+	ascii [2]uint64
+	other bool
+	one   *runeSet
+}
+
+// dispatchOf gives, for each ASCII character and then for any character
+// past ASCII, the rules of a state that can match before it, in order, as
+// rt's cstate.lists does; and the run of each rule that takes one
+// character, as cstate.makeRuns does, or nil when no rule has one.
+func dispatchOf(rules []*rule) (at [129][]int, runs []*cOneRun) {
+	firsts := make([]*runeSet, len(rules))
+	for i, ru := range rules {
+		firsts[i] = first(ru.prog, 0)
+	}
+	for c := range 129 {
+		list := []int{}
+		for i, f := range firsts {
+			switch {
+			case f == nil, c < 128 && f.ascii[c>>6]>>(c&63)&1 != 0, c == 128 && len(f.ranges) > 0:
+				list = append(list, i)
+			}
+		}
+		at[c] = list
+	}
+	for i, ru := range rules {
+		one := oneChar(ru.prog)
+		if one == nil || len(ru.moves) > 0 || cEmits(ru) == "RX_EMIT_OTHER" {
+			continue
+		}
+		r := &cOneRun{one: one}
+		for c := range 128 {
+			if l := at[c]; one.ascii[c>>6]>>(c&63)&1 != 0 && l[0] == i {
+				r.ascii[c>>6] |= 1 << (c & 63)
+			}
+		}
+		r.other = len(one.ranges) > 0 && at[128][0] == i
+		if r.ascii == [2]uint64{} && !r.other {
+			continue
+		}
+		if runs == nil {
+			runs = make([]*cOneRun, len(rules))
+		}
+		runs[i] = r
+	}
+	return at, runs
 }
 
 func b2i(b bool) int {

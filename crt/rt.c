@@ -418,6 +418,22 @@ static void emit(rx_run *r, const rx_lexer *l, const rx_emitter *e, const view *
 	}
 }
 
+/* onerun gives where the run ru of a rule that starts at pos ends, before
+   end: past each next character no earlier rule of the state can start
+   with. */
+static int32_t onerun(const rx_onerun *ru, const int32_t *t, int32_t pos, int32_t end) {
+	while (pos < end) {
+		int32_t c = t[pos];
+		if ((uint32_t)c < 128) {
+			if (!((ru->ascii[c >> 6] >> (c & 63)) & 1))
+				break;
+		} else if (!ru->other || !rx_has(ru->one, c))
+			break;
+		pos++;
+	}
+	return pos;
+}
+
 static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nested, rx_toks *out) {
 	int32_t n = text.end - text.start;
 	const int32_t *t = text_of(r, text);
@@ -454,7 +470,17 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		}
 		const rx_rule *ru = NULL;
 		int matched = 0;
-		for (int32_t i = 0; i < st->nrules; i++) {
+		int32_t ri = -1;
+		/* Only the rules that can start with the next character. */
+		const int32_t *cands = NULL;
+		int32_t ncands = st->nrules;
+		if (st->at) {
+			int32_t c = t[pos];
+			cands = &st->lists[st->at[(uint32_t)c < 128 ? c : 128]];
+			ncands = *cands++;
+		}
+		for (int32_t k = 0; k < ncands; k++) {
+			int32_t i = cands ? cands[k] : k;
 			ru = st->rules[i];
 			m_reset(&m, ru->regs, pos);
 			matched = ru->match(&m, pos);
@@ -465,8 +491,10 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 				s->lexer = l, s->state = state, s->rule = i, s->pos = pos;
 				s->buf = buf, s->start = base, s->end = base + n;
 			}
-			if (matched)
+			if (matched) {
+				ri = i;
 				break;
+			}
 		}
 		if (!matched) {
 			if (t[pos] == '\n' && state != first) {
@@ -479,6 +507,8 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 			continue;
 		}
 		int32_t *regs = m.regs;
+		if (st->runs && st->runs[ri])
+			regs[1] = onerun(st->runs[ri], t, regs[1], end);
 		pos = regs[1];
 		int32_t depth = nstack;
 		for (int32_t i = 0; i < ru->nmoves; i++) {
@@ -505,7 +535,9 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 			tok(out, rx_type_error, buf, base + pos, base + pos + 1);
 			pos++;
 		}
-		if (ru->emit) {
+		if (ru->emits == RX_EMIT_TOKEN)
+			tok(out, ru->emit->type, buf, base + regs[0], base + regs[1]);
+		else if (ru->emits == RX_EMIT_OTHER) {
 			if (ru->groups > capgroups) {
 				capgroups = ru->groups;
 				groups = realloc(groups, (size_t)capgroups * sizeof *groups);
