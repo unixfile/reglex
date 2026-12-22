@@ -248,7 +248,9 @@ These steps change the automaton and the loop of the Go and the C alike, so this
 
 Each figure is a median over the languages, of three rounds on a Core Ultra 5 125H, the C on one performance thread and Go on eight. Each round links the functions in another order, so that where code lands does not pass for a gain. The median spread of a language's three rounds was 0.8% for the C and 1.4% for Go. Every step gave the tokens of a3161ab on every text.
 
-All the steps of this section together, 0672754 over a3161ab, take the C to a median 0.613 of the time, from 0.474 for MySQL to 0.895 for CSS. Go takes 0.831, from 0.752 for Nix to 0.974 for HTML. The program text of the C with the 25 languages and those they call shrinks from 20.6 MB to 16.0 MB. The table has the first four; the sections after it give the figures of the later ones.
+The steps of this section up to 0672754 together, over a3161ab, take the C to a median 0.613 of the time, from 0.474 for MySQL to 0.895 for CSS. Go takes 0.831, from 0.752 for Nix to 0.974 for HTML. The program text of the C with the 25 languages and those they call shrinks from 20.6 MB to 16.0 MB. The table has the first four; the sections after it give the figures of the later ones.
+
+The last two steps, groups and look aheads, came after 0672754. In `BenchmarkCorpus` with four rounds, b1aa760 over 0672754, the C takes a median 0.963 of the time, from 0.44 for HTML to 1.01 for Lua and TOML. Go takes 0.961, from 0.66 for HTML to 1.01 for JavaScript and Nix.
 
 | Step, on top of those above it | C | Least | Most | Go | Least | Most |
 |---|---|---|---|---|---|---|
