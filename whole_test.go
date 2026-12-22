@@ -58,7 +58,8 @@ func runWhole(t *testing.T, rules []*rule, text string, pos int) (int, int, bool
 	if d == nil || d.Named == nil {
 		t.Fatalf("%q: no automaton that follows matches, %v", text, d == nil)
 	}
-	return d.RunEnd(text, pos)
+	w, end := d.RunEnd(text, pos)
+	return w, end, end >= 0
 }
 
 func TestRunEnd(t *testing.T) {
@@ -153,12 +154,12 @@ func TestWholeEnds(t *testing.T) {
 			}
 			rules := p.states()[state]
 			for _, pos := range starts(text) {
-				w, end, exact := d.RunEnd(text, pos)
+				w, end := d.RunEnd(text, pos)
 				// Run names a rule no later than the one RunEnd settles on.
 				if r := d.Run(text, pos); w >= 0 && (r < 0 || r > w) {
 					bad = append(bad, fmt.Sprintf("%s at %.30q: RunEnd gives rule %d, Run %d", state, text[pos:], w, r))
 				}
-				if w < 0 || !exact {
+				if w < 0 || end < 0 {
 					continue
 				}
 				n++

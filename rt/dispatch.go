@@ -30,7 +30,7 @@ type cstate struct {
 	// automaton gives; it is nil when the automaton follows no match.
 	// follow is then the automaton, as code where it has some.
 	steps  []step
-	follow func(d *DFA, t string, pos int) (w, end int, exact bool)
+	follow func(d *DFA, t string, pos int) (w, end int)
 }
 
 // step is what a match of a rule does where that is simple: a token of

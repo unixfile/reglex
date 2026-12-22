@@ -31,9 +31,9 @@ type DFA struct {
 	// Flags holds Accept, Exact and Past for each state, when Named is not
 	// nil.
 	Flags []uint8
-	// Row s lists classes Keys[Off[s]:Off[s+1]] with their states in
-	// Next, and for the other classes it is the template that starts at
-	// Dense[Tmpl[s]]. Rows share templates.
+	// Row s is the template that starts at Dense[Tmpl[s]], a state for each
+	// class. Where the template holds listed, the row has the class among
+	// Keys[Off[s]:Off[s+1]] and its state in Next. Rows share templates.
 	Off   []uint32
 	Keys  []uint16
 	Next  []uint16
@@ -42,7 +42,7 @@ type DFA struct {
 
 	// Code, when not nil, is the automaton written as Go, which gives what
 	// RunEnd gives, and what Run gives when Named is nil.
-	Code func(d *DFA, t string, pos int) (w, end int, exact bool)
+	Code func(d *DFA, t string, pos int) (w, end int)
 
 	templates map[string]int32 // while rows are added
 
@@ -62,6 +62,9 @@ const (
 	// led to it.
 	Past
 )
+
+// listed stands in a template for a class whose state the row lists.
+const listed = 0xffff
 
 // maxKeys is the most classes a row lists before it is a template of its
 // own.
@@ -88,6 +91,7 @@ func (d *DFA) AddRow(next []uint16, settled []bool) {
 		if settled[c] {
 			tmpl[c] = n
 		} else {
+			tmpl[c] = listed
 			keys = append(keys, c)
 		}
 	}
@@ -136,13 +140,18 @@ func (d *DFA) ClassBefore(t string, pos int) uint16 {
 }
 
 // Step gives the state after s on class c.
-func (d *DFA) Step(s int, c uint16) int {
-	for i, e := d.Off[s], d.Off[s+1]; i < e; i++ {
-		if d.Keys[i] == c {
-			return int(d.Next[i])
-		}
+func (d *DFA) Step(s int, c uint16) int { return int(d.step(uint16(s), c)) }
+
+func (d *DFA) step(s, c uint16) uint16 {
+	n := d.Dense[int(d.Tmpl[s])+int(c)]
+	if n != listed {
+		return n
 	}
-	return int(d.Dense[int(d.Tmpl[s])+int(c)])
+	i := d.Off[s]
+	for d.Keys[i] != c {
+		i++
+	}
+	return d.Next[i]
 }
 
 func (d *DFA) classSlow(t string, pos int) (uint16, int) {
@@ -203,20 +212,13 @@ func (d *DFA) Run(t string, pos int) int {
 			c, n = d.classSlow(t, pos)
 			pos += n
 		}
-		next := d.Dense[int(d.Tmpl[s])+int(c)]
-		for i, end := d.Off[s], d.Off[s+1]; i < end; i++ {
-			if d.Keys[i] == c {
-				next = d.Next[i]
-				break
-			}
-		}
-		s = next
+		s = d.step(s, c)
 	}
 }
 
 // RunEnd gives the rule Win settles on from pos, as Run does, or -1. When
-// exact holds, the rule matches from pos to end.
-func (d *DFA) RunEnd(t string, pos int) (w, end int, exact bool) {
+// end is not -1, the rule matches from pos to end.
+func (d *DFA) RunEnd(t string, pos int) (w, end int) {
 	d.loopOnce.Do(d.findLoops)
 	s := d.Start[len(d.Start)-1]
 	if pos > 0 {
@@ -230,10 +232,13 @@ func (d *DFA) RunEnd(t string, pos int) (w, end int, exact bool) {
 	end = -1
 	for {
 		if w := d.Win[s]; w != -2 {
-			if d.Flags[s]&Past != 0 {
+			switch f := d.Flags[s]; {
+			case f&Exact == 0:
+				end = -1
+			case f&Past != 0:
 				end = pos
 			}
-			return int(w), end, d.Flags[s]&Exact != 0
+			return int(w), end
 		}
 		if l := d.loops[s]; l != nil {
 			// Stay in s over a run of its bytes, as a matcher's loop does.
@@ -252,14 +257,7 @@ func (d *DFA) RunEnd(t string, pos int) (w, end int, exact bool) {
 		} else {
 			c, n = d.classSlow(t, pos)
 		}
-		next := d.Dense[int(d.Tmpl[s])+int(c)]
-		for i, e := d.Off[s], d.Off[s+1]; i < e; i++ {
-			if d.Keys[i] == c {
-				next = d.Next[i]
-				break
-			}
-		}
-		s = next
+		s = d.step(s, c)
 		if d.Flags[s]&Accept != 0 {
 			end = pos
 		}
@@ -277,15 +275,7 @@ func (d *DFA) findLoops() {
 		}
 		var l [2]uint64
 		for c := range 128 {
-			cl := d.ASCII[c]
-			next := d.Dense[int(d.Tmpl[s])+int(cl)]
-			for i, e := d.Off[s], d.Off[s+1]; i < e; i++ {
-				if d.Keys[i] == cl {
-					next = d.Next[i]
-					break
-				}
-			}
-			if int(next) == s {
+			if int(d.step(uint16(s), d.ASCII[c])) == s {
 				l[c>>6] |= 1 << (c & 63)
 			}
 		}

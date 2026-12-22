@@ -274,3 +274,15 @@ An automaton begins in a state that depends on the character before the position
 A round of the loop looks for trouble, a full batch, a match of nothing and the rule's kind before it comes to the next character. Most matches need none of that: the automaton gives the match whole, and the rule gives one token or none and pushes or pops one state at most.
 
 For such a match the loop now appends the token, moves the stack and asks the next state's automaton at once. Each state holds what each of its rules does as a small table, `steps`. Anything else takes the round as before, eg a match of nothing, a rule of groups or a pop of the last state. `TestSteps` compares the loop with chroma on 5,000 random texts of a lexer that has each kind.
+
+### The end alone tells an exact match
+
+An automaton gave a rule, an end and whether the end is exact. Now the end is -1 where it is not, and in C the two numbers come back in registers and not through pointers.
+
+The C also tests an ASCII character's class, and whether it is a word character, in place, with the search past ASCII in a function of its own. A row's template marks the classes the row lists, so a step through the tables searches the list for those alone.
+
+This was timed against the step before it, in three rounds with a median spread of 0.9% for the C and 1.5% for Go. The C took 0.924 of the time, from 0.845 for Lua to 0.997 for CSS. Go took 0.997, within its spread.
+
+### Tried and not kept
+
+The C moved on with `pos += pos < n`, which stays in place at the end of the text. Every state settles there, so a plain `pos++` gives the same. It saved 0.9% of the instructions and took 1.009 times the time, from 0.976 to 1.047 for MySQL, at a spread of 0.9%.

@@ -17,15 +17,15 @@ func TestDFACode(t *testing.T) {
 			n++
 			for _, text := range p.texts {
 				for pos := 0; pos <= len(text); pos++ {
-					w, end, exact := d.Code(d, text, pos)
-					want, wantEnd, wantExact := -1, -1, false
+					w, end := d.Code(d, text, pos)
+					want, wantEnd := -1, -1
 					if d.Named != nil {
-						want, wantEnd, wantExact = d.RunEnd(text, pos)
+						want, wantEnd = d.RunEnd(text, pos)
 					} else {
 						want = d.Run(text, pos)
 					}
-					if w != want || end != wantEnd || exact != wantExact {
-						t.Errorf("%s %s at %d: code gives %d %d %v, tables %d %d %v", p.file, state, pos, w, end, exact, want, wantEnd, wantExact)
+					if w != want || end != wantEnd {
+						t.Errorf("%s %s at %d: code gives %d %d, tables %d %d", p.file, state, pos, w, end, want, wantEnd)
 						break
 					}
 				}

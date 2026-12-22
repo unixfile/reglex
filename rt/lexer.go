@@ -302,14 +302,14 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 		// The automaton names the first rule that may match; the ones
 		// before it cannot. Where it follows that rule's match to its end,
 		// the rule needs no matcher.
-		w, wend, exact := -1, -1, false
+		w, wend := -1, -1
 		if st.steps != nil {
 			// As long as it gives whole matches of rules that give one token
 			// or none and move the stack by one state at most, the loop needs
 			// nothing else, so it goes from a token straight on to the next.
 			for {
-				w, wend, exact = st.follow(st.dfa, t, pos)
-				if !exact || wend == pos {
+				w, wend = st.follow(st.dfa, t, pos)
+				if wend <= pos {
 					break
 				}
 				a := &st.steps[w]
@@ -359,7 +359,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 		if st.dfa != nil {
 			if w < 0 {
 				cands = nil
-			} else if ru, ri = st.rules[w], w; exact && ru.emit != emitOther {
+			} else if ru, ri = st.rules[w], w; wend >= 0 && ru.emit != emitOther {
 				matched = true
 				m.Regs = append(m.Regs[:0], pos, wend)
 			} else {

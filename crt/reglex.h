@@ -186,18 +186,30 @@ typedef struct rx_onerun {
    last for none. win is the rule a state settles on, -1 for none, or -2
    while it reads on. named, when not NULL, is the rule rx_dfa_run gives,
    and then flags holds rt's Accept, Exact and Past for each state and
-   rx_dfa_run_end follows a rule's whole match. Row s lists classes
-   keys[off[s]..off[s+1]) with their states in next, and for the other
-   classes it is the template that starts at dense[tmpl[s]]. loop[s], when
-   not -1, is the index in loops of the ASCII characters after which s
-   stays s. */
+   rx_dfa_run_end follows a rule's whole match. Row s is the template that
+   starts at dense[tmpl[s]], a state for each class. Where the template
+   holds RX_LISTED, the row has the class among keys[off[s]..off[s+1]) and
+   its state in next. loop[s], when not -1, is the index in loops of the
+   ASCII characters after which s stays s. */
 enum { RX_ACCEPT = 1, RX_EXACT = 2, RX_PAST = 4 };
+#define RX_LISTED 0xffff
 
 struct rx_dfa;
 
+/* What an automaton gives at a position: a rule or -1, and where the
+   rule's match ends, or -1 when the automaton does not follow it. */
+typedef struct rx_hit {
+	int32_t rule, end;
+} rx_hit;
+
+static inline rx_hit rx_hit_of(int32_t rule, int32_t end) {
+	rx_hit h = {rule, end};
+	return h;
+}
+
 /* An automaton written as code: it gives what rx_dfa_run_end gives, and
    what rx_dfa_run gives when named is NULL. */
-typedef int32_t (*rx_dfafn)(const struct rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int32_t *end, int *exact);
+typedef rx_hit (*rx_dfafn)(const struct rx_dfa *d, const int32_t *t, int32_t n, int32_t pos);
 
 typedef struct rx_dfa {
 	uint16_t ascii[128];
@@ -218,21 +230,12 @@ typedef struct rx_dfa {
 	rx_dfafn code; /* NULL, or the automaton as code */
 } rx_dfa;
 
+/* rx_dfa_wide gives the class of character c past ASCII. */
+uint16_t rx_dfa_wide(const rx_dfa *d, int32_t c);
+
 /* rx_dfa_class gives the class of character c. */
 static inline uint16_t rx_dfa_class(const rx_dfa *d, int32_t c) {
-	if ((uint32_t)c < 128)
-		return d->ascii[c];
-	int32_t lo = 0, hi = d->nranges / 2;
-	while (lo < hi) {
-		int32_t mid = (int32_t)((uint32_t)(lo + hi) >> 1);
-		if (d->ranges[2 * mid] <= c)
-			lo = mid + 1;
-		else
-			hi = mid;
-	}
-	if (lo > 0 && c <= d->ranges[2 * lo - 1])
-		return d->rclass[lo - 1];
-	return d->other;
+	return (uint32_t)c < 128 ? d->ascii[c] : rx_dfa_wide(d, c);
 }
 
 /* rx_dfa_start gives the state the automaton begins in at pos. */
@@ -244,9 +247,8 @@ static inline int32_t rx_dfa_start(const rx_dfa *d, const int32_t *t, int32_t po
 int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos);
 
 /* rx_dfa_run_end gives the rule win settles on from pos, as rx_dfa_run
-   does, or -1, and sets *end and *exact: when *exact is set, the rule
-   matches from pos to *end. */
-int32_t rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int32_t *end, int *exact);
+   does, and the end of its match when the automaton follows it. */
+rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos);
 
 /* What a match of a rule does where that is simple: a token of type when
    token is set, and a move of the stack by one state at most. RX_STEP_OTHER
@@ -390,13 +392,19 @@ int rx_seen_slow(rx_m *m, int32_t pc, int32_t pos);
 void rx_leave(rx_m *m, int32_t mark);
 int32_t rx_same(rx_m *m, int32_t n, int back, int fold, int32_t pos);
 int rx_in_ranges(int32_t r, const int32_t *ranges, int32_t n);
-int rx_is_word_char(int32_t r);
+int rx_is_word_wide(int32_t r);
 int32_t rx_to_lower(int32_t r);
 
 static inline int rx_has(const rx_set *s, int32_t r) {
 	if ((uint32_t)r < 128)
 		return (s->ascii[r >> 6] >> (r & 63)) & 1;
 	return r >= 0 && rx_in_ranges(r, s->ranges, s->nranges);
+}
+
+/* rx_is_word_char is regexp2's test for \w and \b. */
+static inline int rx_is_word_char(int32_t r) {
+	static const uint64_t ascii[2] = {0x03ff000000000000, 0x07fffffe87fffffe};
+	return (uint32_t)r < 128 ? (int)((ascii[r >> 6] >> (r & 63)) & 1) : rx_is_word_wide(r);
 }
 
 static inline int rx_tick(rx_m *m) {

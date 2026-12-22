@@ -893,26 +893,32 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
 	classes := int(d.End) + 1
 	flag := func(s int, f uint8) bool { return d.Flags != nil && d.Flags[s]&f != 0 }
 	settled := func(s int) bool { return d.Win[s] != -2 }
+	// end is the end of the match a settled state gives, -1 for none.
+	end := func(s int) string {
+		if flag(s, rt.Exact) {
+			return "end"
+		}
+		return "-1"
+	}
 	// to writes the move to state s, past the character at pos.
 	to := func(s int) string {
-		var b strings.Builder
-		if flag(s, rt.Accept) {
-			b.WriteString("\t*end = pos;\n")
+		switch {
+		case flag(s, rt.Past):
+			return fmt.Sprintf("\treturn rx_hit_of(%d, pos + 1);\n", d.Win[s])
+		case settled(s) && flag(s, rt.Accept):
+			return fmt.Sprintf("\treturn rx_hit_of(%d, pos);\n", d.Win[s])
+		case settled(s):
+			return fmt.Sprintf("\treturn rx_hit_of(%d, %s);\n", d.Win[s], end(s))
+		case flag(s, rt.Accept):
+			return fmt.Sprintf("\tend = pos;\n\tpos += pos < n;\n\tgoto s%d;\n", s)
 		}
-		if flag(s, rt.Past) {
-			fmt.Fprintf(&b, "\t*end = pos + 1;\n\t*exact = 1;\n\treturn %d;\n", d.Win[s])
-		} else if settled(s) {
-			fmt.Fprintf(&b, "\t*exact = %d;\n\treturn %d;\n", b2i(flag(s, rt.Exact)), d.Win[s])
-		} else {
-			fmt.Fprintf(&b, "\tpos += pos < n;\n\tgoto s%d;\n", s)
-		}
-		return b.String()
+		return fmt.Sprintf("\tpos += pos < n;\n\tgoto s%d;\n", s)
 	}
-	fmt.Fprintf(w, "static int32_t %s(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int32_t *end, int *exact) {\n\tuint16_t c;\n\tint32_t from;\n\t(void)c, (void)from;\n\t*end = -1;\n", name)
+	fmt.Fprintf(w, "static rx_hit %s(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos) {\n\tuint16_t c;\n\tint32_t from, end = -1;\n\t(void)c, (void)from, (void)end;\n", name)
 	// begin writes the move to the start state s, before any character.
 	begin := func(s int) {
 		if settled(s) {
-			fmt.Fprintf(w, "\t*exact = %d;\n\treturn %d;\n", b2i(flag(s, rt.Exact)), d.Win[s])
+			fmt.Fprintf(w, "\treturn rx_hit_of(%d, %s);\n", d.Win[s], end(s))
 		} else {
 			fmt.Fprintf(w, "\tgoto s%d;\n", s)
 		}
@@ -951,7 +957,7 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
 			}
 			fmt.Fprintf(w, "\t{\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_end(&sp, t, pos, n);\n\t}\n", cSpan(loop))
 			if flag(s, rt.Accept) {
-				w.WriteString("\tif (pos > from)\n\t\t*end = pos - 1;\n")
+				w.WriteString("\tif (pos > from)\n\t\tend = pos - 1;\n")
 			}
 		}
 		w.WriteString("\tc = pos < n ? rx_dfa_class(d, t[pos]) : d->end;\n")

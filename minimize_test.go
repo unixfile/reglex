@@ -159,11 +159,7 @@ func TestMinimizeKeepsWhatItGives(t *testing.T) {
 				if !whole {
 					continue
 				}
-				gw, gend, exact := d.RunEnd(string(text), pos)
-				if !exact {
-					gend = -1
-				}
-				if gw != w || gend != end {
+				if gw, gend := d.RunEnd(string(text), pos); gw != w || gend != end {
 					t.Fatalf("automaton %d, %q at %d: RunEnd gives %d %d, want %d %d\n%+v", i, text, pos, gw, gend, w, end, in)
 				}
 			}

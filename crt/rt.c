@@ -175,7 +175,7 @@ int rx_in_ranges(int32_t r, const int32_t *ranges, int32_t n) {
 	return lo > 0 && r <= ranges[2 * lo - 1];
 }
 
-int rx_is_word_char(int32_t r) { return rx_in_ranges(r, rx_word_ranges, rx_nword_ranges); }
+int rx_is_word_wide(int32_t r) { return rx_in_ranges(r, rx_word_ranges, rx_nword_ranges); }
 
 int32_t rx_to_lower(int32_t r) {
 	int32_t lo = 0, hi = rx_nlower;
@@ -532,10 +532,27 @@ static inline uint16_t dfa_class(const rx_dfa *d, const int32_t *t, int32_t n, i
 static inline int32_t dfa_start(const rx_dfa *d, const int32_t *t, int32_t pos) { return rx_dfa_start(d, t, pos); }
 
 static inline int32_t dfa_step(const rx_dfa *d, int32_t s, uint16_t c) {
-	for (uint32_t i = d->off[s], e = d->off[s + 1]; i < e; i++)
-		if (d->keys[i] == c)
-			return d->next[i];
-	return d->dense[d->tmpl[s] + c];
+	uint16_t to = d->dense[d->tmpl[s] + c];
+	if (to != RX_LISTED)
+		return to;
+	uint32_t i = d->off[s];
+	while (d->keys[i] != c)
+		i++;
+	return d->next[i];
+}
+
+uint16_t rx_dfa_wide(const rx_dfa *d, int32_t c) {
+	int32_t lo = 0, hi = d->nranges / 2;
+	while (lo < hi) {
+		int32_t mid = (int32_t)((uint32_t)(lo + hi) >> 1);
+		if (d->ranges[2 * mid] <= c)
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+	if (lo > 0 && c <= d->ranges[2 * lo - 1])
+		return d->rclass[lo - 1];
+	return d->other;
 }
 
 int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos) {
@@ -549,15 +566,12 @@ int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos) {
 	}
 }
 
-int32_t rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int32_t *end, int *exact) {
-	int32_t s = dfa_start(d, t, pos);
-	*end = -1;
+rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos) {
+	int32_t s = dfa_start(d, t, pos), end = -1;
 	for (;;) {
 		if (d->win[s] != -2) {
-			if (d->flags[s] & RX_PAST)
-				*end = pos;
-			*exact = (d->flags[s] & RX_EXACT) != 0;
-			return d->win[s];
+			uint8_t f = d->flags[s];
+			return rx_hit_of(d->win[s], !(f & RX_EXACT) ? -1 : f & RX_PAST ? pos : end);
 		}
 		if (d->loop[s] >= 0) {
 			/* Stay in s over a run of its characters, as a matcher's
@@ -565,11 +579,11 @@ int32_t rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos
 			int32_t from = pos;
 			pos = rx_span_end(&d->loops[d->loop[s]], t, pos, n);
 			if (pos > from && (d->flags[s] & RX_ACCEPT))
-				*end = pos - 1;
+				end = pos - 1;
 		}
 		s = dfa_step(d, s, dfa_class(d, t, n, pos));
 		if (d->flags[s] & RX_ACCEPT)
-			*end = pos;
+			end = pos;
 		if (pos < n)
 			pos++;
 	}
@@ -651,7 +665,6 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		   it cannot. Where it follows that rule's match to its end, the rule
 		   needs no matcher. */
 		int32_t w = -1, wend = -1;
-		int exact = 0;
 		if (st->steps) {
 			/* As long as it gives whole matches of rules that give one token
 			   or none and move the stack by one state at most, the loop needs
@@ -659,8 +672,9 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 			   next. */
 			int stepped = 0;
 			for (;;) {
-				w = st->follow(st->dfa, t, n, pos, &wend, &exact);
-				if (!exact || wend == pos)
+				rx_hit h = st->follow(st->dfa, t, n, pos);
+				w = h.rule, wend = h.end;
+				if (wend <= pos)
 					break;
 				const rx_step *s = &st->steps[w];
 				if (s->kind == RX_STEP_OTHER || (s->kind == RX_STEP_POP && nstack == 1))
@@ -706,7 +720,7 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		if (st->dfa) {
 			if (w < 0)
 				ncands = 0;
-			else if (ru = st->rules[w], ri = w, exact && ru->emits != RX_EMIT_OTHER) {
+			else if (ru = st->rules[w], ri = w, wend >= 0 && ru->emits != RX_EMIT_OTHER) {
 				matched = 1;
 				m_reset(&m, 2, pos);
 				m.regs[0] = pos, m.regs[1] = wend;

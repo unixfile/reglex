@@ -841,26 +841,36 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA) {
 	classes := int(d.End) + 1
 	flag := func(s int, f uint8) bool { return d.Flags != nil && d.Flags[s]&f != 0 }
 	settled := func(s int) bool { return d.Win[s] != -2 }
+	// end is the end of the match a settled state gives, -1 for none.
+	end := func(s int) string {
+		if flag(s, rt.Exact) {
+			return "end"
+		}
+		return "-1"
+	}
 	// to writes the move to state s, past a character of length n at pos.
 	to := func(s int) string {
 		var b strings.Builder
+		if flag(s, rt.Accept) && settled(s) {
+			return fmt.Sprintf("return %d, pos\n", d.Win[s])
+		}
 		if flag(s, rt.Accept) {
 			b.WriteString("end = pos\n")
 		}
 		if flag(s, rt.Past) {
-			fmt.Fprintf(&b, "return %d, pos + n, true\n", d.Win[s])
+			fmt.Fprintf(&b, "return %d, pos + n\n", d.Win[s])
 		} else if settled(s) {
-			fmt.Fprintf(&b, "return %d, end, %v\n", d.Win[s], flag(s, rt.Exact))
+			fmt.Fprintf(&b, "return %d, %s\n", d.Win[s], end(s))
 		} else {
 			fmt.Fprintf(&b, "pos += n\ngoto s%d\n", s)
 		}
 		return b.String()
 	}
-	fmt.Fprintf(w, "func %s(d *rt.DFA, t string, pos int) (int, int, bool) {\nend := -1\nvar c uint16\nvar n int\n_, _ = c, n\n", name)
+	fmt.Fprintf(w, "func %s(d *rt.DFA, t string, pos int) (int, int) {\nend := -1\nvar c uint16\nvar n int\n_, _, _ = end, c, n\n", name)
 	// begin writes the move to the start state s, before any character.
 	begin := func(s int) {
 		if settled(s) {
-			fmt.Fprintf(w, "return %d, end, %v\n", d.Win[s], flag(s, rt.Exact))
+			fmt.Fprintf(w, "return %d, %s\n", d.Win[s], end(s))
 		} else {
 			fmt.Fprintf(w, "goto s%d\n", s)
 		}
