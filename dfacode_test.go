@@ -14,7 +14,7 @@ import (
 // tables give, at every position of the lexer's samples.
 func TestDFACode(t *testing.T) {
 	pairs, _ := load()
-	n := 0
+	n, groups := 0, 0
 	// With no room in the sink, the code stops after one match it gives
 	// itself, so each position is asked by itself.
 	g := &rt.Sink{}
@@ -34,15 +34,27 @@ func TestDFACode(t *testing.T) {
 					} else {
 						want = d.Run(text, pos)
 					}
-					if at > pos { // a match whose token the code gave
-						w, end = want, at
+					if at > pos || w >= 0 && d.Grouped != nil && d.Grouped[w] { // a match whose tokens the code gave
+						if at > pos {
+							w, end = want, at
+						}
 						ru := p.gen.States[state][want]
+						stays := len(ru.Moves) == 0 || ru.Moves[0].Pop == 0 && ru.Moves[0].Check
 						var give []chroma.Token
-						if e := ru.Emit; e != nil && e.Type != chroma.Ignore {
+						if e := ru.Emit; d.Grouped != nil && d.Grouped[want] {
+							m := &rt.M{Text: text}
+							m.Reset(ru.Regs, pos)
+							if !ru.Match(m, pos) {
+								t.Errorf("%s %s at %d: rule %d does not match", p.file, state, pos, want)
+								continue
+							}
+							give = ru.Tokens(p.gen, &rt.Run{}, e, nil, text, m.Regs)
+							groups++
+						} else if e != nil && e.Type != chroma.Ignore {
 							give = []chroma.Token{{Type: e.Type, Value: text[pos:at]}}
 						}
-						if len(ru.Moves) > 0 && !ru.Moves[0].Check || !slices.Equal(g.Out, give) {
-							t.Errorf("%s %s at %d: code gives %v for rule %d", p.file, state, pos, g.Out, want)
+						if stays != (at > pos) || !slices.Equal(g.Out, give) {
+							t.Errorf("%s %s at %d: code gives %v for rule %d, want %v", p.file, state, pos, g.Out, want, give)
 						}
 					}
 					if w != want || end != wantEnd {
@@ -56,5 +68,5 @@ func TestDFACode(t *testing.T) {
 	if n == 0 {
 		t.Fatal("no automaton is written as Go")
 	}
-	t.Logf("%d automata as Go", n)
+	t.Logf("%d automata as Go, %d matches of rules with groups", n, groups)
 }

@@ -315,7 +315,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 			g.Out, g.state = out, st
 			for {
 				w, wend, pos = st.follow(st.dfa, t, pos, g)
-				if pos >= limit || len(g.Out) >= g.Batch {
+				if pos >= limit || w < 0 && len(g.Out) >= g.Batch {
 					w = stepped
 					break
 				}
@@ -323,7 +323,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 					break
 				}
 				a := &st.steps[w]
-				if a.kind == stepOther || a.kind == stepPop && len(stack) == 1 {
+				if a.kind == stepOther {
 					break
 				}
 				if a.run {
@@ -337,6 +337,10 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 					if a.kind == stepPop {
 						stack = stack[:len(stack)-1]
 						r.low = min(r.low, len(stack))
+						if len(stack) == 0 {
+							w = stepped
+							break
+						}
 					} else {
 						stack = append(stack, a.state)
 					}

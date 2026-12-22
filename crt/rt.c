@@ -684,7 +684,7 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 				if (wend <= pos)
 					break;
 				const rx_step *s = &st->steps[w];
-				if (s->kind == RX_STEP_OTHER || (s->kind == RX_STEP_POP && nstack == 1))
+				if (s->kind == RX_STEP_OTHER)
 					break;
 				if (s->run)
 					wend = onerun(st, w, t, n, wend, end);
@@ -692,9 +692,12 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 					tok(out, s->type, buf, base + pos, base + wend);
 				pos = wend;
 				if (s->kind != RX_STEP_STAY) {
-					if (s->kind == RX_STEP_POP)
-						nstack--;
-					else {
+					if (s->kind == RX_STEP_POP) {
+						if (--nstack == 0) {
+							stepped = 1;
+							break;
+						}
+					} else {
 						if (nstack == capstack)
 							stack = grow(stack, &capstack, sizeof *stack);
 						stack[nstack++] = s->state;

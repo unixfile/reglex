@@ -177,6 +177,8 @@ So `rt.ChunkMin` is 4 MiB by default, the one length timed at which no bench lan
 
 ### Groups from the automaton, not kept
 
+A later form, without the copies, is kept: see "Groups of bygroups rules from the automaton".
+
 The next step had the automaton follow a bygroups rule to the end of its match too, with each thread carrying where its groups start and end, as a tagged DFA does (Laurikari, 2000). A move between states copied those positions between registers and set new ones to the position. The loop then took a bygroups rule's groups without a reset of registers or a matcher. `TestWholeEnds` found the groups equal to the matchers' at all 26,243 such matches in each state's texts, and both suites passed.
 
 It was slower. In the states that hold a bygroups rule the automata had 1.57 times the states, and 7 more states passed the cap of 6,000. Medians of five runs on 2026-12-19, taken in turn with reglex at 712b67f: HTML 0.94 times its time, Makefile 0.95 and Markdown 0.99, but 14 languages 1.03 to 1.11 times, eg Go, Python, Rust, C# and C++ 1.07 to 1.08 and YAML 1.11; median 1.04. This was after two fixes: tag registers in place of a new slice of 251 for each nested lexer, which had made C++ 1.23 times, and automata without tags running the loops they had before. The matcher of a bygroups rule reads its match with plain loops in Go, while the automaton reads it with a table and copies registers on the way, so following such a rule saves little, and the larger tables cost in every state that holds one.
@@ -300,6 +302,14 @@ This was timed against the step before it. The C took 0.932 of the time, from 0.
 Each state that reads on tests for the end of the text and for a character past ASCII. Neither is common, but gcc does not know that and may lay out the rare way in the middle of the common one. The C now marks both tests with `__builtin_expect`.
 
 This was timed against the step before it, in three rounds with a median spread of 0.9%. The C took 0.973 of the time, from 0.919 for C# to 1.004 for CSS, with 0.996 of the instructions. Go has no such mark.
+
+### Groups of bygroups rules from the automaton
+
+An automaton written as code now also notes where the groups of a bygroups rule lie and adds their tokens itself, so the rule needs no matcher. Each edge of a group has one slot, a variable set to the position when a thread passes the edge, as the end of a match has. The threads of a rule share its slots, and nothing is copied. A rule whose threads could need two values of one slot is not followed.
+
+The form tried on 2026-12-19, under "Groups from the automaton, not kept", copied positions between registers and had 1.57 times the states. This one adds 4%. It follows 1,518 of the 2,648 bygroups rules in the C, which writes automata of at most 1,000 states as code, and 1,729 in Go.
+
+This was timed against the code before it, in three rounds. The C took 0.966 of the time, from 0.455 for HTML to 1.01 for JavaScript and Python, at a spread of 0.8%; YAML took 0.742. Go took 0.974, from 0.681 for HTML to 1.01 for XML, at a spread of 1.7%. The C's program text grew by 1% and the Go binary by 3%.
 
 ### Tried and not kept
 

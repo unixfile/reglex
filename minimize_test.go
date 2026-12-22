@@ -22,7 +22,7 @@ func letters(n int) *automatonBuilder {
 }
 
 func (t *table) clone() *table {
-	out := &table{slices.Clone(t.start), nil, slices.Clone(t.win), slices.Clone(t.named), slices.Clone(t.flags)}
+	out := &table{start: slices.Clone(t.start), win: slices.Clone(t.win), named: slices.Clone(t.named), flags: slices.Clone(t.flags)}
 	for _, row := range t.rows {
 		out.rows = append(out.rows, slices.Clone(row))
 	}

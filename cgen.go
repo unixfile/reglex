@@ -193,6 +193,7 @@ func writeC(l *lexer, ident string, codeStates int) ([]byte, error) {
 	// States with the same rules share an automaton, as in gen.go.
 	autos := map[string]string{}
 	dfaOf := map[string]string{}
+	groupsOf := map[string][]*grouping{}
 	followOf := map[string]string{} // the function that follows an automaton's matches, where it does
 	for k, s := range names {
 		var key strings.Builder
@@ -201,9 +202,10 @@ func writeC(l *lexer, ident string, codeStates int) ([]byte, error) {
 		}
 		name, ok := autos[key.String()]
 		if !ok {
-			if d := automatonOf(l.states[s]); d != nil {
+			if d, groups := automatonWithGroups(l.states[s], codeStates); d != nil {
 				name = fmt.Sprintf("a%d", len(autos))
-				writeCDFA(w, name, d, codeStates, cStays(l.states[s]))
+				groupsOf[name] = groups
+				writeCDFA(w, name, d, codeStates, cStays(l.states[s], groups))
 				if d.Named != nil {
 					followOf[name] = "rx_dfa_run_end"
 					if len(d.Win) <= codeStates {
@@ -218,7 +220,7 @@ func writeC(l *lexer, ident string, codeStates int) ([]byte, error) {
 			_, runs := dispatchOf(l.states[s])
 			fmt.Fprintf(w, "static const rx_step st%d_steps[] = {", k)
 			for i, ru := range l.states[s] {
-				w.WriteString(cStep(ru, runs != nil && runs[i] != nil, k, index) + ", ")
+				w.WriteString(cStep(ru, runs != nil && runs[i] != nil, groupsOf[name][i] != nil, k, index) + ", ")
 			}
 			w.WriteString("};\n")
 		}
@@ -266,8 +268,12 @@ func writeC(l *lexer, ident string, codeStates int) ([]byte, error) {
 }
 
 // cStep gives ru's rx_step in state self, as rt's makeSteps decides it.
-func cStep(ru *rule, run bool, self int, index map[string]int) string {
+// Where the automaton gives the tokens of ru's groups, the step gives none.
+func cStep(ru *rule, run, grouped bool, self int, index map[string]int) string {
 	emits, typ := cEmits(ru), 0
+	if grouped {
+		emits = "RX_EMIT_NONE"
+	}
 	if emits == "RX_EMIT_TOKEN" {
 		typ = int(ru.emit.typ)
 	}
@@ -893,7 +899,19 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 	classes := int(d.End) + 1
 	flag := func(s int, f uint8) bool { return d.Flags != nil && d.Flags[s]&f != 0 }
 	settled := func(s int) bool { return d.Win[s] != -2 }
-	stay := func(s int) bool { return d.Named != nil && d.Win[s] >= 0 && stays[d.Win[s]].ok }
+	stay := func(s int) bool {
+		return d.Named != nil && d.Win[s] >= 0 && (stays[d.Win[s]].ok || stays[d.Win[s]].group != nil)
+	}
+	// saves writes the slots set on the way into state s.
+	saves := func(s int, at string) string {
+		out := ""
+		if d.Saves != nil {
+			for _, k := range d.Saves[s] {
+				out += fmt.Sprintf("\te%d = %s;\n", k, at)
+			}
+		}
+		return out
+	}
 	order, of := startsOf(d)
 	start := order[0]
 	starts := map[int]bool{}
@@ -922,7 +940,7 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 	used := map[string]bool{}
 	take := func(s int, kept bool) string {
 		l := fmt.Sprintf("w%d", d.Win[s])
-		if kept && reuse && stays[d.Win[s]].ascii == [2]uint64{} {
+		if st := stays[d.Win[s]]; kept && reuse && st.ok && st.ascii == [2]uint64{} {
 			l += "c"
 		}
 		used[l] = true
@@ -935,7 +953,13 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 		switch {
 		case flag(s, rt.Past):
 			if stay(s) {
-				return fmt.Sprintf("\tend = pos + 1;\n\tgoto %s;\n", take(s, false))
+				late := ""
+				if d.Late != nil {
+					for _, k := range d.Late[s] {
+						late += fmt.Sprintf("\te%d = pos + 1;\n", k)
+					}
+				}
+				return late + fmt.Sprintf("\tend = pos + 1;\n\tgoto %s;\n", take(s, false))
 			}
 			return fmt.Sprintf("\treturn rx_hit_of(%d, pos + 1, at);\n", win)
 		case flag(s, rt.Accept) && from >= 0:
@@ -959,15 +983,26 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 	to := func(from, s int) string {
 		switch {
 		case settled(s):
-			return settle(from, s)
+			return saves(s, "pos") + settle(from, s)
 		case flag(s, rt.Accept):
-			return fmt.Sprintf("\tend = pos;\n\tpos += pos < n;\n\tgoto s%d;\n", s)
+			return saves(s, "pos") + fmt.Sprintf("\tend = pos;\n\tpos += pos < n;\n\tgoto s%d;\n", s)
 		}
-		return fmt.Sprintf("\tpos += pos < n;\n\tgoto s%d;\n", s)
+		return saves(s, "pos") + fmt.Sprintf("\tpos += pos < n;\n\tgoto s%d;\n", s)
 	}
 	var body bytes.Buffer
 	b := &body
-	b.WriteString("\tat = pos, end = -1;\n")
+	reset, slots := "\tat = pos, end = -1;\n", ""
+	for _, st := range stays {
+		if g := st.group; g != nil {
+			for k := range g.slots {
+				slots += fmt.Sprintf("\tint32_t e%d = 0;\n\t(void)e%d;\n", g.base+k, g.base+k)
+				if g.needs[0]>>k&1 != 0 {
+					reset += fmt.Sprintf("\te%d = -1;\n", g.base+k)
+				}
+			}
+		}
+	}
+	b.WriteString(reset)
 	// begin writes the move to the start state s, before any character.
 	begin := func(s int) {
 		if settled(s) {
@@ -995,12 +1030,15 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 		fmt.Fprintf(b, "s%d:\n", s)
 		next := next(s)
 		if loop := loopOf(s, next); loop != [2]uint64{} {
-			if flag(s, rt.Accept) {
+			if flag(s, rt.Accept) || saves(s, "") != "" {
 				b.WriteString("\tfrom = pos;\n")
 			}
 			fmt.Fprintf(b, "\t{\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_end(&sp, t, pos, n);\n\t}\n", cSpan(loop))
 			if flag(s, rt.Accept) {
 				b.WriteString("\tif (pos > from)\n\t\tend = pos - 1;\n")
+			}
+			if l := saves(s, "pos - 1"); l != "" {
+				b.WriteString("\tif (pos > from) {\n" + l + "\t}\n")
 			}
 		}
 		b.WriteString("\tc = RX_LIKELY(pos < n) ? rx_dfa_class(d, t[pos]) : d->end;\n")
@@ -1061,6 +1099,24 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 			case st.token:
 				fmt.Fprintf(b, "\trx_put(g, %d, at, end);\n", st.typ)
 			}
+			if st.group != nil {
+				edge := func(e int) string {
+					switch e {
+					case edgeStart:
+						return "at"
+					case edgeEnd:
+						return "end"
+					}
+					return fmt.Sprintf("e%d", st.group.base+e)
+				}
+				for _, pt := range st.group.parts {
+					fmt.Fprintf(b, "\tif (%s > %s)\n\t\trx_put(g, %d, %s, %s);\n", edge(pt.to), edge(pt.from), pt.typ, edge(pt.from), edge(pt.to))
+				}
+				if !st.ok {
+					fmt.Fprintf(b, "\treturn rx_hit_of(%d, end, at);\n", i)
+					continue
+				}
+			}
 			if kept == "" {
 				more = true
 				b.WriteString("\tgoto more;\n")
@@ -1074,9 +1130,9 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 		b.WriteString("more:\n\tpos = end;\n\tif (pos < g->end)\n\t\tgoto begin;\n\treturn rx_hit_of(-1, -1, pos);\n")
 	}
 	if again {
-		b.WriteString("morec:\n\tif (pos < g->end) {\n\t\tat = pos, end = -1;\n\t\tgoto again;\n\t}\n\treturn rx_hit_of(-1, -1, pos);\n")
+		b.WriteString("morec:\n\tif (pos < g->end) {\n" + reset + "\t\tgoto again;\n\t}\n\treturn rx_hit_of(-1, -1, pos);\n")
 	}
-	fmt.Fprintf(w, "static rx_hit %s(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g) {\n\tuint16_t c;\n\tint32_t from, end, at;\n\t(void)c, (void)from, (void)end, (void)g;\n", name)
+	fmt.Fprintf(w, "static rx_hit %s(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g) {\n\tuint16_t c;\n\tint32_t from, end, at;\n\t(void)c, (void)from, (void)end, (void)g;\n%s", name, slots)
 	if runs {
 		// The run rule whose token was the last one given, and its end.
 		w.WriteString("\tint32_t run = -1, last = -1;\n")
@@ -1104,14 +1160,20 @@ type cStay struct {
 	// ASCII characters it takes that no earlier rule starts with.
 	run   bool
 	ascii [2]uint64
+	group *grouping // of a bygroups rule whose tokens the code gives, whether or not ok
 }
 
 // cStays gives the cStay of each of a state's rules.
-func cStays(rules []*rule) []cStay {
+func cStays(rules []*rule, groups []*grouping) []cStay {
 	_, runs := dispatchOf(rules)
 	out := make([]cStay, len(rules))
 	for i, ru := range rules {
 		emits := cEmits(ru)
+		if g := groups[i]; g != nil {
+			out[i].group = g
+			out[i].ok = len(ru.moves) == 0 || ru.moves[0].pop == 0 && ru.moves[0].check
+			continue
+		}
 		if emits == "RX_EMIT_OTHER" {
 			continue
 		}

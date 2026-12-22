@@ -150,7 +150,7 @@ func (s *cstate) makeSteps(self int) {
 	}
 	for i, cr := range s.rules {
 		a := step{kind: stepOther}
-		if cr.emit != emitOther {
+		if cr.emit != emitOther || s.dfa.Grouped != nil && s.dfa.Grouped[i] {
 			// The stack is never empty before a rule's first move, so Check
 			// asks nothing of it.
 			switch {

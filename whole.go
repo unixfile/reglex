@@ -28,6 +28,12 @@ func followable(ru *rule) bool {
 	if e := ru.emit; e != nil && e.kind != "token" {
 		return false
 	}
+	return followsExactly(ru)
+}
+
+// followsExactly reports whether the automaton decides each of ru's
+// instructions exactly.
+func followsExactly(ru *rule) bool {
 	if strings.Contains(ru.pattern, "(?>") {
 		return false
 	}
@@ -61,9 +67,10 @@ type wstate struct {
 	threads []thread
 	prev    int
 	start   bool
-	accept  bool // a marker came about on the way in
-	win     int  // the rule a settled state gives, or undecided
-	exact   bool // the end of win's match is the end the runtime keeps
+	accept  bool  // a marker came about on the way in
+	win     int   // the rule a settled state gives, or undecided
+	exact   bool  // the end of win's match is the end the runtime keeps
+	saves   []int // the slots set to the position on the way in, sorted
 }
 
 func (d *wstate) key() string {
@@ -75,6 +82,10 @@ func (d *wstate) key() string {
 		} else {
 			buf = append(buf, 0)
 		}
+	}
+	buf = binary.AppendUvarint(buf, uint64(len(d.saves)))
+	for _, s := range d.saves {
+		buf = binary.AppendUvarint(buf, uint64(s))
 	}
 	if d.win != undecided {
 		return string(buf)
@@ -129,21 +140,24 @@ func (d *wstate) settle(follow []bool) {
 // wstep runs the threads of d in order at a position, where the next
 // character is of class next, or noClass at the end. It gives the threads
 // past the character, and whether a match came about at the position.
-func (b *automatonBuilder) wstep(d *wstate, next int) ([]thread, bool) {
+// With groups it also gives, for each thread, the slots of its rule that
+// it set on the way.
+func (b *automatonBuilder) wstep(d *wstate, next int, groups []*grouping) ([]thread, []uint64, bool) {
 	seen := map[thread]bool{}
 	var out []thread
+	var sets []uint64
 	stopped, accept := false, false
 	prevNL, prevWord, prevNone := d.prev&2 != 0, d.prev&4 != 0, d.prev&1 != 0
 	nextNL := b.has(b.nl, next)
 	nextWord := b.has(b.word, next)
-	var walk func(t thread)
-	walk = func(t thread) {
+	var walk func(t thread, w uint64)
+	walk = func(t thread, w uint64) {
 		if stopped || seen[t] {
 			return
 		}
 		seen[t] = true
 		if t.pc() == markPC {
-			out = append(out, t)
+			out, sets = append(out, t), append(sets, w)
 			stopped = true
 			return
 		}
@@ -153,34 +167,39 @@ func (b *automatonBuilder) wstep(d *wstate, next int) ([]thread, bool) {
 		switch in.op {
 		case opChar:
 			if next != noClass && b.has(b.setAt[t.rule()][pc], next) {
-				out = append(out, t.at(pc+1))
+				out, sets = append(out, t.at(pc+1)), append(sets, w)
 			}
 		case opSplit:
-			walk(t.at(in.x))
-			walk(t.at(in.y))
+			walk(t.at(in.x), w)
+			walk(t.at(in.y), w)
 		case opJmp:
-			walk(t.at(in.x))
+			walk(t.at(in.x), w)
 		case opSave, opCap:
-			walk(t.at(pc + 1))
+			if groups != nil && groups[t.rule()] != nil {
+				if s := groups[t.rule()].writes[pc]; s >= 0 {
+					w |= 1 << s
+				}
+			}
+			walk(t.at(pc+1), w)
 		case opMoved:
-			walk(t.at(pc + 1))
-			walk(t.at(in.y))
+			walk(t.at(pc+1), w)
+			walk(t.at(in.y), w)
 		case opMatch:
 			if y, ok := b.cutEnd[t.rule()][pc]; ok {
-				walk(t.at(y))
+				walk(t.at(y), w)
 				break
 			}
-			out = append(out, t.at(markPC))
+			out, sets = append(out, t.at(markPC)), append(sets, w)
 			stopped, accept = true, true
 		case opSame:
-			out = append(out, t.at(markPC))
+			out, sets = append(out, t.at(markPC)), append(sets, w)
 			stopped, accept = true, true
 		case opCut:
-			walk(t.at(in.x))
+			walk(t.at(in.x), w)
 		case opLook:
 			c := lookChar(p, in)
 			if c == nil {
-				walk(t.at(in.y))
+				walk(t.at(in.y), w)
 				break
 			}
 			k := b.setAt[t.rule()][in.x]
@@ -189,7 +208,7 @@ func (b *automatonBuilder) wstep(d *wstate, next int) ([]thread, bool) {
 				found, known = b.behindHas(k, d.prev)
 			}
 			if !known || found != in.not {
-				walk(t.at(in.y))
+				walk(t.at(in.y), w)
 			}
 		case opAt:
 			ok := false
@@ -210,14 +229,14 @@ func (b *automatonBuilder) wstep(d *wstate, next int) ([]thread, bool) {
 				ok = prevWord == nextWord
 			}
 			if ok {
-				walk(t.at(pc + 1))
+				walk(t.at(pc+1), w)
 			}
 		}
 	}
 	for _, t := range d.threads {
-		walk(t)
+		walk(t, 0)
 	}
-	return out, accept
+	return out, sets, accept
 }
 
 func (b *automatonBuilder) wneeds(ts []thread) int {
@@ -234,6 +253,14 @@ func (b *automatonBuilder) wneeds(ts []thread) int {
 // matches of the rules follow marks, or gives nil when it would have more
 // than maxStates states.
 func newWhole(rules []*prog, follow []bool) *rt.DFA {
+	d, _ := newWholeGroups(rules, follow, nil)
+	return d
+}
+
+// newWholeGroups is newWhole, and follows the rules that groups holds with
+// their groups. Where two threads of such a rule would need different
+// values of a slot, it gives the rule as clash, which is else -1.
+func newWholeGroups(rules []*prog, follow []bool, groups []*grouping) (dfa *rt.DFA, clash int) {
 	b := newBuilder(rules)
 	// A look behind at a set the automaton does not track passes, so its
 	// rule cannot be followed.
@@ -251,6 +278,11 @@ func newWhole(rules []*prog, follow []bool) *rt.DFA {
 	add := func(d *wstate) (int, bool) {
 		if d.win == undecided {
 			d.settle(follow)
+		}
+		if d.win != undecided && len(d.saves) > 0 {
+			d.saves = slices.DeleteFunc(d.saves, func(s int) bool {
+				return d.win < 0 || groups[d.win] == nil || s < groups[d.win].base || s >= groups[d.win].base+groups[d.win].slots
+			})
 		}
 		k := d.key()
 		if i, ok := index[k]; ok {
@@ -275,7 +307,7 @@ func newWhole(rules []*prog, follow []bool) *rt.DFA {
 		}
 		i, ok := add(&wstate{threads: first, prev: b.signature(prev) & b.wneeds(first), start: true, win: undecided})
 		if !ok {
-			return nil
+			return nil, -1
 		}
 		out.start = append(out.start, i)
 	}
@@ -289,8 +321,13 @@ func newWhole(rules []*prog, follow []bool) *rt.DFA {
 				if c < b.classes {
 					next = c
 				}
-				ts, acc := b.wstep(d, next)
+				ts, sets, acc := b.wstep(d, next, groups)
 				nd := &wstate{threads: ts, prev: b.signature(next) & b.wneeds(ts), accept: acc, win: undecided}
+				if groups != nil {
+					if nd.saves, clash = savesOf(ts, sets, groups); clash >= 0 {
+						return nil, clash
+					}
+				}
 				if next == noClass {
 					// Past the end only a marker is left.
 					nd.threads = slices.DeleteFunc(ts, func(t thread) bool { return t.pc() != markPC })
@@ -298,7 +335,7 @@ func newWhole(rules []*prog, follow []bool) *rt.DFA {
 				}
 				i, ok := add(nd)
 				if !ok {
-					return nil
+					return nil, -1
 				}
 				row[c] = i
 			}
@@ -314,8 +351,40 @@ func newWhole(rules []*prog, follow []bool) *rt.DFA {
 		}
 		out.flags = append(out.flags, f)
 		out.rows = append(out.rows, row)
+		out.saves = append(out.saves, d.saves)
 	}
-	return out.dfa(b)
+	return out.dfa(b), -1
+}
+
+// savesOf gives the slots the threads ts set that they may read as they
+// are, or the first rule of which one thread set a slot that another
+// needs as it was.
+func savesOf(ts []thread, sets []uint64, groups []*grouping) (saves []int, clash int) {
+	set, kept := map[int]uint64{}, map[int]uint64{}
+	for i, t := range ts {
+		g := groups[t.rule()]
+		if g == nil {
+			continue
+		}
+		needs := g.atMatch
+		if t.pc() != markPC {
+			needs = g.needs[t.pc()]
+		}
+		set[t.rule()] |= sets[i] & needs
+		kept[t.rule()] |= needs &^ sets[i]
+	}
+	for r, w := range set {
+		if w&kept[r] != 0 {
+			return nil, r
+		}
+		for s := range groups[r].slots {
+			if w>>s&1 != 0 {
+				saves = append(saves, groups[r].base+s)
+			}
+		}
+	}
+	slices.Sort(saves)
+	return saves, -1
 }
 
 // automatonOf builds the automaton of a state's rules: one that follows

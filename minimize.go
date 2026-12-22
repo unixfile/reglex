@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/binary"
+	"fmt"
 	"slices"
 
 	"github.com/unixfile/reglex/rt"
@@ -16,6 +17,8 @@ type table struct {
 	win   []int16
 	named []int16 // nil for an automaton that only names
 	flags []uint8 // nil as named is
+	saves [][]int // the slots set to the position on the way into each state
+	late  [][]int // and past the character that led there, for a state with Past
 }
 
 // settleEarly settles a state that every next character leads to the same
@@ -39,6 +42,9 @@ func (t *table) settleEarly() {
 			if slices.ContainsFunc(row, func(n int) bool { return n != to }) {
 				continue
 			}
+			if t.saves != nil && (len(t.late[to]) > 0 || len(t.saves[to]) > 0 && t.flags[to]&(rt.Exact|rt.Accept) != rt.Exact|rt.Accept) {
+				continue
+			}
 			if t.flags != nil {
 				switch f := t.flags[to]; {
 				case f&rt.Past != 0:
@@ -47,6 +53,9 @@ func (t *table) settleEarly() {
 					t.flags[s] = 0
 				case f&rt.Accept != 0:
 					t.flags[s] = rt.Exact | rt.Past
+					if t.saves != nil {
+						t.late[s] = t.saves[to]
+					}
 				default:
 					t.flags[s] = rt.Exact | t.flags[s]&rt.Accept
 				}
@@ -105,6 +114,9 @@ func (t *table) merge() {
 			key = binary.AppendVarint(key, int64(t.named[s]))
 			key = append(key, t.flags[s])
 		}
+		if t.saves != nil {
+			key = fmt.Append(key, t.saves[s], t.late[s])
+		}
 		id, ok := ids[string(key)]
 		if !ok {
 			id = len(ids)
@@ -150,6 +162,9 @@ func (t *table) merge() {
 		if t.named != nil {
 			out.named = append(out.named, t.named[s])
 			out.flags = append(out.flags, t.flags[s])
+		}
+		if t.saves != nil {
+			out.saves, out.late = append(out.saves, t.saves[s]), append(out.late, t.late[s])
 		}
 	}
 	for _, s := range t.start {
@@ -205,11 +220,17 @@ func (t *table) classes() []int {
 // dfa gives the automaton of t, whose classes are b's, with as few states
 // and classes as give the same.
 func (t *table) dfa(b *automatonBuilder) *rt.DFA {
+	if t.saves != nil && !slices.ContainsFunc(t.saves, func(s []int) bool { return len(s) > 0 }) {
+		t.saves = nil
+	}
+	if t.saves != nil {
+		t.late = make([][]int, len(t.rows))
+	}
 	t.settleEarly()
 	t.dropEnds()
 	t.merge()
 	class := t.classes()
-	out := &rt.DFA{End: uint16(class[b.classes]), Win: t.win, Named: t.named, Flags: t.flags}
+	out := &rt.DFA{End: uint16(class[b.classes]), Win: t.win, Named: t.named, Flags: t.flags, Saves: t.saves, Late: t.late}
 	for r := range 128 {
 		out.ASCII[r] = uint16(class[b.ascii[r]])
 	}

@@ -158,7 +158,7 @@ func writeGo(l *lexer, pkg string) ([]byte, error) {
 		}
 		name, ok := autos[key.String()]
 		if !ok {
-			d := automatonOf(l.states[s])
+			d, groups := automatonWithGroups(l.states[s], codeStates)
 			if d == nil {
 				autos[key.String()] = ""
 				continue
@@ -166,7 +166,7 @@ func writeGo(l *lexer, pkg string) ([]byte, error) {
 			name = fmt.Sprintf("%s_a%d", g.prefix, len(autoNames))
 			autos[key.String()] = name
 			autoNames = append(autoNames, name)
-			writeDFA(&g.defs, name, d, cStays(l.states[s]))
+			writeDFA(&g.defs, name, d, cStays(l.states[s], groups))
 		}
 		if name != "" {
 			fmt.Fprintf(w, "\t\t%q: %s,\n", s, name)
@@ -807,6 +807,13 @@ func writeDFA(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 	nums("Dense", len(d.Dense), func(i int) int64 { return int64(d.Dense[i]) })
 	if len(d.Win) <= codeStates {
 		fmt.Fprintf(w, "\tCode: %s_run,\n", name)
+		if slices.ContainsFunc(stays, func(st cStay) bool { return st.group != nil }) {
+			w.WriteString("\tGrouped: []bool{")
+			for _, st := range stays {
+				fmt.Fprintf(w, "%t, ", st.group != nil)
+			}
+			w.WriteString("},\n")
+		}
 	}
 	w.WriteString("}\n\n")
 	if len(d.Win) <= codeStates {
@@ -841,7 +848,19 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 	classes := int(d.End) + 1
 	flag := func(s int, f uint8) bool { return d.Flags != nil && d.Flags[s]&f != 0 }
 	settled := func(s int) bool { return d.Win[s] != -2 }
-	stay := func(s int) bool { return d.Named != nil && d.Win[s] >= 0 && stays[d.Win[s]].ok }
+	stay := func(s int) bool {
+		return d.Named != nil && d.Win[s] >= 0 && (stays[d.Win[s]].ok || stays[d.Win[s]].group != nil)
+	}
+	// saves writes the slots set on the way into state s.
+	saves := func(s int, at string) string {
+		out := ""
+		if d.Saves != nil {
+			for _, k := range d.Saves[s] {
+				out += fmt.Sprintf("e%d = %s\n", k, at)
+			}
+		}
+		return out
+	}
 	order, of := startsOf(d)
 	start := order[0]
 	starts := map[int]bool{}
@@ -870,7 +889,7 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 	used := map[string]bool{}
 	take := func(s int, kept bool) string {
 		l := fmt.Sprintf("w%d", d.Win[s])
-		if kept && reuse && stays[d.Win[s]].ascii == [2]uint64{} {
+		if st := stays[d.Win[s]]; kept && reuse && st.ok && st.ascii == [2]uint64{} {
 			l += "c"
 		}
 		used[l] = true
@@ -883,7 +902,13 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 		switch {
 		case flag(s, rt.Past):
 			if stay(s) {
-				return fmt.Sprintf("end = pos + n\ngoto %s\n", take(s, false))
+				late := ""
+				if d.Late != nil {
+					for _, k := range d.Late[s] {
+						late += fmt.Sprintf("e%d = pos + n\n", k)
+					}
+				}
+				return late + fmt.Sprintf("end = pos + n\ngoto %s\n", take(s, false))
 			}
 			return fmt.Sprintf("return %d, pos + n, at\n", win)
 		case flag(s, rt.Accept) && from >= 0:
@@ -907,11 +932,11 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 	to := func(from, s int) string {
 		switch {
 		case settled(s):
-			return settle(from, s)
+			return saves(s, "pos") + settle(from, s)
 		case flag(s, rt.Accept):
-			return fmt.Sprintf("end = pos\npos += n\ngoto s%d\n", s)
+			return saves(s, "pos") + fmt.Sprintf("end = pos\npos += n\ngoto s%d\n", s)
 		}
-		return fmt.Sprintf("pos += n\ngoto s%d\n", s)
+		return saves(s, "pos") + fmt.Sprintf("pos += n\ngoto s%d\n", s)
 	}
 	var body bytes.Buffer
 	b := &body
@@ -923,7 +948,18 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 			fmt.Fprintf(b, "goto s%d\n", s)
 		}
 	}
-	b.WriteString("at, end = pos, -1\n")
+	reset, slots := "at, end = pos, -1\n", ""
+	for _, st := range stays {
+		if g := st.group; g != nil {
+			for k := range g.slots {
+				slots += fmt.Sprintf("var e%d int\n_ = e%d\n", g.base+k, g.base+k)
+				if g.needs[0]>>k&1 != 0 {
+					reset += fmt.Sprintf("e%d = -1\n", g.base+k)
+				}
+			}
+		}
+	}
+	b.WriteString(reset)
 	if len(order) > 1 {
 		fmt.Fprintf(b, "c = %d\nif pos > 0 {\nif b := t[pos-1]; b < 0x80 {\nc = d.ASCII[b]\n} else {\nc = d.ClassBefore(t, pos)\n}\n}\nswitch c {\n", d.End)
 		for _, s := range order[1:] {
@@ -942,12 +978,16 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 		next := next(s)
 		// A run of ASCII bytes that keep the automaton in s.
 		if loop := loopOf(s, next); loop != [2]uint64{} {
+			after := saves(s, "pos - 1")
 			if flag(s, rt.Accept) {
+				after += "end = pos - 1\n"
+			}
+			if after != "" {
 				b.WriteString("if from := pos; true {\n")
 			}
 			fmt.Fprintf(b, "for pos < len(t) {\nb := t[pos]\nm := uint64(%#x)\nif b >= 64 {\nm = %#x\n}\nif b >= 128 || m>>(b&63)&1 == 0 {\nbreak\n}\npos++\n}\n", loop[0], loop[1])
-			if flag(s, rt.Accept) {
-				b.WriteString("if pos > from {\nend = pos - 1\n}\n}\n")
+			if after != "" {
+				b.WriteString("if pos > from {\n" + after + "}\n}\n")
 			}
 		}
 		b.WriteString("if pos < len(t) && t[pos] < 0x80 {\nc, n = d.ASCII[t[pos]], 1\n} else {\nc, n = d.ClassSlow(t, pos)\n}\n")
@@ -1019,6 +1059,24 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 				}
 				b.WriteString("return -1, -1, pos\n}\n")
 			}
+			if st.group != nil {
+				edge := func(e int) string {
+					switch e {
+					case edgeStart:
+						return "at"
+					case edgeEnd:
+						return "end"
+					}
+					return fmt.Sprintf("e%d", st.group.base+e)
+				}
+				for _, pt := range st.group.parts {
+					fmt.Fprintf(b, "if %s > %s {\ng.Out = append(g.Out, chroma.Token{Type: %d, Value: t[%s:%s]})\n}\n", edge(pt.to), edge(pt.from), pt.typ, edge(pt.from), edge(pt.to))
+				}
+				if !st.ok {
+					fmt.Fprintf(b, "return %d, end, at\n", i)
+					continue
+				}
+			}
 			if kept == "" {
 				more = true
 				b.WriteString("goto more\n")
@@ -1032,9 +1090,9 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 		b.WriteString("more:\npos = end\nif pos < g.Limit && len(g.Out) < g.Batch {\ngoto begin\n}\nreturn -1, -1, pos\n")
 	}
 	if again {
-		b.WriteString("morec:\nif pos < g.Limit && len(g.Out) < g.Batch {\nat, end = pos, -1\ngoto again\n}\nreturn -1, -1, pos\n")
+		b.WriteString("morec:\nif pos < g.Limit && len(g.Out) < g.Batch {\n" + reset + "goto again\n}\nreturn -1, -1, pos\n")
 	}
-	fmt.Fprintf(w, "func %s(d *rt.DFA, t string, pos int, g *rt.Sink) (int, int, int) {\nvar at, end, n int\nvar c uint16\n_, _, _, _ = at, end, c, n\n", name)
+	fmt.Fprintf(w, "func %s(d *rt.DFA, t string, pos int, g *rt.Sink) (int, int, int) {\nvar at, end, n int\nvar c uint16\n_, _, _, _ = at, end, c, n\n%s", name, slots)
 	if runs {
 		// The run rule whose token was the last one given, and its bounds.
 		w.WriteString("run, from, last := -1, 0, -1\n")

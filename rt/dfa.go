@@ -33,6 +33,13 @@ type DFA struct {
 	// Flags holds Accept, Exact and Past for each state, when Named is not
 	// nil.
 	Flags []uint8
+	// Saves and Late, for reglex alone, hold the slots of groups that are
+	// set to the position on the way into a state, and past the character
+	// that led there.
+	Saves, Late [][]int
+	// Grouped, when not nil, marks the bygroups rules whose groups' tokens
+	// Code gives itself.
+	Grouped []bool
 	// Row s is the template that starts at Dense[Tmpl[s]], a state for each
 	// class. Where the template holds listed, the row has the class among
 	// Keys[Off[s]:Off[s+1]] and its state in Next. Rows share templates.
