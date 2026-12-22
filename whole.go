@@ -267,14 +267,7 @@ func newWhole(rules []*prog, follow []bool) *rt.DFA {
 	for ri := range rules {
 		first = append(first, th(ri, 0))
 	}
-	out := &rt.DFA{End: uint16(b.classes)}
-	for r := range 128 {
-		out.ASCII[r] = uint16(b.ascii[r])
-	}
-	out.Ranges = b.ranges
-	for _, c := range b.rclass {
-		out.RangeClass = append(out.RangeClass, uint16(c))
-	}
+	out := &table{}
 	for c := 0; c <= b.classes; c++ {
 		prev := noClass
 		if c < b.classes {
@@ -284,15 +277,13 @@ func newWhole(rules []*prog, follow []bool) *rt.DFA {
 		if !ok {
 			return nil
 		}
-		out.Start = append(out.Start, uint16(i))
+		out.start = append(out.start, i)
 	}
 	for s := 0; s < len(states); s++ {
 		d := states[s]
-		var row []uint16
-		var settled []bool
+		var row []int
 		if d.win == undecided {
-			row = make([]uint16, b.classes+1)
-			settled = make([]bool, b.classes+1)
+			row = make([]int, b.classes+1)
 			for c := 0; c <= b.classes; c++ {
 				next := noClass
 				if c < b.classes {
@@ -309,12 +300,11 @@ func newWhole(rules []*prog, follow []bool) *rt.DFA {
 				if !ok {
 					return nil
 				}
-				row[c] = uint16(i)
-				settled[c] = states[i].win != undecided
+				row[c] = i
 			}
 		}
-		out.Win = append(out.Win, int16(d.win))
-		out.Named = append(out.Named, int16(d.named()))
+		out.win = append(out.win, int16(d.win))
+		out.named = append(out.named, int16(d.named()))
 		var f uint8
 		if d.accept {
 			f |= rt.Accept
@@ -322,11 +312,10 @@ func newWhole(rules []*prog, follow []bool) *rt.DFA {
 		if d.exact {
 			f |= rt.Exact
 		}
-		out.Flags = append(out.Flags, f)
-		out.AddRow(row, settled)
+		out.flags = append(out.flags, f)
+		out.rows = append(out.rows, row)
 	}
-	out.Done()
-	return out
+	return out.dfa(b)
 }
 
 // automatonOf builds the automaton of a state's rules: one that follows

@@ -239,3 +239,21 @@ The matchers take about 1% of the samples: the automaton follows nearly every to
 ### The C lexers
 
 None of this reached `reglex c`. Five of the steps would carry over to `crt`. The automata are tables, so the C lexers can share them as generated data and run them with a loop of the same shape. Rules by next character, the emitter kinds and runs of one character are changes to the loop alone. Plain loops and word lists are found in the instructions, in `possessive.go` and `words.go`, before Go is written, so the C writer could use them as they are. Doing them in the instructions themselves, as new operations, would also speed the instructions run in Go.
+
+## Fewer states and a straighter loop, 2026-12-22
+
+These steps change the automaton and the loop of the Go and the C alike, so this section has the figures of both. They are times over those of reglex a3161ab, on the texts of [bench.md](bench.md), at least 1 MB of different files for most of the 25 languages.
+
+Each figure is a median over the languages, of three rounds on a Core Ultra 5 125H, the C on one performance thread and Go on eight. Each round links the functions in another order, so that where code lands does not pass for a gain. The median spread of a language's three rounds was 0.8% for the C and 1.4% for Go. Every step gave the tokens of a3161ab on every text.
+
+| Step, on top of those above it | C | Least | Most | Go | Least | Most |
+|---|---|---|---|---|---|---|
+| Alike states merged | 0.985 | 0.753 Java | 1.010 C# | 0.998 | 0.964 Bash | 1.015 JavaScript |
+
+### Alike states merged
+
+The builders make a state for each set of threads, and many sets do the same from there on. `minimize.go` now makes one state of all that give the same from every text, by Moore's refinement: states start in one block when they settle, name and note alike, and a block splits while its states move to different blocks. Characters that every state then moves alike on share a class.
+
+Before that it drops the note of a match's end where every way on notes a later one first. An identifier's states after its first letter and after the next differ in nothing else.
+
+On the 25 languages 57,567 states become 34,388. Fewer automata pass the C's cap of 1,000 states: Python has one in place of five, and Ruby's three, Java's one and MySQL's one are gone, while CSS keeps its four. Those languages gain the most, since their automata now run as code.
