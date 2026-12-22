@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -57,7 +58,7 @@ func names(t *testing.T, dir string) []string {
 func TestCCommand(t *testing.T) {
 	dir := xmlDir(t, map[string]string{"abnf.xml": "abnf.xml", "abap.xml": "abap.xml"})
 	out := filepath.Join(t.TempDir(), "c")
-	if code := cAll(dir, out); code != 0 {
+	if code := cAll(dir, out, cCodeStates); code != 0 {
 		t.Fatalf("errno %d", code)
 	}
 	want := []string{"abap.c", "abnf.c", "all.c", "reglex.h", "rt.c", "tables.c"}
@@ -116,7 +117,7 @@ int main(void) {
 func TestCCommandNames(t *testing.T) {
 	dir := xmlDir(t, map[string]string{"a_b.xml": "abnf.xml", "a-b.xml": "abnf.xml", "rt.xml": "abap.xml", "abap.xml": "abap.xml"})
 	out := t.TempDir()
-	if code := cAll(dir, out); code != syscall.EEXIST {
+	if code := cAll(dir, out, cCodeStates); code != syscall.EEXIST {
 		t.Fatalf("errno %d, want EEXIST", code)
 	}
 	want := []string{"a_b.c", "abap.c", "all.c", "reglex.h", "rt.c", "tables.c"}
@@ -135,7 +136,7 @@ func TestCCommandNames(t *testing.T) {
 func TestCCommandTrouble(t *testing.T) {
 	dir := xmlDir(t, map[string]string{"bad.xml": "<lexer>", "abap.xml": "abap.xml"})
 	out := t.TempDir()
-	if code := cAll(dir, out); code != syscall.EINVAL {
+	if code := cAll(dir, out, cCodeStates); code != syscall.EINVAL {
 		t.Fatalf("errno %d, want EINVAL", code)
 	}
 	want := []string{"abap.c", "all.c", "reglex.h", "rt.c", "tables.c"}
@@ -143,10 +144,44 @@ func TestCCommandTrouble(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 	out = filepath.Join(t.TempDir(), "c")
-	if code := cAll(t.TempDir(), out); code != syscall.ENOENT {
+	if code := cAll(t.TempDir(), out, cCodeStates); code != syscall.ENOENT {
 		t.Fatalf("errno %d, want ENOENT", code)
 	}
 	if _, err := os.Stat(out); err == nil {
 		t.Error("an empty directory made OUT")
+	}
+}
+
+// TestCCommandCodeStates checks that --code-states decides which of
+// abap's three automata are written as code: none at 0, the two under
+// the default cap, and all three at max.
+func TestCCommandCodeStates(t *testing.T) {
+	dir := xmlDir(t, map[string]string{"abap.xml": "abap.xml"})
+	for _, tc := range []struct{ states, code, tables int }{
+		{0, 0, 3},
+		{cCodeStates, 2, 1},
+		{math.MaxInt, 3, 0},
+	} {
+		out := filepath.Join(t.TempDir(), "c")
+		if code := cAll(dir, out, tc.states); code != 0 {
+			t.Fatalf("%d: errno %d", tc.states, code)
+		}
+		src, err := os.ReadFile(filepath.Join(out, "abap.c"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var code, tables int
+		for _, line := range strings.Split(string(src), "\n") {
+			switch {
+			case !strings.HasPrefix(line, "static const rx_dfa "):
+			case strings.HasSuffix(line, "_run};"):
+				code++
+			case strings.HasSuffix(line, "NULL};"):
+				tables++
+			}
+		}
+		if code != tc.code || tables != tc.tables {
+			t.Errorf("%d: %d automata as code and %d as tables, want %d and %d", tc.states, code, tables, tc.code, tc.tables)
+		}
 	}
 }

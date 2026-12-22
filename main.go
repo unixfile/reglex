@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -22,7 +24,7 @@ const usage = `Usage:
   reglex [-C DIR] < FILE
   reglex gen [-C DIR] [--package=NAME] < FILE
   reglex dump [-C DIR] [--] OUT
-  reglex c [-C DIR] [--] OUT
+  reglex c [-C DIR] [--code-states=N] [--] OUT
   reglex -h | --help
   reglex -V | --version
 
@@ -34,24 +36,28 @@ with the runtime, so that OUT builds alone. An import in an XML file
 names another lexer, which reglex finds in DIR.
 
 Options:
-  -C DIR          Find XML files in DIR [default: .].
-  --package=NAME  Name the Go package that gen writes [default: lexers].
-  -h --help       Show this screen.
-  -V --version    Show where and from which commit reglex was built.
+  -C DIR           Find XML files in DIR [default: .].
+  --package=NAME   Name the Go package that gen writes [default: lexers].
+  --code-states=N  Write automata of at most N states as C code, 0 none
+                   and max all; the more, the longer the C takes to
+                   build [default: 1000].
+  -h --help        Show this screen.
+  -V --version     Show where and from which commit reglex was built.
 `
 
 // args is a command line, parsed.
 type args struct {
 	cmd, dir, pkg, out string
+	codeStates         int
 	help, version      bool
 }
 
 // parseArgs parses a command line after the program's name, as usage
 // describes it, or gives the trouble.
 func parseArgs(argv []string) (args, error) {
-	a := args{dir: ".", pkg: "lexers"}
+	a := args{dir: ".", pkg: "lexers", codeStates: cCodeStates}
 	var words []string
-	pkgSet := false
+	pkgSet, statesSet := false, false
 	for i := 0; i < len(argv); i++ {
 		w := argv[i]
 		name, value, eq := strings.Cut(w, "=")
@@ -59,7 +65,7 @@ func parseArgs(argv []string) (args, error) {
 		case w == "--":
 			words = append(words, argv[i+1:]...)
 			i = len(argv)
-		case w == "-C" || name == "--package":
+		case w == "-C" || name == "--package" || name == "--code-states":
 			if !eq {
 				if i+1 == len(argv) {
 					return a, fmt.Errorf("%s needs a value", name)
@@ -67,10 +73,17 @@ func parseArgs(argv []string) (args, error) {
 				i++
 				value = argv[i]
 			}
-			if w == "-C" {
+			switch name {
+			case "-C":
 				a.dir = value
-			} else {
+			case "--package":
 				a.pkg, pkgSet = value, true
+			default:
+				n, err := parseCodeStates(value)
+				if err != nil {
+					return a, err
+				}
+				a.codeStates, statesSet = n, true
 			}
 		case strings.HasPrefix(w, "-C"):
 			a.dir = w[2:]
@@ -101,12 +114,27 @@ func parseArgs(argv []string) (args, error) {
 		return a, fmt.Errorf("unknown argument: %s", words[0])
 	case pkgSet && a.cmd != "gen":
 		return a, errors.New("--package names the Go package, which only gen writes")
+	case statesSet && a.cmd != "c":
+		return a, errors.New("--code-states caps the C, which only c writes")
 	case a.dir == "":
 		return a, errors.New("-C needs a directory")
 	case a.pkg == "":
 		return a, errors.New("--package needs a name")
 	}
 	return a, nil
+}
+
+// parseCodeStates reads the value of --code-states: a count of states,
+// or max for every automaton.
+func parseCodeStates(v string) (int, error) {
+	if v == "max" {
+		return math.MaxInt, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("--code-states takes a count of states or max, not %q", v)
+	}
+	return n, nil
 }
 
 // versionText gives where and from which commit reglex was built, in
@@ -158,7 +186,7 @@ func main() {
 	if a.cmd == "dump" || a.cmd == "c" {
 		all := dumpAll
 		if a.cmd == "c" {
-			all = cAll
+			all = func(dir, out string) syscall.Errno { return cAll(dir, out, a.codeStates) }
 		}
 		if code := all(a.dir, a.out); code != 0 {
 			os.Exit(int(code))
@@ -201,8 +229,9 @@ func dumpAll(dir, out string) syscall.Errno {
 // cAll writes every XML file in dir as C under out, with the runtime,
 // its tables and the registry of the lexers written. Two files of one C
 // name, or of the name of a runtime file, are trouble, and the first in
-// order is written.
-func cAll(dir, out string) syscall.Errno {
+// order is written. Automata of at most codeStates states are written as
+// code.
+func cAll(dir, out string, codeStates int) syscall.Errno {
 	files, code := xmlFiles(dir, out)
 	if code != 0 {
 		return code
@@ -231,7 +260,7 @@ func cAll(dir, out string) syscall.Errno {
 		if err != nil {
 			return errno, err
 		}
-		id, err := writeCLexer(out, strings.TrimSuffix(filepath.Base(file), ".xml"), l)
+		id, err := writeCLexer(out, strings.TrimSuffix(filepath.Base(file), ".xml"), l, codeStates)
 		if err != nil {
 			return errnoOf(err), err
 		}

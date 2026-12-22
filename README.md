@@ -24,7 +24,7 @@ Usage:
   reglex [-C DIR] < FILE
   reglex gen [-C DIR] [--package=NAME] < FILE
   reglex dump [-C DIR] [--] OUT
-  reglex c [-C DIR] [--] OUT
+  reglex c [-C DIR] [--code-states=N] [--] OUT
   reglex -h | --help
   reglex -V | --version
 
@@ -36,10 +36,13 @@ with the runtime, so that OUT builds alone. An import in an XML file
 names another lexer, which reglex finds in DIR.
 
 Options:
-  -C DIR          Find XML files in DIR [default: .].
-  --package=NAME  Name the Go package that gen writes [default: lexers].
-  -h --help       Show this screen.
-  -V --version    Show where and from which commit reglex was built.
+  -C DIR           Find XML files in DIR [default: .].
+  --package=NAME   Name the Go package that gen writes [default: lexers].
+  --code-states=N  Write automata of at most N states as C code, 0 none
+                   and max all; the more, the longer the C takes to
+                   build [default: 1000].
+  -h --help        Show this screen.
+  -V --version     Show where and from which commit reglex was built.
 ```
 
 A test parses the help with docopt-ng, the maintained Python docopt parser, run through `uv`. It skips when `uv` is missing.

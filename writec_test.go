@@ -14,11 +14,20 @@ import (
 // TestWriteC writes the C of every lexer under the directory REGLEX_C
 // names, with the runtime, its tables and the registry, and builds them
 // into libreglex.a there with CC, by default cc, and the flags in
-// REGLEX_CFLAGS besides its own, eg -DRX_SIMD -mssse3.
+// REGLEX_CFLAGS besides its own, eg -DRX_SIMD -mssse3. REGLEX_CODE_STATES
+// takes the values of reglex c's --code-states, by default 1000.
 func TestWriteC(t *testing.T) {
 	dir := os.Getenv("REGLEX_C")
 	if dir == "" {
 		t.Skip("REGLEX_C names no directory")
+	}
+	codeStates := cCodeStates
+	if v := os.Getenv("REGLEX_CODE_STATES"); v != "" {
+		n, err := parseCodeStates(v)
+		if err != nil {
+			t.Fatalf("REGLEX_CODE_STATES: %v", err)
+		}
+		codeStates = n
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -28,7 +37,7 @@ func TestWriteC(t *testing.T) {
 	var idents []string
 	sources := []string{"tables.c", "all.c", "rt.c"}
 	each(pairs, func(p *pair) {
-		id, err := writeCLexer(dir, p.file, p.mine)
+		id, err := writeCLexer(dir, p.file, p.mine, codeStates)
 		if err != nil {
 			t.Errorf("%s: %v", p.file, err)
 			return

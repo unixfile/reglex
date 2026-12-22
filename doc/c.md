@@ -19,6 +19,8 @@ cc -std=c11 -O2 -c OUT/*.c
 
 `reglex c` writes every XML file in `DIR` as `OUT/NAME.c`, where `NAME.xml` is the file and `NAME` is made a C name, eg `c_.c` for `c#.xml`. Beside them it writes `tables.c`, the token types and Unicode tables the runtime takes from the Go and chroma that reglex was built with, and `all.c`, the list of the lexers written, which `rx_find_lexer` searches. It copies the runtime, `reglex.h` and `rt.c`, so `OUT` builds with a C compiler and nothing of reglex. reglex does not compile: the compiler, its flags and the target, eg wasm, are the caller's.
 
+`--code-states=N` writes the automata of at most N states as C code, and the larger ones as tables, which the runtime's loop follows. It trades build time for speed: 0 writes none as code, `max` writes all, and the default is 1,000. TestWriteC takes the same values in `REGLEX_CODE_STATES`.
+
 With `-DRX_SIMD -mssse3` the runtime tests 16 characters at a time where a loop takes a run of ASCII characters, through SSSE3's byte shuffle; without them it tests one at a time. Both give the same tokens. `RX_SIMD_RUN`, `RX_SIMD_TAKE` and `RX_SIMD_DFA` turn it on at one kind of loop each: a rule's run of one character, a loop that need not give back, and an automaton's loop over a state's characters.
 
 A file that does not translate is reported and the rest are written, as with `dump`. So is a file whose C name another file or the runtime already has, eg `rt.xml`; the first in order is written. All 320 take 13 s.
@@ -80,7 +82,9 @@ From 325b58e to 8b8e3c3 the C lexers took the Go target's speed work step by ste
 
 The C now takes a median 0.46 times the generated Go's time, and less than it on every bench language but Markdown, where the two are level. The automaton gives the most: it halves the time of every language, and takes Python from 2.97 to 0.58 times Go and Ruby from 4.10 to 0.58. Bygroups tokens as code change only HTML, from 0.62 to 0.50; elsewhere they are within the spread.
 
-The automata as code cost in the build. gcc 12 with `-O2` took 38 min for `css.c` with automata of up to 6,000 states as code, Go's cap, against 10 s at 1,000, so the C keeps its own cap, `cCodeStates` in `cgen.go`. At 1,000 the C is 9.4 M lines, and TestWriteC writes and builds it on alpha1 in 225 s, against 82 s with the automata as tables.
+The automata as code cost in the build. gcc 12 with `-O2` took 38 min for `css.c` with automata of up to 6,000 states as code, Go's cap, against 10 s at 1,000, so the C keeps its own cap, by default 1,000, which `--code-states` sets. At 1,000 the C is 9.4 M lines, and TestWriteC writes and builds it on alpha1 in 225 s, against 82 s with the automata as tables.
+
+At 1,000, 124 of the 2,084 automata stay tables, in 80 lexers, among them Python with five, CSS with four and Ruby with three. What they would gain as code is unmeasured.
 
 ## SIMD, 2026-12-22
 

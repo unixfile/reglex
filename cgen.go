@@ -57,8 +57,9 @@ func cString(s string) string {
 	return b.String()
 }
 
-// writeC gives the C source of l, which defines the lexer as ident.
-func writeC(l *lexer, ident string) ([]byte, error) {
+// writeC gives the C source of l, which defines the lexer as ident, with
+// automata of at most codeStates states as code.
+func writeC(l *lexer, ident string, codeStates int) ([]byte, error) {
 	g := &cgen{sets: map[string]string{}}
 	names := slices.Sorted(func(yield func(string) bool) {
 		for s := range l.states {
@@ -201,7 +202,7 @@ func writeC(l *lexer, ident string) ([]byte, error) {
 		if !ok {
 			if d := automatonOf(l.states[s]); d != nil {
 				name = fmt.Sprintf("a%d", len(autos))
-				writeCDFA(w, name, d)
+				writeCDFA(w, name, d, codeStates)
 			}
 			autos[key.String()] = name
 		}
@@ -752,7 +753,7 @@ func (g *cgen) writeWords(name string, w *wordPart) {
 
 // writeCDFA writes d as the static rx_dfa name, with the loops rt's
 // findLoops finds at run time.
-func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA) {
+func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int) {
 	nums := func(field, typ string, n int, at func(i int) int64) string {
 		if n == 0 {
 			return "NULL"
@@ -808,7 +809,7 @@ func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA) {
 		w.WriteString("\n};\n")
 	}
 	code := "NULL"
-	if len(d.Win) <= cCodeStates {
+	if len(d.Win) <= codeStates {
 		code = name + "_run"
 		writeCDFACode(w, code, d)
 	}
@@ -820,11 +821,12 @@ func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA) {
 		ranges, rclass, len(d.Ranges), d.Other, d.End, start, len(d.Start), win, named, flags, off, keys, next, tmpl, dense, loopName, loopsName, code)
 }
 
-// cCodeStates is the most states an automaton has to be written as C
-// code; a larger one runs from its tables alone. It is smaller than Go's
+// cCodeStates is the default of --code-states, the most states an
+// automaton has to be written as C code; a larger one runs from its
+// tables alone. It is smaller than Go's
 // codeStates, since gcc takes far longer than Go's compiler on a large
 // function of labels and switches.
-var cCodeStates = 1000
+const cCodeStates = 1000
 
 // writeCDFACode writes d as the static function name, a label for each
 // state that reads on, which gives what rx_dfa_run_end gives, as gen.go's
@@ -1077,10 +1079,11 @@ var crtFiles embed.FS
 var cReserved = map[string]bool{"tables": true, "all": true, "rt": true}
 
 // writeCLexer writes l, read from the XML file named file.xml, as
-// out/NAME.c, NAME its C name, and gives its C identifier.
-func writeCLexer(out, file string, l *lexer) (string, error) {
+// out/NAME.c, NAME its C name, with automata of at most codeStates states
+// as code, and gives its C identifier.
+func writeCLexer(out, file string, l *lexer, codeStates int) (string, error) {
 	id := cIdent(file)
-	src, err := writeC(l, id)
+	src, err := writeC(l, id, codeStates)
 	if err != nil {
 		return "", err
 	}

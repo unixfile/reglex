@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,17 +15,20 @@ func TestParseArgs(t *testing.T) {
 		line string
 		want args
 	}{
-		{"", args{dir: ".", pkg: "lexers"}},
-		{"-C x", args{dir: "x", pkg: "lexers"}},
-		{"-Cx", args{dir: "x", pkg: "lexers"}},
-		{"gen --package=p -C x", args{cmd: "gen", dir: "x", pkg: "p"}},
-		{"gen --package p", args{cmd: "gen", dir: ".", pkg: "p"}},
-		{"-C x gen", args{cmd: "gen", dir: "x", pkg: "lexers"}},
-		{"dump out", args{cmd: "dump", dir: ".", pkg: "lexers", out: "out"}},
-		{"c -C x -- -out", args{cmd: "c", dir: "x", pkg: "lexers", out: "-out"}},
-		{"-h", args{dir: ".", pkg: "lexers", help: true}},
-		{"dump --help", args{dir: ".", pkg: "lexers", help: true}},
-		{"--version", args{dir: ".", pkg: "lexers", version: true}},
+		{"", args{dir: ".", pkg: "lexers", codeStates: cCodeStates}},
+		{"-C x", args{dir: "x", pkg: "lexers", codeStates: cCodeStates}},
+		{"-Cx", args{dir: "x", pkg: "lexers", codeStates: cCodeStates}},
+		{"gen --package=p -C x", args{cmd: "gen", dir: "x", pkg: "p", codeStates: cCodeStates}},
+		{"gen --package p", args{cmd: "gen", dir: ".", pkg: "p", codeStates: cCodeStates}},
+		{"-C x gen", args{cmd: "gen", dir: "x", pkg: "lexers", codeStates: cCodeStates}},
+		{"dump out", args{cmd: "dump", dir: ".", pkg: "lexers", codeStates: cCodeStates, out: "out"}},
+		{"c -C x -- -out", args{cmd: "c", dir: "x", pkg: "lexers", codeStates: cCodeStates, out: "-out"}},
+		{"c --code-states=2500 out", args{cmd: "c", dir: ".", pkg: "lexers", codeStates: 2500, out: "out"}},
+		{"c --code-states 0 out", args{cmd: "c", dir: ".", pkg: "lexers", out: "out"}},
+		{"c --code-states=max out", args{cmd: "c", dir: ".", pkg: "lexers", codeStates: math.MaxInt, out: "out"}},
+		{"-h", args{dir: ".", pkg: "lexers", codeStates: cCodeStates, help: true}},
+		{"dump --help", args{dir: ".", pkg: "lexers", codeStates: cCodeStates, help: true}},
+		{"--version", args{dir: ".", pkg: "lexers", codeStates: cCodeStates, version: true}},
 	} {
 		got, err := parseArgs(strings.Fields(tc.line))
 		if err != nil {
@@ -47,6 +51,11 @@ func TestParseArgsFails(t *testing.T) {
 		{"dump a b", "unknown argument: b"},
 		{"gen out", "unknown argument: out"},
 		{"lex", "unknown argument: lex"},
+		{"c --code-states", "--code-states needs a value"},
+		{"c --code-states=-1 out", `--code-states takes a count of states or max, not "-1"`},
+		{"c --code-states=all out", `--code-states takes a count of states or max, not "all"`},
+		{"c --code-states= out", `--code-states takes a count of states or max, not ""`},
+		{"gen --code-states=10", "--code-states caps the C, which only c writes"},
 	} {
 		_, err := parseArgs(strings.Fields(tc.line))
 		if err == nil || err.Error() != tc.want {
@@ -68,7 +77,7 @@ func TestUsageIsDocopt(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(uv, "run", "--quiet", "--script", "testdata/docopt-check.py", path)
-	cmd.Stdin = strings.NewReader("\n-C x\ngen\ngen --package=p -C x\ngen --package p\ndump out\nc -C x -- -out\n-h\n--help\n-V\n--version\n")
+	cmd.Stdin = strings.NewReader("\n-C x\ngen\ngen --package=p -C x\ngen --package p\ndump out\nc -C x -- -out\nc --code-states=max out\nc --code-states=10 -C x out\n-h\n--help\n-V\n--version\n")
 	out, err := cmd.CombinedOutput()
 	var ee *exec.ExitError
 	switch {
