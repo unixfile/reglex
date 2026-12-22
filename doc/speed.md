@@ -293,6 +293,12 @@ In the C the first form returned three 32-bit numbers in a struct, which gcc 12 
 
 This was timed against the step before it. The C took 0.932 of the time, from 0.793 for Markdown to 0.982 for CSS, in three rounds with a median spread of 0.9%. Go took 0.959, from 0.875 for Markdown to 1.042 for HTML, in six rounds with a median spread of 3.0%.
 
+### The likely branch first
+
+Each state that reads on tests for the end of the text and for a character past ASCII. Neither is common, but gcc does not know that and may lay out the rare way in the middle of the common one. The C now marks both tests with `__builtin_expect`.
+
+This was timed against the step before it, in three rounds with a median spread of 0.9%. The C took 0.973 of the time, from 0.919 for C# to 1.004 for CSS, with 0.996 of the instructions. Go has no such mark.
+
 ### Tried and not kept
 
 Each was timed on the C, in three rounds with a median spread of 0.7% to 0.9%, against the code before the automaton went on by itself.
@@ -307,5 +313,10 @@ Each was timed on the C, in three rounds with a median spread of 0.7% to 0.9%, a
 The first ran every automaton from its tables, so its figure is what code saves over full tables. The second gained only for CSS and added 1.2 MB to the 15.9 MB of program text. The third let the automaton follow a rule that ends in a look ahead. In Go it took 0.997 at the median and 0.804 for the language C, whose rule for function names ends in one. The language Go took 0.952 in the C, and the rest moved within 3%, so it gains nothing at the median.
 
 Building with gcc's profile feedback took 0.937, from 0.894 for HTML to 0.972 for XML. That is a bound and not a result, since gcc trained on the same texts it was timed on. It shows about how much a better order of the same code can give.
+
+Two more were timed on the C against the automaton that goes on by itself, in three rounds with a median spread of 0.8% and 0.9%:
+
+- A match that pushes a fixed state or pops one jumped straight into the next state's automaton, without a return to the loop. It took 1.008 of the time, from 0.989 for JSON to 1.150 for XML, where the branch misses doubled.
+- Positions of 64 bits, which save a sign extension at each character, took 1.020, from 0.991 to 1.060 for Python, with 1.013 times the instructions.
 
 The C moved on with `pos += pos < n`, which stays in place at the end of the text. Every state settles there, so a plain `pos++` gives the same. It saved 0.9% of the instructions and took 1.009 times the time, from 0.976 to 1.047 for MySQL, at a spread of 0.9%.

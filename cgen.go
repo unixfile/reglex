@@ -1003,7 +1003,7 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 				b.WriteString("\tif (pos > from)\n\t\tend = pos - 1;\n")
 			}
 		}
-		b.WriteString("\tc = pos < n ? rx_dfa_class(d, t[pos]) : d->end;\n")
+		b.WriteString("\tc = RX_LIKELY(pos < n) ? rx_dfa_class(d, t[pos]) : d->end;\n")
 		if reuse && s == start {
 			againAt = b.Len()
 		}

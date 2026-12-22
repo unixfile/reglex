@@ -178,6 +178,13 @@ typedef struct rx_onerun {
 	const rx_set *one;
 } rx_onerun;
 
+/* RX_LIKELY tells the compiler that x mostly holds. */
+#ifdef __GNUC__
+#define RX_LIKELY(x) __builtin_expect(!!(x), 1)
+#else
+#define RX_LIKELY(x) (x)
+#endif
+
 /* An automaton that names the first rule of a state that may match at a
    position, as package rt's DFA does. A character's class is ascii[c],
    or rclass[i] for the pair of ranges[2i], ranges[2i+1] that holds it, or
@@ -245,7 +252,7 @@ uint16_t rx_dfa_wide(const rx_dfa *d, int32_t c);
 
 /* rx_dfa_class gives the class of character c. */
 static inline uint16_t rx_dfa_class(const rx_dfa *d, int32_t c) {
-	return (uint32_t)c < 128 ? d->ascii[c] : rx_dfa_wide(d, c);
+	return RX_LIKELY((uint32_t)c < 128) ? d->ascii[c] : rx_dfa_wide(d, c);
 }
 
 /* rx_dfa_start gives the state the automaton begins in at pos. */
