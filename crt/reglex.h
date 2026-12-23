@@ -30,18 +30,35 @@ typedef struct rx_set {
 	int32_t nranges; /* int32s in ranges, twice the pairs */
 } rx_set;
 
-/* A set of ASCII characters for a scan: its bitmap, and for each low
-   nibble of a character the bits of the high nibbles that the set holds
-   with it, which RX_SIMD tests 16 characters at a time with. */
+/* A set of ASCII characters for a scan: the characters whose byte of in
+   has bit, and for each low nibble of a character the bits of the high
+   nibbles that the set holds with it, which RX_SIMD tests 16 characters at
+   a time with. Eight sets share a table. */
 typedef struct rx_span {
-	uint64_t ascii[2];
+	const uint8_t *in;
+	uint8_t bit;
 	uint8_t nib[16];
 } rx_span;
 
+static inline int rx_in_span(const rx_span *s, int32_t c) { return (uint32_t)c < 128 && (s->in[c] & s->bit); }
+
 /* rx_span_plain gives the first position from pos, before n, whose
-   character is not in s, one character at a time. */
+   character is not in s. It is written out for four characters, which
+   saves the count and the test for the end at three of them. A test of
+   four at once without branches was slower: what follows would wait for
+   its result, which the CPU else predicts. */
 static inline int32_t rx_span_plain(const rx_span *s, const int32_t *t, int32_t pos, int32_t n) {
-	while (pos < n && (uint32_t)t[pos] < 128 && ((s->ascii[t[pos] >> 6] >> (t[pos] & 63)) & 1))
+	for (; n - pos >= 4; pos += 4) {
+		if (!rx_in_span(s, t[pos]))
+			return pos;
+		if (!rx_in_span(s, t[pos + 1]))
+			return pos + 1;
+		if (!rx_in_span(s, t[pos + 2]))
+			return pos + 2;
+		if (!rx_in_span(s, t[pos + 3]))
+			return pos + 3;
+	}
+	while (pos < n && rx_in_span(s, t[pos]))
 		pos++;
 	return pos;
 }

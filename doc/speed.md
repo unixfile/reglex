@@ -368,6 +368,14 @@ This was timed together against the step before it, in three rounds with a media
 
 Go took part in this step and the one before it, as it shares the automata, the rewrites and nothing of the tables. Timed together against c05822d in three rounds with `GOGC=off`, its spans took 0.930 of the wall time, from 0.51 for CSS to 1.03 for XML, at a spread of 1.8%. With the collector on, the tokens of `Tokenise` took 0.960.
 
+### Scans with a table of bytes
+
+An automaton stays in many of its states over a run of characters, eg the text between two tags or the letters of a name. The C tested each character's bit in a 128-bit map and counted and tested for the end of the text each time. Now it looks up a byte per character and tests one bit of it, so eight sets share a table of 128 bytes, and it counts once in four characters.
+
+The C runs some four instructions a cycle on these texts, so fewer instructions are what a scan can gain. They fell to 0.80 at the median and to 0.70 for XML, while the branch misses rose by 3%.
+
+This was timed in three rounds with a median spread of 0.8%. The C took 0.944 of the time of the step before, from 0.847 for XML to 0.997 for Markdown. A table for each loop took 0.937, but it added 1.2 MB of program text; the shared ones add 0.3 MB to the 17.1 MB of the 28 lexers timed.
+
 ### Tried and not kept
 
 Each was timed on the C, in three rounds with a median spread of 0.7% to 0.9%, against the code before the automaton went on by itself.
@@ -389,3 +397,5 @@ Three more were timed on the C on top of the steps above:
 - A test for a space before the `switch` of a state that begins a match, on the guess that a space is common there, took 0.993, from 0.959 for Lua to 1.034 for HTML. That was in nine rounds with a median spread of 1.2%. The branch misses stayed the same.
 
 The C moved on with `pos += pos < n`, which stays in place at the end of the text. Every state settles there, so a plain `pos++` gives the same. It saved 0.9% of the instructions and took 1.009 times the time, from 0.976 to 1.047 for MySQL, at a spread of 0.9%.
+
+A scan over a run of characters that tests four at once and finds the end among them without a branch took 1.182 of the time, from 1.078 for Markdown to 1.412 for XML, though 12% fewer branches were mispredicted. What follows the scan waits for its result, where the CPU else goes on with a guess that is mostly right.

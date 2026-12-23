@@ -9,7 +9,7 @@ import (
 
 // TestSpanScans builds testdata/c/span.c with the C runtime, plain and with
 // RX_SIMD, and runs it: the scan rx_span_end picks, with SSSE3 and without,
-// and the SSSE3 scan itself end a run where rx_span_plain does.
+// and the SSSE3 scan itself end a run where a test of each character does.
 func TestSpanScans(t *testing.T) {
 	cc, err := exec.LookPath("cc")
 	if err != nil {
