@@ -1,0 +1,69 @@
+# Lexers as JavaScript
+
+`reglex js` writes lexers as JavaScript modules, for a browser, Node or another engine. A page can colour code with them without a server and without Go.
+
+## Writing
+
+```
+reglex js -C DIR OUT
+reglex js -C DIR --lang=TypeScript --lang=CSS OUT
+```
+
+It writes every XML file in `DIR` as `OUT/NAME.js`, where `NAME.xml` is the file and `NAME` is made a plain name, eg `c_.js` for `c#.xml`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, and `all.js`, which imports every lexer written.
+
+`--lang=NAME` writes only the lexer of that name, alias or XML file, and the lexers it calls by a fixed name, as for [the C](c.md).
+
+The files are ES modules and import each other by relative paths, so they need no build step. They hold no code made from the rules: a lexer is a string of numbers that the runtime reads at its first use. So they run where a page's security policy forbids `eval`.
+
+## Calling
+
+With HTML written to `out`, this colours an element's text through the browser's custom highlights, which leave the page's elements as they are:
+
+```js
+import html from "./out/html.js";
+import { CLASSES } from "./out/reglex.js";
+
+const node = document.querySelector("code").firstChild;
+const spans = html.spans(node.data);
+for (let i = 0; i < spans.length; i += 3) {
+	const name = CLASSES[spans[i]];
+	if (!name) continue;
+	if (!CSS.highlights.has(name)) CSS.highlights.set(name, new Highlight());
+	const range = new Range();
+	range.setStart(node, spans[i + 1]);
+	range.setEnd(node, spans[i + 2]);
+	CSS.highlights.get(name).add(range);
+}
+```
+
+A module's default export is its lexer. It has two methods:
+
+- `spans(text)` gives an `Int32Array` with three numbers for each token: its type, and where it starts and ends in `text`. The positions count UTF-16 units, as those of a JavaScript string and of `Range` do. A text may have any line ends. A newline that a lexer adds to a text without one is left out.
+- `tokens(text)` gives chroma's tokens, each a pair of type and value. The line ends are `\n`, and a newline that the lexer adds is there.
+
+A type is chroma's `TokenType` number. `NAMES` gives its name, eg `KeywordType`, and `CLASSES` the CSS class that chroma's HTML gives it, eg `kt`, so that style sheets made for chroma fit.
+
+`find(name)` gives the lexer of a name or an alias among the modules loaded, or null.
+
+## Lexers that call others
+
+A module imports the lexers it calls by a fixed name, eg HTML those of CSS and JavaScript, so one import brings them all. A name that comes from the text, eg of a code block in Markdown, is looked up among the modules loaded. Import those that such texts need, or the block is lexed as chroma lexes one of an unknown language.
+
+The few lexers that chroma writes in Go, eg HTTP, are not there. `resolve(f)` sets a function to use in place of `find`: it gets a name and gives a lexer, null, or a function of a text that gives pairs of type and value.
+
+Where chroma panics, eg on a call by a fixed name to a lexer that does not exist, the methods throw an `Error`. They throw one too where calls go more than 1,024 deep, as in [the C](c.md).
+
+## The runtime
+
+Each state's automaton becomes an array of 32-bit cells, one for each state of the automaton and class of characters. It notes where the groups of a rule lie, as in [design.md](design.md). A rule that the automaton cannot follow runs from its instructions. No rule is written as JavaScript code: the instructions run in a loop, as in the virtual machine that reglex's own tests use.
+
+## Checks
+
+With the tag `node`, every check of [checks.md](checks.md) compares the JavaScript with chroma. Node runs the modules in `jslexers/`, or in the directory `REGLEX_JS` names:
+
+```
+go build && ./reglex js -C "$xml" jslexers
+go test -tags node -count=1 -v -timeout 7200s .
+```
+
+`TestJSSpans`, also under that tag, checks the positions of `spans` against `tokens` on chroma's samples, with each kind of line end.

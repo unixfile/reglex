@@ -27,6 +27,7 @@ func TestParseArgs(t *testing.T) {
 		{"c --code-states=2500 out", args{cmd: "c", dir: ".", pkg: "lexers", codeStates: 2500, out: "out"}},
 		{"c --code-states 0 out", args{cmd: "c", dir: ".", pkg: "lexers", out: "out"}},
 		{"c --code-states=max out", args{cmd: "c", dir: ".", pkg: "lexers", codeStates: math.MaxInt, out: "out"}},
+		{"js -C x --lang=Go out", args{cmd: "js", dir: "x", pkg: "lexers", codeStates: cCodeStates, langs: []string{"Go"}, out: "out"}},
 		{"c --lang=Go --lang c# out", args{cmd: "c", dir: ".", pkg: "lexers", codeStates: cCodeStates, langs: []string{"Go", "c#"}, out: "out"}},
 		{"-h", args{dir: ".", pkg: "lexers", codeStates: cCodeStates, help: true}},
 		{"dump --help", args{dir: ".", pkg: "lexers", codeStates: cCodeStates, help: true}},
@@ -59,7 +60,9 @@ func TestParseArgsFails(t *testing.T) {
 		{"c --code-states= out", `--code-states takes a count of states or max, not ""`},
 		{"c --lang", "--lang needs a value"},
 		{"c --lang= out", "--lang needs a name"},
-		{"dump --lang=Go out", "--lang names a lexer for c, the only command that takes it"},
+		{"dump --lang=Go out", "--lang names a lexer for c or js, the only commands that take it"},
+		{"js", "no directory to write to"},
+		{"js --code-states=3 out", "--code-states caps the C, which only c writes"},
 		{"gen --code-states=10", "--code-states caps the C, which only c writes"},
 	} {
 		_, err := parseArgs(strings.Fields(tc.line))
@@ -82,7 +85,7 @@ func TestUsageIsDocopt(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(uv, "run", "--quiet", "--script", "testdata/docopt-check.py", path)
-	cmd.Stdin = strings.NewReader("\n-C x\ngen\ngen --package=p -C x\ngen --package p\ndump out\nc -C x -- -out\nc --code-states=max out\nc --code-states=10 -C x out\nc --lang=Go out\nc --lang=Go --lang=C -C x out\n-h\n--help\n-V\n--version\n")
+	cmd.Stdin = strings.NewReader("\n-C x\ngen\ngen --package=p -C x\ngen --package p\ndump out\nc -C x -- -out\nc --code-states=max out\nc --code-states=10 -C x out\nc --lang=Go out\nc --lang=Go --lang=C -C x out\njs out\njs --lang=Go -C x out\n-h\n--help\n-V\n--version\n")
 	out, err := cmd.CombinedOutput()
 	var ee *exec.ExitError
 	switch {

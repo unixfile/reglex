@@ -25,6 +25,7 @@ const usage = `Usage:
   reglex gen [-C DIR] [--package=NAME] < FILE
   reglex dump [-C DIR] [--] OUT
   reglex c [-C DIR] [--code-states=N] [--lang=NAME]... [--] OUT
+  reglex js [-C DIR] [--lang=NAME]... [--] OUT
   reglex -h | --help
   reglex -V | --version
 
@@ -32,8 +33,9 @@ Reads one of chroma's XML lexer files on stdin and prints its
 instructions, or with gen, the lexer as Go. With dump, writes the
 instructions of every XML file in DIR to OUT/NAME.rlx, where NAME.xml is
 the XML file. With c, writes every XML file in DIR as C to OUT/NAME.c,
-with the runtime, so that OUT builds alone. An import in an XML file
-names another lexer, which reglex finds in DIR.
+with the runtime, so that OUT builds alone. With js, writes each as a
+JavaScript module, OUT/NAME.js, with the runtime. An import in an XML
+file names another lexer, which reglex finds in DIR.
 
 Options:
   -C DIR           Find XML files in DIR [default: .].
@@ -54,6 +56,9 @@ type args struct {
 	langs              []string
 	help, version      bool
 }
+
+// toDir are the commands that write into a directory.
+var toDir = []string{"dump", "c", "js"}
 
 // parseArgs parses a command line after the program's name, as usage
 // describes it, or gives the trouble.
@@ -108,10 +113,10 @@ func parseArgs(argv []string) (args, error) {
 	if a.help || a.version {
 		return a, nil
 	}
-	if len(words) > 0 && slices.Contains([]string{"gen", "dump", "c"}, words[0]) {
+	if len(words) > 0 && slices.Contains([]string{"gen", "dump", "c", "js"}, words[0]) {
 		a.cmd, words = words[0], words[1:]
 	}
-	if a.cmd == "dump" || a.cmd == "c" {
+	if slices.Contains(toDir, a.cmd) {
 		if len(words) == 0 {
 			return a, errors.New("no directory to write to")
 		}
@@ -124,8 +129,8 @@ func parseArgs(argv []string) (args, error) {
 		return a, errors.New("--package names the Go package, which only gen writes")
 	case statesSet && a.cmd != "c":
 		return a, errors.New("--code-states caps the C, which only c writes")
-	case a.langs != nil && a.cmd != "c":
-		return a, errors.New("--lang names a lexer for c, the only command that takes it")
+	case a.langs != nil && a.cmd != "c" && a.cmd != "js":
+		return a, errors.New("--lang names a lexer for c or js, the only commands that take it")
 	case a.dir == "":
 		return a, errors.New("-C needs a directory")
 	case a.pkg == "":
@@ -193,10 +198,13 @@ func main() {
 		fmt.Print(versionText())
 		return
 	}
-	if a.cmd == "dump" || a.cmd == "c" {
+	if slices.Contains(toDir, a.cmd) {
 		all := dumpAll
-		if a.cmd == "c" {
+		switch a.cmd {
+		case "c":
 			all = func(dir, out string) syscall.Errno { return cAll(dir, out, a.codeStates, a.langs...) }
+		case "js":
+			all = func(dir, out string) syscall.Errno { return jsAll(dir, out, a.langs...) }
 		}
 		if code := all(a.dir, a.out); code != 0 {
 			os.Exit(int(code))
