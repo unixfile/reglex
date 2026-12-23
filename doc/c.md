@@ -130,6 +130,8 @@ The same day the fuzzers ran 35 minutes with calls found by alias, after 17 and 
 
 The first build has 2,254,860 edges, so the fuzzer reached 5% of them: most lexers saw a few thousand texts. A longer run may find more.
 
+On 2026-12-23 the same two builds, made from 47ff3aa, went on from the corpora of the day before for 80 minutes. The first lexed 2,622,618 texts and the second 5,558,876. No input crashed, ran out of memory or took over 20 s.
+
 ## Against chroma v3.1.1, 2026-12-18
 
 The four checks run on the C lexers with the tag `c`. No output differs from chroma.
