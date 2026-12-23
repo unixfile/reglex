@@ -139,8 +139,10 @@ var load = sync.OnceValues(func() ([]*pair, []sample) {
 			cSideOf(p, byName)
 		}
 		p.vm.Find = finder(byName, func(q *pair) *rt.Lexer { return q.vm })
+		p.vm.FindLexer = lexerFinder(byName, func(q *pair) *rt.Lexer { return q.vm })
 		if p.gen != nil {
 			p.gen.Find = finder(byName, func(q *pair) *rt.Lexer { return q.gen })
+			p.gen.FindLexer = lexerFinder(byName, func(q *pair) *rt.Lexer { return q.gen })
 		}
 	}
 	return pairs, samples
@@ -164,6 +166,16 @@ func finder(byName map[string]*pair, side func(*pair) *rt.Lexer) func(string) rt
 			return func(_ *rt.Run, text string, nested bool) []chroma.Token {
 				return chromaTokens(l, text, nested)
 			}
+		}
+		return nil
+	}
+}
+
+// lexerFinder is finder for the calls that end in a lexer of reglex's.
+func lexerFinder(byName map[string]*pair, side func(*pair) *rt.Lexer) func(string) *rt.Lexer {
+	return func(name string) *rt.Lexer {
+		if q, _ := resolve(byName, name); q != nil {
+			return side(q)
 		}
 		return nil
 	}

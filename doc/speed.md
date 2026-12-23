@@ -321,6 +321,24 @@ Only rules that give one token or none are followed so; a bygroups rule with suc
 
 This was timed on top of 0672754, in three rounds. It gains nothing at the median, 0.998 in the C and 1.000 in Go, but the language C took 0.726 of the time in the C and 0.796 in Go, and the language Go 0.947 and 0.960. No language took more than 1.014 in the C or 1.025 in Go, at spreads of 0.8% and 1.7%. It is kept since C is a common language and nothing gets slower beyond the spread.
 
+### Spans, and tokens made from them
+
+The loop, the automata and the emitters of the Go work in spans, three 32-bit numbers each, and `Tokenise` and `Tokens` make chroma's tokens from them. `Spans` hands them out as they are; [go.md](go.md) describes it. A chroma token takes 24 bytes with a pointer in it, a span 12 without one, so the collector has nothing to follow.
+
+This was timed on 2026-12-23 against fd22357, in three rounds on the corpus of [bench.md](bench.md), with cycles summed over all threads. The figures are medians over the 25 languages, against the tokens of fd22357 collected as chroma's callers do.
+
+| | Cycles | Wall time | Cycles, `GOGC=off` | Wall time, `GOGC=off` |
+|---|---|---|---|---|
+| Collected from `Tokenise`, before | 1 | 1 | 1 | 1 |
+| Collected from `Tokenise` | 0.918 | 0.930 | 0.966 | 0.902 |
+| `Tokens`, before | 0.693 | 0.682 | 0.768 | 0.658 |
+| `Tokens` | 0.743 | 0.728 | 0.808 | 0.717 |
+| `Spans` | 0.377 | 0.503 | 0.617 | 0.528 |
+
+The spread of the rounds was 2% to 6%. `Spans` gains most on TOML, 0.18 of the cycles and 0.29 of the time, and least on YAML in cycles, 0.60, and on Makefile in time, 0.62. `Tokens` got 7% slower, since it now makes its list from batches of spans.
+
+Spans of 24 bytes, with positions of 64 bits, took 0.64 of the cycles and 0.63 of the time, no better than the list of tokens. So the size counts for more than the pointer. The 32 bits limit a text to 1 GiB.
+
 ### Tried and not kept
 
 Each was timed on the C, in three rounds with a median spread of 0.7% to 0.9%, against the code before the automaton went on by itself.

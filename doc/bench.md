@@ -36,6 +36,8 @@ The tables are for reglex b1aa760 against chroma v3.1.1 on 2026-12-22, as median
 
 By wall time the generated Go is a median 36.8 times faster than chroma, from 12.9 times for Makefile to 96.6 for Ruby. The C is 101.6 times faster, from 26.8 for Makefile to 274 for Ruby. The median spread of a time's four rounds was 1.2% for chroma, 1.8% for Go and 2.7% for the C, so 100 lies within the spread of the C's median.
 
+The Go column is the tokens of `Tokenise`, collected. [speed.md](speed.md) gives the time of `Spans`, which holds the same tokens without strings: about half.
+
 Docker and TOML have less than 1 MB in the corpus, so they are timed on all there is.
 
 ## Cycles, with and without the garbage collector

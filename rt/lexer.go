@@ -1,8 +1,10 @@
 package rt
 
 import (
+	"fmt"
 	"iter"
 	"math"
+	"slices"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -19,6 +21,10 @@ type Lexer struct {
 	// Find gives the lexer a call names. When nil, chroma's registry
 	// gives it.
 	Find func(name string) Callee
+	// FindLexer, when not nil, is asked before Find and gives the lexer a
+	// call names where it is one of reglex's, else nil. Its spans need no
+	// tokens in between.
+	FindLexer func(name string) *Lexer
 	// Automata gives a state the automaton that finds the first rule that
 	// may match. A state without one tries its rules in order.
 	Automata map[string]*DFA
@@ -50,7 +56,7 @@ type Rule struct {
 	Emit   *Emitter
 	// Tokens, when not nil, gives the tokens of a bygroups match as Emit
 	// says, from the registers, without empty tokens.
-	Tokens func(l *Lexer, r *Run, e *Emitter, out []chroma.Token, t string, regs []int) []chroma.Token
+	Tokens func(l *Lexer, r *Run, e *Emitter, out []Span, t string, regs []int) []Span
 	// First holds every character a match can start with, or is nil when
 	// that is not known. The loop tries the rule only before one of them.
 	First *Set
@@ -98,15 +104,33 @@ type Run struct {
 	// low is the least depth of the stack since the caller set it; the
 	// reset to the first state at a line end sets it to 0.
 	low int
+	// made holds the texts the lexers made, which chunks share.
+	made *made
 }
 
 // maxStuck is how often chroma's loop stays at one position before it
 // gives the character there as an error and moves on.
 const maxStuck = 1000
 
-func (l *Lexer) find(name string) Callee {
+// call lexes text for another lexer, appends its spans to out and gives
+// them. Their positions are in text, or from madeAt on in a text made.
+type call func(r *Run, out []Span, text string, nested bool) []Span
+
+// callee gives the lexer a call names, or nil.
+func (l *Lexer) callee(name string) call {
+	if l.FindLexer != nil {
+		if q := l.FindLexer(name); q != nil {
+			return q.called
+		}
+	}
 	if l.Find != nil {
-		return l.Find(name)
+		f := l.Find(name)
+		if f == nil {
+			return nil
+		}
+		return func(r *Run, out []Span, text string, nested bool) []Span {
+			return r.place(out, f(r, text, nested), text)
+		}
 	}
 	if l.registry == nil {
 		return nil
@@ -115,7 +139,10 @@ func (l *Lexer) find(name string) Callee {
 	if o == nil {
 		return nil
 	}
-	return func(r *Run, text string, nested bool) []chroma.Token {
+	if q, ok := o.(*Lexer); ok {
+		return q.called
+	}
+	return func(r *Run, out []Span, text string, nested bool) []Span {
 		var opts []chroma.TokeniseOption
 		if nested {
 			opts = append(opts, nestedOption)
@@ -124,13 +151,13 @@ func (l *Lexer) find(name string) Callee {
 		if err != nil {
 			panic(err)
 		}
-		var out []chroma.Token
+		var toks []chroma.Token
 		for t := range it {
 			if t.Type != chroma.Ignore {
-				out = append(out, t)
+				toks = append(toks, t)
 			}
 		}
-		return out
+		return r.place(out, toks, text)
 	}
 }
 
@@ -138,143 +165,203 @@ func nestedOption(o *chroma.TokeniseOptions) {
 	o.State, o.Nested, o.EnsureLF = "root", true, false
 }
 
-// Tokens lexes text from the root state, as chroma's registry gives the
-// lexer: through the delegate when the file names one.
-func (l *Lexer) Tokens(r *Run, text string, nested bool) []chroma.Token {
-	if l.Delegate == "" {
-		return l.Lex(r, text, "root", nested)
+// called is l as a call names it. As chroma's Tokenise does, it gives a
+// text that is not nested the line ends \n.
+func (l *Lexer) called(r *Run, out []Span, text string, nested bool) []Span {
+	if nested || strings.IndexByte(text, '\r') < 0 {
+		return l.all(r, out, text, nested)
 	}
-	root := l.find(l.Delegate)
+	text = ensureLF(text)
+	n := len(out)
+	out = l.all(r, out, text, nested)
+	shift(out[n:], r.make(text))
+	return out
+}
+
+func ensureLF(text string) string {
+	if strings.IndexByte(text, '\r') < 0 {
+		return text
+	}
+	return strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+}
+
+// all lexes text from the root state, as chroma's registry gives the
+// lexer: through the delegate when the file names one.
+func (l *Lexer) all(r *Run, out []Span, text string, nested bool) []Span {
+	if l.Delegate == "" {
+		return l.nest(r, out, text, "root", nested)
+	}
+	root := l.callee(l.Delegate)
 	if root == nil {
 		panic(Trouble("no such lexer"))
 	}
-	lang := Coalesce(l.Lex(r, text, "root", nested))
+	lang := l.nest(r, nil, text, "root", nested)
 	var b strings.Builder
 	mixed := false
-	for _, t := range lang {
-		if t.Type == chroma.Other {
-			b.WriteString(t.Value)
-		} else {
+	for _, s := range lang {
+		if s.Type == int32(chroma.Other) {
+			b.WriteString(r.text(text, s))
+		} else if s.End > s.Start {
 			mixed = true
 		}
 	}
 	if !mixed {
-		return root(r, text, nested)
+		return root(r, out, text, nested)
 	}
 	// Each Other token takes its types from the root lexer's tokens of
 	// the Other text, cut to its length in bytes.
-	rest := Coalesce(root(r, b.String(), nested))
-	var out []chroma.Token
-	var cur, pending chroma.Token
-	for _, t := range lang {
-		if t.Type != chroma.Other {
-			if pending.Value != "" {
-				out = append(out, pending)
-				pending = chroma.Token{}
-			}
-			out = append(out, t)
+	rest := root(r, nil, b.String(), nested)
+	from := otherText{lang: lang}
+	n := len(out)
+	var cur Span
+	for _, s := range lang {
+		if s.Type != int32(chroma.Other) {
+			out = join(out, n, s)
 			continue
 		}
-		for left := len(t.Value); left > 0; {
-			if cur.Value == "" {
+		for left := s.End - s.Start; left > 0; {
+			if cur.Start == cur.End {
 				if len(rest) == 0 {
 					break
 				}
 				cur, rest = rest[0], rest[1:]
 				continue
 			}
-			n := min(left, len(cur.Value))
-			if pending.Value == "" {
-				pending = chroma.Token{Type: cur.Type, Value: cur.Value[:n]}
+			cut := cur
+			cut.End = min(cur.End, cur.Start+left)
+			left -= cut.End - cut.Start
+			cur.Start = cut.End
+			for cut.Start < cut.End {
+				piece := from.piece(cut)
+				out = join(out, n, piece)
+				cut.Start += piece.End - piece.Start
+			}
+		}
+	}
+	return out
+}
+
+// join appends s to out, or adds it to the last span past out[:n] where s
+// goes on from there in the same type. It leaves out an empty span.
+func join(out []Span, n int, s Span) []Span {
+	switch last := len(out) - 1; {
+	case s.Start == s.End:
+	case last >= n && out[last].Type == s.Type && out[last].End == s.Start:
+		out[last].End = s.End
+	default:
+		out = append(out, s)
+	}
+	return out
+}
+
+// otherText finds where the Other text of a lexer with a delegate came
+// from: it is the text of lang's Other spans, one after the other.
+type otherText struct {
+	lang []Span
+	i    int   // the span last looked at
+	at   int32 // where it starts in the Other text
+}
+
+// piece gives the first part of s, a span of the Other text, that lies in
+// one of lang's spans, as a span of what lang lies in.
+func (o *otherText) piece(s Span) Span {
+	if s.Start >= madeAt {
+		return s
+	}
+	if s.Start < o.at {
+		o.i, o.at = 0, 0
+	}
+	for {
+		if l := o.lang[o.i]; l.Type == int32(chroma.Other) {
+			if n := l.End - l.Start; s.Start < o.at+n {
+				from := l.Start + s.Start - o.at
+				return Span{s.Type, from, min(from+s.End-s.Start, l.End)}
 			} else {
-				pending.Value += cur.Value[:n]
-			}
-			cur.Value = cur.Value[n:]
-			left -= n
-			if cur.Value == "" {
-				out = append(out, pending)
-				pending = chroma.Token{}
+				o.at += n
 			}
 		}
+		o.i++
 	}
-	if pending.Value != "" {
-		out = append(out, pending)
-	}
-	return out
 }
 
-// Coalesce joins tokens of one type that follow each other, as chroma
-// does before it delegates.
-func Coalesce(toks []chroma.Token) []chroma.Token {
-	var out []chroma.Token
-	for _, t := range toks {
-		switch n := len(out); {
-		case t.Value == "":
-		case n > 0 && out[n-1].Type == t.Type && len(out[n-1].Value) < 8192:
-			out[n-1].Value += t.Value
-		default:
-			out = append(out, t)
-		}
-	}
-	return out
-}
-
-// Lex gives the tokens of text as chroma's loop does. It panics with a
-// Trouble where chroma panics.
-func (l *Lexer) Lex(r *Run, text, first string, nested bool) []chroma.Token {
-	return l.lex(r, text, first, nested, nil)
-}
-
-// batch is how many tokens lex gathers before it hands them to flush.
-const batch = 512
-
-// lex is Lex. With flush, it hands the tokens over in batches as it goes,
-// stops when flush gives false, and gives the last batch.
-func (l *Lexer) lex(r *Run, text, first string, nested bool, flush func([]chroma.Token) bool) (out []chroma.Token) {
-	// The depths of a nested lexer's stack say nothing of the stack of
-	// the lexer that called it.
-	if nested {
-		defer func(low int) { r.low = low }(r.low)
-	}
-	c := l.compile()
-	added := !nested && l.EnsureNL && !strings.HasSuffix(text, "\n")
-	if added {
-		text += "\n"
-	}
+// source gives text as the lexer reads it from outside, and where its
+// tokens end, before a newline the lexer adds. It panics on a text that is
+// too long.
+func (l *Lexer) source(text string, nested bool) (src string, end int) {
 	// regexp2 reads the text as characters, each byte of bad UTF-8 as
 	// U+FFFD, so the tokens hold U+FFFD there too.
 	if !utf8.ValidString(text) {
 		text = string([]rune(text))
 	}
-	t := text
-	end := len(t)
-	if added {
-		end--
+	if end = len(text); end >= MaxText {
+		panic(tooLong)
 	}
+	if !nested && l.EnsureNL && !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	return text, end
+}
+
+// nest lexes text from the state first for a lexer that calls l and
+// appends the spans to out. A newline that l adds is a text made.
+func (l *Lexer) nest(r *Run, out []Span, text, first string, nested bool) []Span {
+	n := len(out)
+	t, end := l.source(text, nested)
+	out = l.run(r, out, t, end, first, nested, nil)
+	if end == len(t) {
+		return out
+	}
+	for i := n; i < len(out); i++ {
+		if s := out[i]; int(s.End) > end && s.Start < madeAt {
+			tail := slices.Clone(out[i:])
+			out = out[:i]
+			for _, s := range tail {
+				if int(s.End) <= end || s.Start >= madeAt {
+					out = append(out, s)
+					continue
+				}
+				if int(s.Start) < end {
+					out = append(out, Span{s.Type, s.Start, int32(end)})
+				}
+				at := r.make("\n")
+				out = append(out, Span{s.Type, int32(at), int32(at + 1)})
+			}
+			break
+		}
+	}
+	return out
+}
+
+// batch is how many spans run gathers before it hands them to flush.
+const batch = 512
+
+// run lexes t up to end as chroma's loop does and appends the spans to
+// out. It panics with a Trouble where chroma panics. With flush, it hands
+// the spans over in batches as it goes, stops when flush gives false, and
+// gives the last batch.
+func (l *Lexer) run(r *Run, out []Span, t string, end int, first string, nested bool, flush func([]Span) bool) []Span {
+	// The depths of this stack say nothing of the stack of a lexer that
+	// called this one.
+	defer func(low int) { r.low = low }(r.low)
+	c := l.compile()
 	m := &M{Text: t, Limit: r.Limit}
-	if flush != nil {
-		out = make([]chroma.Token, 0, 2*batch)
-	} else {
-		out = make([]chroma.Token, 0, len(t)/8+16)
-	}
 	top, ok := c.index[first]
 	if !ok {
 		top = moveUnknown
 	}
 	if !nested && ChunkMin > 0 && len(t) >= ChunkMin && top >= 0 {
-		if chunked, ok := l.lexChunks(c, r, m, t, text, end, top, out, flush); ok {
+		if chunked, ok := l.lexChunks(c, r, m, t, end, top, out, flush); ok {
 			return chunked
 		}
 	}
-	out, _, _ = l.loop(c, r, m, t, text, 0, end, top, []int{top}, -1, flush, out)
+	out, _, _ = l.loop(c, r, m, t, 0, end, top, []int{top}, -1, flush, out)
 	return out
 }
 
 // loop lexes t from pos with the stack of states, to end or, when stop is
 // not -1, to the first token that starts at or past stop. It gives the
 // tokens appended to out, and the position and the stack it stopped at.
-func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top int, stack []int, stop int, flush func([]chroma.Token) bool, out []chroma.Token) ([]chroma.Token, int, []int) {
-	var groups []string
+func (l *Lexer) loop(c *compiled, r *Run, m *M, t string, pos, end, top int, stack []int, stop int, flush func([]Span) bool, out []Span) ([]Span, int, []int) {
 	last, stuck := -1, 0
 	limit := end
 	if stop >= 0 {
@@ -295,7 +382,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 			last, stuck = pos, 0
 		} else if stuck++; stuck >= maxStuck {
 			_, n := m.Char(pos)
-			out = append(out, chroma.Token{Type: chroma.Error, Value: t[pos : pos+n]})
+			out = append(out, span(chroma.Error, pos, pos+n))
 			pos, stuck = pos+n, 0
 			continue
 		}
@@ -330,7 +417,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 					wend = st.run(w, t, wend, end)
 				}
 				if a.token {
-					g.Out = append(g.Out, chroma.Token{Type: a.typ, Value: t[pos:wend]})
+					g.Out = append(g.Out, span(a.typ, pos, wend))
 				}
 				pos = wend
 				if a.kind != stepStay {
@@ -382,7 +469,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 				m.Reset(ru.Regs, pos)
 				matched = ru.Match(m, pos)
 				if m.slow {
-					r.Slow = append(r.Slow, Slow{l.Name, c.names[state], ru.Pattern, text, pos})
+					r.Slow = append(r.Slow, Slow{l.Name, c.names[state], ru.Pattern, t, pos})
 				}
 				for !matched && len(cands) > 0 && cands[0] <= w {
 					cands = cands[1:]
@@ -394,7 +481,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 			m.Reset(ru.Regs, pos)
 			matched = ru.Match(m, pos)
 			if m.slow {
-				r.Slow = append(r.Slow, Slow{l.Name, c.names[state], ru.Pattern, text, pos})
+				r.Slow = append(r.Slow, Slow{l.Name, c.names[state], ru.Pattern, t, pos})
 			}
 		}
 		if !matched {
@@ -403,7 +490,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 				r.low = 0
 				continue
 			}
-			out = append(out, chroma.Token{Type: chroma.Error, Value: t[pos : pos+size]})
+			out = append(out, span(chroma.Error, pos, pos+size))
 			pos += size
 			continue
 		}
@@ -431,90 +518,103 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t, text string, pos, end, top in
 		// move on, so chroma takes one character as an error.
 		if regs[1] == regs[0] && len(stack) == depth && stack[len(stack)-1] == state {
 			_, n := m.Char(pos)
-			out = append(out, chroma.Token{Type: chroma.Error, Value: t[pos : pos+n]})
+			out = append(out, span(chroma.Error, pos, pos+n))
 			pos += n
 		}
 		switch ru.emit {
 		case emitToken:
-			out = append(out, chroma.Token{Type: ru.Emit.Type, Value: t[regs[0]:regs[1]]})
+			out = append(out, span(ru.Emit.Type, regs[0], regs[1]))
 		case emitOther:
 			if ru.Tokens != nil {
 				out = ru.Tokens(l, r, ru.Emit, out, t, regs)
 				break
 			}
-			groups = groups[:0]
-			for i := range ru.Groups {
-				g := ""
-				if regs[2*i] >= 0 {
-					g = t[regs[2*i]:regs[2*i+1]]
-				}
-				groups = append(groups, g)
-			}
-			out = l.emit(r, out, ru.Emit, groups)
+			out = l.emit(r, out, ru.Emit, t, regs[:2*ru.Groups])
 		}
 	}
 	if pos < end && len(stack) == 0 {
-		out = append(out, chroma.Token{Type: chroma.Error, Value: t[pos:end]})
+		out = append(out, span(chroma.Error, pos, end))
 		pos = end
 	}
 	return out, pos, stack
 }
 
-func (l *Lexer) emit(r *Run, out []chroma.Token, e *Emitter, groups []string) []chroma.Token {
+// emit appends the spans e gives for the groups whose registers are regs,
+// in t. A group that took no part has an empty text.
+func (l *Lexer) emit(r *Run, out []Span, e *Emitter, t string, regs []int) []Span {
+	from, to := regs[0], regs[1]
+	if from < 0 {
+		from, to = 0, 0
+	}
+	n := len(out)
 	switch e.Kind {
 	case "token":
 		if e.Type == chroma.Ignore {
 			return out
 		}
-		return append(out, chroma.Token{Type: e.Type, Value: groups[0]})
+		return append(out, span(e.Type, from, to))
 	case "usingself":
-		return append(out, l.Lex(r, groups[0], e.Name, true)...)
+		if from == to {
+			return out
+		}
+		out = l.nest(r, out, t[from:to], e.Name, true)
+		shift(out[n:], from)
+		return out
 	case "using":
-		f := l.find(e.Name)
+		f := l.callee(e.Name)
 		if f == nil {
 			panic(Trouble("no such lexer"))
 		}
-		for _, t := range f(r, groups[0], true) {
+		if from == to {
+			return out
+		}
+		out = f(r, out, t[from:to], true)
+		shift(out[n:], from)
+		kept := out[:n]
+		for _, s := range out[n:] {
 			for _, rm := range e.Remap {
-				if t.Type == rm[0] {
-					t.Type = rm[1]
+				if s.Type == int32(rm[0]) {
+					s.Type = int32(rm[1])
 					break
 				}
 			}
-			if t.Type != chroma.Ignore {
-				out = append(out, t)
+			if s.Type != int32(chroma.Ignore) {
+				kept = append(kept, s)
 			}
 		}
-		return out
+		return kept
 	}
-	if len(e.Kids) != len(groups)-1 {
-		return append(out, chroma.Token{Type: chroma.Error, Value: groups[0]})
+	if len(e.Kids) != len(regs)/2-1 {
+		return append(out, span(chroma.Error, from, to))
 	}
-	var sub Callee
+	group := func(i int) (int, int) {
+		if regs[2*i] < 0 {
+			return 0, 0
+		}
+		return regs[2*i], regs[2*i+1]
+	}
+	var sub call
 	if e.Kind == "usingbygroup" {
-		sub = l.find(groups[e.Lexer])
+		a, b := group(e.Lexer)
+		sub = l.callee(t[a:b])
 	}
 	for i, k := range e.Kids {
 		if sub != nil && i == e.Code-1 {
-			out = append(out, sub(r, groups[i+1], false)...)
+			a, b := group(i + 1)
+			n := len(out)
+			out = sub(r, out, t[a:b], false)
+			shift(out[n:], a)
 		} else {
-			out = l.emit(r, out, k, groups[i+1:i+2])
+			out = l.emit(r, out, k, t, regs[2*i+2:2*i+4])
 		}
 	}
 	return out
 }
 
-// EmitText gives the tokens of e, an emitter of one group, for text.
-func (l *Lexer) EmitText(r *Run, out []chroma.Token, e *Emitter, text string) []chroma.Token {
-	return l.emit(r, out, e, []string{text})
-}
-
-// Group gives the text of group i, or "" when it took no part.
-func Group(t string, regs []int, i int) string {
-	if regs[2*i] < 0 {
-		return ""
-	}
-	return t[regs[2*i]:regs[2*i+1]]
+// EmitGroup appends the spans that e, an emitter of one group, gives for
+// group i of the match with the registers regs.
+func (l *Lexer) EmitGroup(r *Run, out []Span, e *Emitter, t string, regs []int, i int) []Span {
+	return l.emit(r, out, e, t, regs[2*i:2*i+2])
 }
 
 var _ chroma.Lexer = (*Lexer)(nil)
@@ -527,30 +627,64 @@ func (l *Lexer) Config() *chroma.Config {
 	return l.Conf
 }
 
+// Tokens gives the tokens of text from the root state, as chroma's
+// registry gives the lexer: through the delegate when the file names one.
+func (l *Lexer) Tokens(r *Run, text string, nested bool) []chroma.Token {
+	if l.Delegate == "" {
+		return l.Lex(r, text, "root", nested)
+	}
+	src, _ := l.source(text, true)
+	spans := l.all(r, nil, src, nested)
+	return r.tokens(make([]chroma.Token, 0, len(spans)), src, spans)
+}
+
+// Lex gives the tokens of text from the state first, past any delegate, as
+// chroma's loop does. It panics with a Trouble where chroma panics.
+func (l *Lexer) Lex(r *Run, text, first string, nested bool) []chroma.Token {
+	out := make([]chroma.Token, 0, len(text)/8+16)
+	l.lex(r, text, first, nested, func(src string, spans []Span) bool {
+		out = r.tokens(out, src, spans)
+		return true
+	})
+	return out
+}
+
+// lex lexes text from the state first, past any delegate, and hands the
+// spans to give in batches, with the text they lie in, until it gives
+// false.
+func (l *Lexer) lex(r *Run, text, first string, nested bool, give func(src string, spans []Span) bool) {
+	src, end := l.source(text, nested)
+	flush := func(spans []Span) bool { return give(src, spans) }
+	flush(l.run(r, make([]Span, 0, 2*batch), src, end, first, nested, flush))
+}
+
 // Tokenise lexes text as chroma's lexer for the file does. A state other
-// than root starts the lexer there, past any delegate.
+// than root starts the lexer there, past any delegate. It gives an error
+// for a text of MaxText bytes or more.
 func (l *Lexer) Tokenise(text string, opts ...chroma.TokeniseOption) (iter.Seq[chroma.Token], error) {
 	o := chroma.NewTokeniseOptions(opts...)
 	if o.EnsureLF {
-		text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+		text = ensureLF(text)
+	}
+	if len(text) >= MaxText {
+		return nil, fmt.Errorf("%s: a text of %d bytes, at most %d", l.Name, len(text), MaxText-1)
 	}
 	return func(yield func(chroma.Token) bool) {
-		give := func(toks []chroma.Token) bool {
-			for _, t := range toks {
-				if !yield(t) {
+		r := &Run{}
+		give := func(src string, spans []Span) bool {
+			for _, s := range spans {
+				if !yield(chroma.Token{Type: chroma.TokenType(s.Type), Value: r.text(src, s)}) {
 					return false
 				}
 			}
 			return true
 		}
-		switch {
-		case o.State != "root":
-			give(l.lex(&Run{}, text, o.State, o.Nested, give))
-		case l.Delegate == "":
-			give(l.lex(&Run{}, text, "root", o.Nested, give))
-		default:
-			give(l.Tokens(&Run{}, text, o.Nested))
+		if o.State != "root" || l.Delegate == "" {
+			l.lex(r, text, o.State, o.Nested, give)
+			return
 		}
+		src, _ := l.source(text, true)
+		give(src, l.all(r, nil, src, o.Nested))
 	}, nil
 }
 

@@ -2,6 +2,19 @@
 
 `reglex gen` writes one XML file's lexer as a Go file. The file registers an `rt.Lexer` under the lexer's name, and `rt.Registered` gives it back. `rt` is this module's runtime package: chroma's loop of states, its delegation and emitters, and the state a matcher works in. An `rt.Lexer` is a `chroma.Lexer`, so it takes chroma's options, styles and formatters.
 
+A chroma token holds its text as a string, so the garbage collector follows a pointer for every token of a list. `Spans` gives the same tokens without strings:
+
+```go
+src, spans := l.Spans(text)
+for _, s := range spans {
+	use(chroma.TokenType(s.Type), src[s.Start:s.End])
+}
+```
+
+A span is three 32-bit numbers: the type, and where the token starts and ends in `src`, in bytes. `src` is the text as the lexer reads it, with `\n` as its line ends and U+FFFD for each byte of bad UTF-8. A text that a lexer made follows it, eg the newline some lexers add to a text without one. `Spans` panics where chroma does and on a text of 1 GiB or more, for which `Tokenise` gives an error.
+
+The lexers work in spans inside. `Tokenise` and `Tokens` make chroma's tokens from them. A lexer that calls another asks `FindLexer` for it, where that is set, before `Find`, whose lexers give tokens. `TestSpans` checks the spans against `Tokens` on every sample.
+
 Each rule becomes a Go function that does what the instructions do, in the same order, so it gives the same groups and tries its ways in the same order. Every instruction a run can come to becomes a few lines with a label, and a `split` pushes its second branch and goes to its first. The body of each `look` and `cut` is a function of its own.
 
 Three things make the code shorter or faster without changing what it matches:

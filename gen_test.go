@@ -36,7 +36,7 @@ func TestGroupTokens(t *testing.T) {
 	}{
 		{"(a)(\\s*)(b)", []string{"chroma.Keyword", "chroma.Text", "chroma.Name", "regs[6], regs[7]; a >= 0 && b > a"}, nil},
 		{"(c)(d)", []string{"chroma.Keyword"}, []string{"Ignore", "regs[4]"}},
-		{"(e)(f)", []string{"l.EmitText(r, out, e.Kids[1], rt.Group(t, regs, 2))"}, nil},
+		{"(e)(f)", []string{"l.EmitGroup(r, out, e.Kids[1], t, regs, 2)"}, nil},
 		{"i", nil, nil},
 	} {
 		m := regexp.MustCompile(`(?s)Pattern: "[^"]*` + regexp.QuoteMeta(strings.ReplaceAll(c.pattern, `\`, `\\`)) + `[^"]*".*?\n}\n`).FindString(src)

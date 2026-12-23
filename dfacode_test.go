@@ -40,7 +40,7 @@ func TestDFACode(t *testing.T) {
 						}
 						ru := p.gen.States[state][want]
 						stays := len(ru.Moves) == 0 || ru.Moves[0].Pop == 0 && ru.Moves[0].Check
-						var give []chroma.Token
+						var give []rt.Span
 						if e := ru.Emit; d.Grouped != nil && d.Grouped[want] {
 							m := &rt.M{Text: text}
 							m.Reset(ru.Regs, pos)
@@ -51,7 +51,7 @@ func TestDFACode(t *testing.T) {
 							give = ru.Tokens(p.gen, &rt.Run{}, e, nil, text, m.Regs)
 							groups++
 						} else if e != nil && e.Type != chroma.Ignore {
-							give = []chroma.Token{{Type: e.Type, Value: text[pos:at]}}
+							give = []rt.Span{{Type: int32(e.Type), Start: int32(pos), End: int32(at)}}
 						}
 						if stays != (at > pos) || !slices.Equal(g.Out, give) {
 							t.Errorf("%s %s at %d: code gives %v for rule %d, want %v", p.file, state, pos, g.Out, want, give)

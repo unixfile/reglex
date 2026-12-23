@@ -7,8 +7,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-
-	"github.com/alecthomas/chroma/v3"
 )
 
 // ChunkMin, when not 0, is the length in bytes from which a text that is
@@ -27,7 +25,7 @@ const learnMax = 32 << 10
 
 // chunk is what the loop gave for one chunk lexed from its start.
 type chunk struct {
-	out   []chroma.Token
+	out   []Span
 	pos   int
 	stack []int // the stack at the end, nil when the chunk panicked
 	marks []mark
@@ -74,7 +72,7 @@ func (ch *chunk) states(mk mark) []int {
 // from there to the next mark. With flush, as for loop, it hands the
 // tokens over in batches and each run of a chunk's tokens as one, without
 // a copy. It gives false when the text has no line start to cut at.
-func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t, text string, end, top int, out []chroma.Token, flush func([]chroma.Token) bool) ([]chroma.Token, bool) {
+func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t string, end, top int, out []Span, flush func([]Span) bool) ([]Span, bool) {
 	k := runtime.GOMAXPROCS(0)
 	var starts []int
 	for i := 1; i < k; i++ {
@@ -103,7 +101,7 @@ func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t, text string, end, top in
 	stopped := false
 	if flush != nil {
 		give := flush
-		flush = func(toks []chroma.Token) bool {
+		flush = func(toks []Span) bool {
 			if !give(toks) {
 				stopped = true
 			}
@@ -121,7 +119,7 @@ func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t, text string, end, top in
 		if nl := strings.IndexByte(t[pos:learn], '\n'); nl >= 0 {
 			next = pos + nl + 1
 		}
-		out, pos, stack = l.loop(c, r, m, t, text, pos, end, top, stack, next, flush, out)
+		out, pos, stack = l.loop(c, r, m, t, pos, end, top, stack, next, flush, out)
 		on := stack[len(stack)-min(len(stack), keep):]
 		if len(on) == 0 || slices.Min(on) < 0 {
 			continue
@@ -136,17 +134,20 @@ func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t, text string, end, top in
 		return nil, true
 	}
 	start = append(slices.Repeat([]int{top}, keep-len(start)), start...)
+	if r.made == nil {
+		r.made = &made{}
+	}
 	chunks := make([]chunk, len(starts))
 	var wg sync.WaitGroup
 	for i, b := range starts {
 		wg.Go(func() {
 			ch := &chunks[i]
 			defer func() { recover() }()
-			ch.run.Limit = r.Limit
+			ch.run.Limit, ch.run.made = r.Limit, r.made
 			cm := &M{Text: t, Limit: r.Limit}
 			lim := limit(i)
 			pos, stack := b, slices.Clone(start)
-			ch.out = make([]chroma.Token, 0, (lim-b)/8+16)
+			ch.out = make([]Span, 0, (lim-b)/8+16)
 			ch.tops = append(ch.tops, stack...)
 			ch.marks = make([]mark, 1, (lim-b)/32+2)
 			ch.marks[0] = mark{pos: pos, depth: keep, low: keep}
@@ -157,7 +158,7 @@ func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t, text string, end, top in
 				}
 				was := len(stack)
 				ch.run.low = was
-				ch.out, pos, stack = l.loop(c, &ch.run, cm, t, text, pos, end, top, stack, next, nil, ch.out)
+				ch.out, pos, stack = l.loop(c, &ch.run, cm, t, pos, end, top, stack, next, nil, ch.out)
 				d := len(stack)
 				prev := ch.marks[len(ch.marks)-1]
 				mk := mark{pos, len(ch.out), len(ch.run.Slow), d, ch.run.low, prev.top}
@@ -173,7 +174,7 @@ func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t, text string, end, top in
 		})
 	}
 	if pos < starts[0] && len(stack) > 0 {
-		out, pos, stack = l.loop(c, r, m, t, text, pos, end, top, stack, starts[0], flush, out)
+		out, pos, stack = l.loop(c, r, m, t, pos, end, top, stack, starts[0], flush, out)
 	}
 	wg.Wait()
 	for i := range starts {
@@ -185,7 +186,7 @@ func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t, text string, end, top in
 				continue
 			}
 			if mk.pos > pos {
-				out, pos, stack = l.loop(c, r, m, t, text, pos, end, top, stack, mk.pos, flush, out)
+				out, pos, stack = l.loop(c, r, m, t, pos, end, top, stack, mk.pos, flush, out)
 				continue
 			}
 			// The states on top that the loop and the chunk share, and
@@ -234,7 +235,7 @@ func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t, text string, end, top in
 			if i+1 < len(starts) {
 				stop = starts[i+1]
 			}
-			out, pos, stack = l.loop(c, r, m, t, text, pos, end, top, stack, stop, flush, out)
+			out, pos, stack = l.loop(c, r, m, t, pos, end, top, stack, stop, flush, out)
 		}
 	}
 	if stopped {

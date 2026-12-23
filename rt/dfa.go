@@ -3,8 +3,6 @@ package rt
 import (
 	"sync"
 	"unicode/utf8"
-
-	"github.com/alecthomas/chroma/v3"
 )
 
 // DFA is the automaton of a state, which reglex builds: from a position
@@ -66,7 +64,7 @@ type DFA struct {
 // until the position Limit or Batch tokens. A run of matches of one
 // character goes on to End.
 type Sink struct {
-	Out               []chroma.Token
+	Out               []Span
 	Limit, Batch, End int
 	state             *cstate
 }

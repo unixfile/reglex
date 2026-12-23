@@ -261,13 +261,13 @@ func groupsAsGo(ru *rule) bool {
 // lexer goes to rt as before.
 func (g *generator) groupTokens(name string, e *emitter) {
 	w := &g.funcs
-	fmt.Fprintf(w, "func %s(l *rt.Lexer, r *rt.Run, e *rt.Emitter, out []chroma.Token, t string, regs []int) []chroma.Token {\n", name)
+	fmt.Fprintf(w, "func %s(l *rt.Lexer, r *rt.Run, e *rt.Emitter, out []rt.Span, t string, regs []int) []rt.Span {\n", name)
 	for i, k := range e.kids {
 		switch {
 		case k.kind != "token":
-			fmt.Fprintf(w, "out = l.EmitText(r, out, e.Kids[%d], rt.Group(t, regs, %d))\n", i, i+1)
+			fmt.Fprintf(w, "out = l.EmitGroup(r, out, e.Kids[%d], t, regs, %d)\n", i, i+1)
 		case k.typ != chroma.Ignore:
-			fmt.Fprintf(w, "if a, b := regs[%d], regs[%d]; a >= 0 && b > a {\nout = append(out, chroma.Token{Type: chroma.%s, Value: t[a:b]})\n}\n", 2*(i+1), 2*(i+1)+1, k.typ)
+			fmt.Fprintf(w, "if a, b := regs[%d], regs[%d]; a >= 0 && b > a {\nout = append(out, rt.Span{Type: int32(chroma.%s), Start: int32(a), End: int32(b)})\n}\n", 2*(i+1), 2*(i+1)+1, k.typ)
 		}
 	}
 	w.WriteString("return out\n}\n\n")
@@ -1047,15 +1047,15 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 			}
 			if st.token && st.run {
 				runs = true
-				fmt.Fprintf(b, "if run == %d && at == last {\ng.Out[len(g.Out)-1].Value = t[from:end]\n} else {\nfrom = at\ng.Out = append(g.Out, chroma.Token{Type: %d, Value: t[at:end]})\n}\nrun, last = %d, end\n", i, st.typ, i)
+				fmt.Fprintf(b, "if run == %d && at == last {\ng.Out[len(g.Out)-1].End = int32(end)\n} else {\ng.Out = append(g.Out, rt.Span{Type: %d, Start: int32(at), End: int32(end)})\n}\nrun, last = %d, end\n", i, st.typ, i)
 			} else if st.token {
-				fmt.Fprintf(b, "g.Out = append(g.Out, chroma.Token{Type: %d, Value: t[at:end]})\n", st.typ)
+				fmt.Fprintf(b, "g.Out = append(g.Out, rt.Span{Type: %d, Start: int32(at), End: int32(end)})\n", st.typ)
 			}
 			if st.run {
 				// The run goes on past the bounds, as in the loop.
 				fmt.Fprintf(b, "if end >= g.Limit || len(g.Out) >= g.Batch {\npos = g.Run(%d, t, end)\n", i)
 				if st.token {
-					b.WriteString("g.Out[len(g.Out)-1].Value = t[from:pos]\n")
+					b.WriteString("g.Out[len(g.Out)-1].End = int32(pos)\n")
 				}
 				b.WriteString("return -1, -1, pos\n}\n")
 			}
@@ -1070,7 +1070,7 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 					return fmt.Sprintf("e%d", st.group.base+e)
 				}
 				for _, pt := range st.group.parts {
-					fmt.Fprintf(b, "if %s > %s {\ng.Out = append(g.Out, chroma.Token{Type: %d, Value: t[%s:%s]})\n}\n", edge(pt.to), edge(pt.from), pt.typ, edge(pt.from), edge(pt.to))
+					fmt.Fprintf(b, "if %s > %s {\ng.Out = append(g.Out, rt.Span{Type: %d, Start: int32(%s), End: int32(%s)})\n}\n", edge(pt.to), edge(pt.from), pt.typ, edge(pt.from), edge(pt.to))
 				}
 				if !st.ok {
 					fmt.Fprintf(b, "return %d, end, at\n", i)
@@ -1094,8 +1094,8 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 	}
 	fmt.Fprintf(w, "func %s(d *rt.DFA, t string, pos int, g *rt.Sink) (int, int, int) {\nvar at, end, n int\nvar c uint16\n_, _, _, _ = at, end, c, n\n%s", name, slots)
 	if runs {
-		// The run rule whose token was the last one given, and its bounds.
-		w.WriteString("run, from, last := -1, 0, -1\n")
+		// The run rule whose token was the last one given, and where it ended.
+		w.WriteString("run, last := -1, -1\n")
 	}
 	if more {
 		w.WriteString("begin:\n")
