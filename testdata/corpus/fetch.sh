@@ -7,7 +7,8 @@ fetch() {
 	local repo="$1" commit="$2" to="$3"
 	local tmp="$to.part"
 	mkdir -p -- "$tmp"
-	curl -fsSL --retry 5 -o "$tmp.tar.gz" -- "https://codeload.github.com/$repo/tar.gz/$commit"
+	# GitHub answers 429 to so many downloads in a row, for some minutes.
+	curl -fsSL --retry 20 --retry-delay 30 -o "$tmp.tar.gz" -- "https://codeload.github.com/$repo/tar.gz/$commit"
 	tar -xzf "$tmp.tar.gz" -C "$tmp" --strip-components=1
 	rm -- "$tmp.tar.gz"
 	mv -- "$tmp" "$to"
