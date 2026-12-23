@@ -862,18 +862,42 @@ func (g *cgen) writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int
 	start := nums("start", "uint16_t", len(d.Start), func(i int) int64 { return int64(d.Start[i]) })
 	win := nums("win", "int16_t", len(d.Win), func(i int) int64 { return int64(d.Win[i]) })
 	named := nums("named", "int16_t", len(d.Named), func(i int) int64 { return int64(d.Named[i]) })
-	flags := nums("flags", "uint8_t", len(d.Flags), func(i int) int64 {
-		f := int64(d.Flags[i])
+	flagsOf := func(i int) uint32 {
+		f := uint32(0)
+		if d.Flags != nil {
+			f = uint32(d.Flags[i])
+		}
 		if d.Saves != nil && len(d.Saves[i])+len(lateOf(d, i)) > 0 {
 			f |= 8 // RX_NOTES
 		}
+		if d.Win[i] != -2 {
+			f |= 16 // RX_SETTLED
+		}
+		if loop[i] >= 0 {
+			f |= 32 // RX_LOOPS
+		}
+		if d.Named != nil && d.Named[i] != -2 || d.Named == nil && d.Win[i] != -2 {
+			f |= 64 // RX_NAMED
+		}
 		return f
-	})
-	off := nums("off", "uint32_t", len(d.Off), func(i int) int64 { return int64(d.Off[i]) })
-	keys := nums("keys", "uint16_t", len(d.Keys), func(i int) int64 { return int64(d.Keys[i]) })
-	next := nums("next", "uint16_t", len(d.Next), func(i int) int64 { return int64(d.Next[i]) })
-	tmpl := nums("tmpl", "int32_t", len(d.Tmpl), func(i int) int64 { return int64(d.Tmpl[i]) })
-	dense := nums("dense", "uint16_t", len(d.Dense), func(i int) int64 { return int64(d.Dense[i]) })
+	}
+	flags := nums("flags", "uint8_t", len(d.Win), func(i int) int64 { return int64(flagsOf(i)) })
+	off, keys, next, tmpl, dense, rows, rowed := "NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL"
+	classes := cClasses(d)
+	var cells, first []uint32
+	if codeStates > 0 && len(d.Win) > codeStates {
+		cells, first = cRows(d, classes, flagsOf)
+	}
+	if cells != nil {
+		rows = nums("rows", "uint32_t", len(cells), func(i int) int64 { return int64(cells[i]) })
+		rowed = nums("rowed", "uint32_t", len(first), func(i int) int64 { return int64(first[i]) })
+	} else {
+		off = nums("off", "uint32_t", len(d.Off), func(i int) int64 { return int64(d.Off[i]) })
+		keys = nums("keys", "uint16_t", len(d.Keys), func(i int) int64 { return int64(d.Keys[i]) })
+		next = nums("next", "uint16_t", len(d.Next), func(i int) int64 { return int64(d.Next[i]) })
+		tmpl = nums("tmpl", "int32_t", len(d.Tmpl), func(i int) int64 { return int64(d.Tmpl[i]) })
+		dense = nums("dense", "uint16_t", len(d.Dense), func(i int) int64 { return int64(d.Dense[i]) })
+	}
 	loopName := nums("loop", "int32_t", len(loop), func(i int) int64 { return int64(loop[i]) })
 	loopsName := "NULL"
 	if len(loops) > 0 {
@@ -910,8 +934,52 @@ func (g *cgen) writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int
 	for c := range 128 {
 		fmt.Fprintf(w, "%d, ", d.ASCII[c])
 	}
-	fmt.Fprintf(w, "}, %s, %s, %d, %d, %d, %s, %d, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s};\n",
-		ranges, rclass, len(d.Ranges), d.Other, d.End, start, len(d.Start), win, named, flags, off, keys, next, tmpl, dense, loopName, loopsName, code, notes, noted, give, near)
+	fmt.Fprintf(w, "}, %s, %s, %d, %d, %d, %s, %d, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %d};\n",
+		ranges, rclass, len(d.Ranges), d.Other, d.End, start, len(d.Start), win, named, flags, off, keys, next, tmpl, dense, loopName, loopsName, code, notes, noted, give, near, rows, rowed, classes)
+}
+
+// cClasses gives how many classes of characters d has.
+func cClasses(d *rt.DFA) int {
+	n := max(int(d.Other), int(d.End))
+	for _, c := range d.RangeClass {
+		n = max(n, int(c))
+	}
+	for _, c := range d.ASCII {
+		n = max(n, int(c))
+	}
+	return n + 1
+}
+
+// cRows gives the rows of d as reglex.h describes them, and the cells of its
+// starts. They are nil where a row would start past what a cell holds.
+func cRows(d *rt.DFA, classes int, flags func(int) uint32) (cells, first []uint32) {
+	const most = 1 << 24
+	to := make([]uint32, len(d.Win))
+	at := 0
+	for s := range d.Win {
+		if d.Win[s] != -2 {
+			to[s] = uint32(s)<<8 | flags(s)
+			continue
+		}
+		if at >= most {
+			return nil, nil
+		}
+		to[s] = uint32(at)<<8 | flags(s)
+		at += classes + 1
+	}
+	for s := range d.Win {
+		if d.Win[s] != -2 {
+			continue
+		}
+		for c := range classes {
+			cells = append(cells, to[d.Step(s, uint16(c))])
+		}
+		cells = append(cells, uint32(s))
+	}
+	for _, s := range d.Start {
+		first = append(first, to[s])
+	}
+	return cells, first
 }
 
 // maxSlots is how many slots an automaton in tables may have, RX_MAX_SLOTS
@@ -919,9 +987,9 @@ func (g *cgen) writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int
 const maxSlots = 128
 
 // cAutomaton is automatonWithGroups for the C, which writes an automaton of
-// at most codeStates states as code and a larger one as tables. Both follow
+// at most codeStates states as code and a larger one as rows. Both follow
 // groups. Where the one within codeStates follows fewer rules, a larger one
-// that follows them saves more in matchers than code saves over tables.
+// that follows them saves more in matchers than code saves over rows.
 func cAutomaton(rules []*rule, codeStates int) (*rt.DFA, []*grouping) {
 	d, groups := automatonWithGroups(rules, codeStates)
 	if d == nil {
@@ -1000,7 +1068,7 @@ func cNotes(d *rt.DFA, stays []cStay) (at []int, lists []int) {
 	return at, lists
 }
 
-// writeCGive writes the rx_givefn name of an automaton in tables.
+// writeCGive writes the rx_givefn name of an automaton in tables or rows.
 func writeCGive(w *bytes.Buffer, name string, stays []cStay) {
 	fmt.Fprintf(w, "static int32_t %s(const rx_sink *g, int32_t w, int32_t at, int32_t end, const int32_t *e) {\n\t(void)e;\n\tswitch (w) {\n", name)
 	for i, st := range stays {
@@ -1044,10 +1112,9 @@ func writeCParts(w *bytes.Buffer, st cStay) {
 }
 
 // cCodeStates is the default of --code-states, the most states an
-// automaton has to be written as C code; a larger one runs from its
-// tables alone. It is smaller than Go's
-// codeStates, since gcc takes far longer than Go's compiler on a large
-// function of labels and switches.
+// automaton has to be written as C code; a larger one runs from its rows.
+// It is smaller than Go's codeStates, since gcc takes far longer than Go's
+// compiler on a large function of labels and switches.
 const cCodeStates = 1250
 
 // writeCDFACode writes d as the static function name, a label for each

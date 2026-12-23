@@ -376,6 +376,16 @@ The C runs some four instructions a cycle on these texts, so fewer instructions 
 
 This was timed in three rounds with a median spread of 0.8%. The C took 0.944 of the time of the step before, from 0.847 for XML to 0.997 for Markdown. A table for each loop took 0.937, but it added 1.2 MB of program text; the shared ones add 0.3 MB to the 17.1 MB of the 28 lexers timed.
 
+### Rows for the automata over the cap
+
+An automaton in tables takes three loads for each character that wait for each other: where the state's template starts, the next state and that state's flags. The C now writes an automaton over the cap as rows. A cell holds the flags of the state it leads to and where that state's row starts, so a character takes one. The run also tests all flags at once, since most states on the way through a word have none.
+
+CSS is the only one of the 25 languages with automata over the cap. It took 0.781 of the time of the step before, in three rounds with a median spread of 1.1%. The others took a median 1.000 and at most 1.012, for PHP. The test of the flags alone took CSS to 0.947.
+
+15 more languages with such automata were timed against tables read by the same loop, in three rounds with a median spread of 0.8%. Rows took a median 0.853 of the time, from 0.713 for COBOL and 0.744 for HLSL to 0.991 for Batchfile and 1.004 for reStructuredText.
+
+A cell takes four bytes where a table's takes two. Over all 320 lexers 51 automata are over the cap, and their data grows from 10.5 MB to 24.2 MB. With `--code-states=0` every automaton stays in tables, since rows would take 69.9 MB there against 31.6 MB. That build takes a median 1.021 of its time before, up to 1.042, as the loop over tables now shares its source with the one over rows.
+
 ### Tried and not kept
 
 Each was timed on the C, in three rounds with a median spread of 0.7% to 0.9%, against the code before the automaton went on by itself.
@@ -386,7 +396,7 @@ Each was timed on the C, in three rounds with a median spread of 0.7% to 0.9%, a
 | The same only for automata above the C's cap of 1,000 states | 1.000 | 0.878 CSS | 1.010 Kotlin |
 | Matches of nothing on the short way, with matches through a look ahead | 1.010 | 0.735 C | 1.041 JSON |
 
-The first ran every automaton from its tables, so its figure is what code saves over full tables. The second gained only for CSS and added 1.2 MB to the 15.9 MB of program text. The third was timed together with the look ahead of the section above, which alone took 1.002 there.
+The first ran every automaton from its tables, so its figure is what code saves over full tables. The second gained only for CSS and added 1.2 MB to the 15.9 MB of program text. It was taken up again with the flags in the cells, see the section above. The third was timed together with the look ahead of the section above, which alone took 1.002 there.
 
 Building with gcc's profile feedback took 0.937, from 0.894 for HTML to 0.972 for XML. That is a bound and not a result, since gcc trained on the same texts it was timed on. It shows about how much a better order of the same code can give.
 

@@ -154,13 +154,14 @@ func TestCCommandTrouble(t *testing.T) {
 
 // TestCCommandCodeStates checks that --code-states decides which of
 // abap's three automata are written as code: none at 0, the two under
-// the default cap, and all three at max.
+// the default cap, and all three at max. The others are tables at 0, and
+// rows over any other cap.
 func TestCCommandCodeStates(t *testing.T) {
 	dir := xmlDir(t, map[string]string{"abap.xml": "abap.xml"})
-	for _, tc := range []struct{ states, code, tables int }{
-		{0, 0, 3},
-		{cCodeStates, 2, 1},
-		{math.MaxInt, 3, 0},
+	for _, tc := range []struct{ states, code, tables, rows int }{
+		{0, 0, 3, 0},
+		{cCodeStates, 2, 0, 1},
+		{math.MaxInt, 3, 0, 0},
 	} {
 		out := filepath.Join(t.TempDir(), "c")
 		if code := cAll(dir, out, tc.states); code != 0 {
@@ -170,18 +171,20 @@ func TestCCommandCodeStates(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var code, tables int
+		var code, tables, rows int
 		for _, line := range strings.Split(string(src), "\n") {
 			switch {
 			case !strings.HasPrefix(line, "static const rx_dfa "):
 			case strings.Contains(line, "_run, "):
 				code++
+			case strings.Contains(line, "_rows, "):
+				rows++
 			default:
 				tables++
 			}
 		}
-		if code != tc.code || tables != tc.tables {
-			t.Errorf("%d: %d automata as code and %d as tables, want %d and %d", tc.states, code, tables, tc.code, tc.tables)
+		if code != tc.code || tables != tc.tables || rows != tc.rows {
+			t.Errorf("%d: %d automata as code, %d as tables and %d as rows, want %d, %d and %d", tc.states, code, tables, rows, tc.code, tc.tables, tc.rows)
 		}
 	}
 }

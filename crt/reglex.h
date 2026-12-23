@@ -210,13 +210,21 @@ typedef struct rx_onerun {
    to begin in by the class of the character before the position, and its
    last for none. win is the rule a state settles on, -1 for none, or -2
    while it reads on. named, when not NULL, is the rule rx_dfa_run gives,
-   and then flags holds rt's Accept, Exact and Past for each state and
-   rx_dfa_run_end follows a rule's whole match. Row s is the template that
-   starts at dense[tmpl[s]], a state for each class. Where the template
-   holds RX_LISTED, the row has the class among keys[off[s]..off[s+1]) and
-   its state in next. loop[s], when not -1, is the index in loops of the
-   ASCII characters after which s stays s. */
-enum { RX_ACCEPT = 1, RX_EXACT = 2, RX_PAST = 4, RX_NOTES = 8 };
+   and then rx_dfa_run_end follows a rule's whole match. loop[s], when not
+   -1, is the index in loops of the ASCII characters after which s stays s.
+   flags holds rt's Accept, Exact and Past for each state, RX_NOTES,
+   RX_SETTLED where win is not -2, RX_LOOPS where loop is not -1 and
+   RX_NAMED where rx_dfa_run stops.
+
+   The states after a state come in one of two forms. In tables row s is the
+   template that starts at dense[tmpl[s]], a state for each class. Where the
+   template holds RX_LISTED, the row has the class among
+   keys[off[s]..off[s+1]) and its state in next. In rows, which take about
+   twice the room and one load less a step, each state that reads on has
+   nclasses cells and then itself. A cell has the flags of the state it leads
+   to in the low byte, and above them where that state's row starts or, when
+   it is settled, the state. rowed then has a cell for each of start. */
+enum { RX_ACCEPT = 1, RX_EXACT = 2, RX_PAST = 4, RX_NOTES = 8, RX_SETTLED = 16, RX_LOOPS = 32, RX_NAMED = 64 };
 #define RX_LISTED 0xffff
 
 struct rx_dfa;
@@ -282,6 +290,8 @@ typedef struct rx_dfa {
 	/* near[c >> 7], for c below 65,536, is how many pairs start before the
 	   block of 128 characters that holds c. NULL where there are few. */
 	const uint16_t *near;
+	const uint32_t *rows, *rowed; /* NULL in tables */
+	int32_t nclasses;
 } rx_dfa;
 
 /* rx_dfa_wide gives the class of character c past ASCII. */
@@ -290,11 +300,6 @@ uint16_t rx_dfa_wide(const rx_dfa *d, int32_t c);
 /* rx_dfa_class gives the class of character c. */
 static inline uint16_t rx_dfa_class(const rx_dfa *d, int32_t c) {
 	return RX_LIKELY((uint32_t)c < 128) ? d->ascii[c] : rx_dfa_wide(d, c);
-}
-
-/* rx_dfa_start gives the state the automaton begins in at pos. */
-static inline int32_t rx_dfa_start(const rx_dfa *d, const int32_t *t, int32_t pos) {
-	return pos == 0 ? d->start[d->nstart - 1] : d->start[rx_dfa_class(d, t[pos - 1])];
 }
 
 /* rx_dfa_run gives the first rule that may match in t at pos, or -1. */

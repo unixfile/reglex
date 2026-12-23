@@ -582,16 +582,43 @@ static inline uint16_t dfa_class(const rx_dfa *d, const int32_t *t, int32_t n, i
 	return pos < n ? rx_dfa_class(d, t[pos]) : d->end;
 }
 
-static inline int32_t dfa_start(const rx_dfa *d, const int32_t *t, int32_t pos) { return rx_dfa_start(d, t, pos); }
+/* A place in an automaton in tables or rows: the flags of its state, in the
+   low byte of f, and the state. In rows s is where the row of the state
+   starts, unless the state is settled. rows is a constant to the functions
+   below, and INLINED has gcc compile each caller for one form. */
+typedef struct place {
+	uint32_t s, f;
+} place;
 
-static inline int32_t dfa_step(const rx_dfa *d, int32_t s, uint16_t c) {
+#ifdef __GNUC__
+#define INLINED static inline __attribute__((always_inline))
+#else
+#define INLINED static inline
+#endif
+
+INLINED place dfa_place(const rx_dfa *d, uint32_t s) { return (place){s, d->flags[s]}; }
+
+INLINED place dfa_cell(uint32_t cell) { return (place){cell >> 8, cell}; }
+
+INLINED place dfa_first(const rx_dfa *d, const int32_t *t, int32_t pos, int rows) {
+	int32_t i = pos == 0 ? d->nstart - 1 : rx_dfa_class(d, t[pos - 1]);
+	return rows ? dfa_cell(d->rowed[i]) : dfa_place(d, d->start[i]);
+}
+
+INLINED place dfa_next(const rx_dfa *d, uint32_t s, uint16_t c, int rows) {
+	if (rows)
+		return dfa_cell(d->rows[s + c]);
 	uint16_t to = d->dense[d->tmpl[s] + c];
 	if (to != RX_LISTED)
-		return to;
+		return dfa_place(d, to);
 	uint32_t i = d->off[s];
 	while (d->keys[i] != c)
 		i++;
-	return d->next[i];
+	return dfa_place(d, d->next[i]);
+}
+
+INLINED uint32_t dfa_state(const rx_dfa *d, place p, int rows) {
+	return rows && !(p.f & RX_SETTLED) ? d->rows[p.s + d->nclasses] : p.s;
 }
 
 uint16_t rx_dfa_wide(const rx_dfa *d, int32_t c) {
@@ -610,40 +637,14 @@ uint16_t rx_dfa_wide(const rx_dfa *d, int32_t c) {
 	return d->other;
 }
 
-int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos) {
-	const int16_t *win = d->named ? d->named : d->win;
-	int32_t s = dfa_start(d, t, pos);
-	for (;;) {
-		if (win[s] != -2)
-			return win[s];
-		s = dfa_step(d, s, dfa_class(d, t, n, pos));
-		pos++;
-	}
+INLINED int32_t run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int rows) {
+	place p = dfa_first(d, t, pos, rows);
+	for (; !(p.f & RX_NAMED); pos++)
+		p = dfa_next(d, p.s, dfa_class(d, t, n, pos), rows);
+	return (d->named ? d->named : d->win)[dfa_state(d, p, rows)];
 }
 
-rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g) {
-	int32_t s = dfa_start(d, t, pos), end = -1, at = pos;
-	(void)g;
-	for (;;) {
-		if (d->win[s] != -2) {
-			uint8_t f = d->flags[s];
-			return rx_hit_of(d->win[s], !(f & RX_EXACT) ? -1 : f & RX_PAST ? pos : end, at);
-		}
-		if (d->loop[s] >= 0) {
-			/* Stay in s over a run of its characters, as a matcher's
-			   loop does. */
-			int32_t from = pos;
-			pos = rx_span_end(&d->loops[d->loop[s]], t, pos, n);
-			if (pos > from && (d->flags[s] & RX_ACCEPT))
-				end = pos - 1;
-		}
-		s = dfa_step(d, s, dfa_class(d, t, n, pos));
-		if (d->flags[s] & RX_ACCEPT)
-			end = pos;
-		if (pos < n)
-			pos++;
-	}
-}
+int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos) { return d->rows ? run(d, t, n, pos, 1) : run(d, t, n, pos, 0); }
 
 /* note sets the slots of the list l to pos and gives where the next list
    is. */
@@ -653,41 +654,63 @@ static inline const uint8_t *note(const uint8_t *l, int32_t *e, int32_t pos) {
 	return l;
 }
 
-rx_hit rx_dfa_run_groups(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g) {
+/* run_end is rx_dfa_run_end, and with groups rx_dfa_run_groups. Most states
+   on the way through a long word have no flag, so they cost one test. */
+INLINED rx_hit run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g, int groups, int rows) {
 	int32_t e[RX_MAX_SLOTS];
-	int32_t s = dfa_start(d, t, pos), end = -1, at = pos;
-	note(d->noted, e, -1);
+	int32_t end = -1, at = pos;
+	place p = dfa_first(d, t, pos, rows);
+	if (groups)
+		note(d->noted, e, -1);
 	for (;;) {
-		if (d->win[s] != -2) {
-			int32_t w = d->win[s];
-			uint8_t f = d->flags[s];
-			if (!(f & RX_EXACT))
+		if (p.f & RX_SETTLED) {
+			int32_t w = d->win[p.s];
+			if (!(p.f & RX_EXACT))
 				return rx_hit_of(w, -1, at);
-			if (f & RX_NOTES)
-				note(d->noted + d->notes[s] + 1 + d->noted[d->notes[s]], e, pos);
-			end = d->give(g, w, at, f & RX_PAST ? pos : end, e);
-			if (g->r->trouble)
-				return rx_hit_of(-1, -1, at);
+			if (p.f & RX_PAST)
+				end = pos;
+			if (groups) {
+				if (p.f & RX_NOTES) {
+					const uint8_t *l = d->noted + d->notes[p.s];
+					note(l + 1 + *l, e, pos);
+				}
+				end = d->give(g, w, at, end, e);
+				if (g->r->trouble)
+					return rx_hit_of(-1, -1, at);
+			}
 			return rx_hit_of(w, end, at);
 		}
-		if (d->loop[s] >= 0) {
+		if (p.f & RX_LOOPS) {
+			/* Stay in the state over a run of its characters, as a
+			   matcher's loop does. */
+			uint32_t s = dfa_state(d, p, rows);
 			int32_t from = pos;
 			pos = rx_span_end(&d->loops[d->loop[s]], t, pos, n);
 			if (pos > from) {
-				if (d->flags[s] & RX_ACCEPT)
+				if (p.f & RX_ACCEPT)
 					end = pos - 1;
-				if (d->flags[s] & RX_NOTES)
+				if (groups && p.f & RX_NOTES)
 					note(d->noted + d->notes[s], e, pos - 1);
 			}
 		}
-		s = dfa_step(d, s, dfa_class(d, t, n, pos));
-		if (d->flags[s] & RX_ACCEPT)
-			end = pos;
-		if (d->flags[s] & RX_NOTES)
-			note(d->noted + d->notes[s], e, pos);
-		if (pos < n)
-			pos++;
+		do {
+			p = dfa_next(d, p.s, dfa_class(d, t, n, pos), rows);
+			if (p.f & RX_ACCEPT)
+				end = pos;
+			if (groups && p.f & RX_NOTES)
+				note(d->noted + d->notes[dfa_state(d, p, rows)], e, pos);
+			if (pos < n)
+				pos++;
+		} while (!(p.f & (RX_ACCEPT | RX_EXACT | RX_PAST | RX_NOTES | RX_SETTLED | RX_LOOPS)));
 	}
+}
+
+rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g) {
+	return d->rows ? run_end(d, t, n, pos, g, 0, 1) : run_end(d, t, n, pos, g, 0, 0);
+}
+
+rx_hit rx_dfa_run_groups(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g) {
+	return d->rows ? run_end(d, t, n, pos, g, 1, 1) : run_end(d, t, n, pos, g, 1, 0);
 }
 
 /* onerun gives where the run of rule i of st that starts at pos ends,
