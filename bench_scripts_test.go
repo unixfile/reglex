@@ -1,0 +1,217 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// TestBenchUsageIsDocopt checks the help of the scripts in bench as
+// TestUsageIsDocopt does reglex's.
+func TestBenchUsageIsDocopt(t *testing.T) {
+	uv, err := exec.LookPath("uv")
+	if err != nil {
+		t.Skip("uv is not installed")
+	}
+	for script, lines := range map[string]string{
+		"run.sh":     "corpus out\n--rounds=1 --lang=C --lang=C++ --collector-off -- corpus out\n--rev HEAD --base=a --busy=5 --cpus=0-7 corpus out\n-h\n-V\n",
+		"compare.sh": "old new corpus out\n--rounds 1 --lang=C --collector-off old new corpus out\n-h\n-V\n",
+		"check.sh":   "corpus out\n--rev=HEAD -- corpus out\n-h\n-V\n",
+		"table.py":   "\n--against=old\n-h\n-V\n",
+	} {
+		help, err := exec.Command("bench/"+script, "-h").Output()
+		if err != nil {
+			t.Fatalf("%s -h: %v", script, err)
+		}
+		path := filepath.Join(t.TempDir(), "usage")
+		if err := os.WriteFile(path, bytes.ReplaceAll(help, []byte(" < RECORD"), nil), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(uv, "run", "--quiet", "--script", "testdata/docopt-check.py", path)
+		cmd.Stdin = strings.NewReader(lines)
+		out, err := cmd.CombinedOutput()
+		var ee *exec.ExitError
+		switch {
+		case err == nil:
+		case errors.As(err, &ee) && ee.ExitCode() == 22:
+			t.Errorf("%s: docopt-ng:\n%s", script, out)
+		default:
+			t.Skipf("uv could not run docopt-ng: %v\n%s", err, out)
+		}
+	}
+}
+
+// TestBenchArguments checks that the scripts in bench refuse bad arguments
+// before they write anything.
+func TestBenchArguments(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out")
+	for _, c := range []struct {
+		args string
+		code int
+		says string
+	}{
+		{"run.sh", 22, "want CORPUS and OUT"},
+		{"run.sh --colour c " + out, 22, "unknown flag: --colour"},
+		{"run.sh --rounds=0 c " + out, 22, "not a number of rounds: 0"},
+		{"run.sh --rounds", 22, "missing value: --rounds"},
+		{"run.sh --busy=x c " + out, 22, "not a percentage: x"},
+		{"run.sh c " + t.TempDir(), 17, "exists"},
+		{"compare.sh a b c", 22, "want OLD, NEW, CORPUS and OUT"},
+		{"compare.sh --rev=x a b c " + out, 22, "unknown flag: --rev=x"},
+		{"check.sh c", 22, "want CORPUS and OUT"},
+		{"check.sh --rev", 22, "missing value: --rev"},
+		{"check.sh c " + t.TempDir(), 17, "exists"},
+	} {
+		w := strings.Fields(c.args)
+		msg, err := exec.Command("bench/"+w[0], w[1:]...).CombinedOutput()
+		var ee *exec.ExitError
+		if !errors.As(err, &ee) || ee.ExitCode() != c.code || !strings.Contains(string(msg), c.says) {
+			t.Errorf("%s: %v, want E%d with %q\n%s", c.args, err, c.code, c.says, msg)
+		}
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Errorf("a refused run made %s", out)
+	}
+}
+
+// tablePy runs bench/table.py on a record and gives its output and exit
+// code.
+func tablePy(t *testing.T, record string, args ...string) (string, int) {
+	t.Helper()
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("python3 is not installed")
+	}
+	cmd := exec.Command(py, append([]string{"-I", "bench/table.py"}, args...)...)
+	cmd.Stdin = strings.NewReader(record)
+	out, err := cmd.CombinedOutput()
+	var ee *exec.ExitError
+	if err != nil && !errors.As(err, &ee) {
+		t.Fatal(err)
+	}
+	return string(out), cmd.ProcessState.ExitCode()
+}
+
+const benchRecord = `kind: benchmark
+command: bench/run.sh c o
+commit: 0123456789
+date: 2026-12-23T00:00:00Z
+go: go1.27.1
+cc: cc 14
+kernel: Linux 6
+chroma: v3.1.1
+regexp2: v2.10.1
+cpu_model: A CPU
+rounds: 1
+round: 1
+build: new
+collector: on
+BenchmarkCorpus/lang=C/lexer=chroma-8   5   1000 bytes   10.0 cycles/B   2.0 files   50 misses/kB   400 ns/B
+BenchmarkCorpus/lang=C/lexer=gen-8      5   1000 bytes   10.0 cycles/B   2.0 files   50 misses/kB   10.0 ns/B
+BenchmarkCorpus/lang=C/lexer=spans-8    5   1000 bytes   10.0 cycles/B   2.0 files   50 misses/kB   5.0 ns/B
+BenchmarkCorpus/lang=C/lexer=c          5   1000 bytes   10.0 cycles/B   2.0 files   50 misses/kB   4.0 ns/B
+seconds: 60
+result: ok
+`
+
+const checkRecord = `kind: checks
+command: bench/check.sh c o
+commit: 0123456789
+date: 2026-12-23T00:00:00Z
+go: go1.27.1
+cc: cc 14
+kernel: Linux 6
+chroma: v3.1.1
+regexp2: v2.10.1
+cpu_model: A CPU
+side: C
+run: suite
+TestCross.comparisons: 233280
+TestCross.bytes: 250000000
+TestCross.differ: 0
+TestCross.left_out: 1
+TestCross.left_out.0: luau on x: chroma gives up
+tests.passed: 50
+tests.failed: 
+tests.skipped: TestCorpus
+seconds: 60
+result: ok
+`
+
+// TestBenchTable checks what bench/table.py takes for the same result.
+func TestBenchTable(t *testing.T) {
+	dir := t.TempDir()
+	for _, c := range []struct {
+		name, old, from, to string
+		code                int
+		says                string
+	}{
+		{"same speed", benchRecord, "", "", 0, "Go: a median 40.0 recorded, 40.0 now, +0.0%"},
+		{"within 3%", benchRecord, "400 ns/B", "409 ns/B", 0, "same"},
+		{"slower by 5%", benchRecord, "10.0 ns/B", "10.5 ns/B", 34, "differs"},
+		{"another CPU", benchRecord, "cpu_model: A CPU", "cpu_model: B CPU", 0, "not judged"},
+		{"other files", benchRecord, "1000 bytes", "1001 bytes", 22, "different languages or files"},
+		{"a round missing", benchRecord, "rounds: 1", "rounds: 2", 22, "[1] rounds of 2"},
+		{"failed run", benchRecord, "result: ok", "result: failed: build", 5, "failed: build"},
+		{"killed run", benchRecord, "result: ok", "", 5, "did not end"},
+		{"same counts", checkRecord, "", "", 0, "3 counts, 0 differ"},
+		{"a text differs", checkRecord, "differ: 0", "differ: 1", 34, "TestCross.differ: 0 recorded, 1 now"},
+		{"a text more left out", checkRecord, "left_out: 1", "left_out: 2", 0, "0 differ"},
+		{"a check missing", checkRecord, "TestCross.bytes: 250000000\n", "", 34, "250000000 recorded, None now"},
+		{"no record", benchRecord, "kind: benchmark", "", 22, "no record"},
+	} {
+		path := filepath.Join(dir, "old")
+		if err := os.WriteFile(path, []byte(c.old), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, code := tablePy(t, strings.ReplaceAll(c.old, c.from, c.to), "--against="+path)
+		if c.from == "" {
+			out, code = tablePy(t, c.old, "--against="+path)
+		}
+		if code != c.code || !strings.Contains(out, c.says) {
+			t.Errorf("%s: exit %d, want %d with %q\n%s", c.name, code, c.code, c.says, out)
+		}
+	}
+}
+
+// TestDocTables checks that the docs show the tables bench/table.py makes
+// of the recorded results.
+func TestDocTables(t *testing.T) {
+	for record, doc := range map[string]string{
+		"bench/results/bench.txt":  "doc/bench.md",
+		"bench/results/checks.txt": "doc/checks.md",
+	} {
+		r, err := os.ReadFile(record)
+		if errors.Is(err, os.ErrNotExist) {
+			t.Skipf("no %s", record)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := os.ReadFile(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, code := tablePy(t, string(r))
+		if code != 0 {
+			t.Fatalf("%s: exit %d\n%s", record, code, out)
+		}
+		n := 0
+		for line := range strings.Lines(out) {
+			if !strings.HasPrefix(line, "| ") {
+				continue
+			}
+			n++
+			if !strings.Contains(string(d), line) {
+				t.Errorf("%s lacks a line of %s: %s", doc, record, line)
+			}
+		}
+		if n < 5 {
+			t.Errorf("%s: only %d lines of tables", record, n)
+		}
+	}
+}

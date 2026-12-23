@@ -1,0 +1,131 @@
+# shellcheck shell=sh
+# lib.sh: what run.sh, compare.sh and check.sh share.
+
+unset CDPATH
+repo=$(cd -- "${0%/*}/.." && pwd)
+record=
+step=
+
+error() {
+	errmsg "$@"
+	exit "$1"
+}
+
+errmsg() {
+	local code="$1"
+	shift
+	printf 'E%s: %s\n' "$code" "$*" >&2
+}
+
+usage_error() {
+	errmsg 22 "$*"
+	usage >&2
+	exit 22
+}
+
+version() {
+	printf 'url=https://github.com/unixfile/reglex\nrev=%s\nversion=%s\n' \
+		"$(git -C "$repo" rev-parse HEAD)" "$(git -C "$repo" describe --tags --always --dirty)"
+}
+
+need() {
+	local cmd=
+	for cmd in "$@"; do
+		command -v "$cmd" >/dev/null || error 2 "$cmd: not found"
+	done
+}
+
+# commit REV: print the hash of the commit REV.
+commit() {
+	git -C "$repo" rev-parse --verify --quiet "$1^{commit}" || error 2 "no commit $1"
+}
+
+# absolute PATH: print PATH as an absolute one.
+absolute() {
+	case $1 in
+	/*) printf '%s\n' "$1" ;;
+	*) printf '%s/%s\n' "$PWD" "$1" ;;
+	esac
+}
+
+# export_rev REV DIR: write the files of the commit REV to the new DIR.
+export_rev() {
+	mkdir -p -- "$2"
+	git -C "$repo" archive --format=tar -o "$2.tar" "$1"
+	tar -xf "$2.tar" -C "$2"
+	rm -- "$2.tar"
+}
+
+# field KEY VALUE: add a line to the record.
+field() {
+	printf '%s: %s\n' "$1" "$2" >>"$record"
+}
+
+# begin KIND REV TREE COMMAND...: start the record with what made it. The
+# home directory is written as ~ and the host is not named.
+begin() {
+	local kind="$1" rev="$2" tree="$3" tool=yes v=
+	shift 3
+	started=$(date +%s)
+	field kind "$kind"
+	field command "$(printf '%s' "$*" | sed "s|$HOME|~|g")"
+	field commit "$rev"
+	[ -z "$(git -C "$repo" status --porcelain -- bench)" ] || tool=no
+	field scripts_committed "$tool"
+	field scripts_commit "$(git -C "$repo" rev-parse HEAD)"
+	field date "$(date -u +%FT%TZ)"
+	field go "$(cd "$tree" && go env GOVERSION)"
+	field cc "$("${CC:-cc}" --version | head -n 1)"
+	field kernel "$(uname -sr)"
+	field machine "$(uname -m)"
+	field chroma "$(module "$tree" github.com/alecthomas/chroma/v3)"
+	field regexp2 "$(module "$tree" github.com/dlclark/regexp2/v2)"
+	field cpu_model "$(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -n 1)"
+	for v in CC CGO_CFLAGS GOAMD64 GODEBUG GOEXPERIMENT GOFLAGS GOGC GOMAXPROCS GOMEMLIMIT GOTOOLCHAIN \
+		REGLEX_CFLAGS REGLEX_CODE_STATES REGLEX_CORPUS_BYTES REGLEX_PARSED; do
+		if printenv "$v" >/dev/null; then
+			field "env.$v" "$(printenv "$v" | sed "s|$HOME|~|g")"
+		fi
+	done
+}
+
+# module TREE PATH: print the version of a module in TREE's go.mod.
+module() {
+	awk -v m="$2" '$1 == m { print $2 }' "$1/go.mod"
+}
+
+# finish: end the record, with the step that failed unless the run came to
+# its end.
+finish() {
+	if [ -z "$record" ] || [ ! -e "$record" ]; then
+		return 0
+	fi
+	field seconds "$(($(date +%s) - started))"
+	if [ -z "$step" ]; then
+		field result ok
+	else
+		field result "failed: $step"
+		errmsg 5 "failed: $step, see ${record%/*}"
+	fi
+}
+
+# on_exit: run finish however the script ends.
+on_exit() {
+	trap finish EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+}
+
+# write_lexers TREE LOG: write every lexer of TREE as Go and as C into it,
+# both at the same time.
+write_lexers() {
+	local tree="$1" log="$2" go_pid='' status=0
+	(cd "$tree" && mkdir -p lexers clexers && go test -c -o vm.test .) >>"$log" 2>&1
+	(cd "$tree" && REGLEX_GO=$tree/lexers ./vm.test -test.run '^TestWriteGo$') >"$log.go" 2>&1 &
+	go_pid=$!
+	(cd "$tree" && REGLEX_C=$tree/clexers ./vm.test -test.run '^TestWriteC$' -test.timeout 7200s) >>"$log" 2>&1 || status=$?
+	wait "$go_pid" || status=$?
+	cat -- "$log.go" >>"$log"
+	rm -- "$log.go"
+	return "$status"
+}

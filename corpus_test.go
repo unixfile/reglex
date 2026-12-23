@@ -183,6 +183,7 @@ func TestCorpus(t *testing.T) {
 	for _, p := range pairs {
 		texts, bad := corpusTexts(t, dir, files[p], func(s []sample) bool { return len(s) == limit })
 		notText += bad
+		checkCorpusSum(t, fmt.Sprintf("files=%d", limit), p.file, texts)
 		for _, s := range texts {
 			jobs = append(jobs, job{p, s})
 		}
@@ -192,5 +193,18 @@ func TestCorpus(t *testing.T) {
 	}
 	t.Logf("%d of %d languages have files; %d files over %d bytes and %d not UTF-8 left out; none for %v",
 		len(pairs)-len(none), len(pairs), large, corpusMaxBytes, notText, none)
+	record(t, "files_of_a_language", limit)
+	record(t, "languages", len(pairs)-len(none))
+	record(t, "no_files", strings.Join(none, " "))
+	noSample := 0
+	for _, p := range pairs {
+		if p.texts == nil && len(files[p]) > 0 {
+			noSample++
+		}
+	}
+	record(t, "languages_without_a_sample", noSample)
+	if t.Failed() {
+		return
+	}
 	compareAll(t, jobs)
 }

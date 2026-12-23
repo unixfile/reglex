@@ -1,0 +1,340 @@
+#!/usr/bin/env python3
+"""Make the tables of the docs from a record, or compare two records.
+
+Usage:
+  table.py [--against=FILE] < RECORD
+  table.py -h | --help
+  table.py -V | --version
+
+Reads a record.txt of bench/run.sh, bench/compare.sh or bench/check.sh on
+stdin and prints its tables in Markdown. With --against, it compares the
+record with the one in FILE, eg bench/results/bench.txt, and exits 34 when
+they differ: a benchmark's speed as a multiple of chroma's by over 3% at
+the median of the languages or 10% for one, or a check's count at all. The
+texts left out do not count, since chroma gives up by the clock. Speeds on
+another CPU model are shown and not judged.
+
+Options:
+  --against=FILE  Compare the record on stdin with the one in FILE.
+  -h --help       Show this screen.
+  -V --version    Show the commit of reglex this script belongs to.
+"""
+import collections
+import os
+import re
+import statistics
+import subprocess
+import sys
+
+MEDIAN_TOLERANCE = 0.03
+LANGUAGE_TOLERANCE = 0.10
+
+SIDES = {"gen": "Go", "spans": "Go, spans", "c": "C"}
+CHECKS = {
+    "TestSamples": "each language on its own samples",
+    "TestCross": "each language on every language's samples",
+    "TestGenerated": "each language on texts generated from its own rules",
+    "TestRules": "each rule at each position of a text, with the groups it captures",
+    "TestCorpus": "files of real projects",
+}
+
+
+class Trouble(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+class Record:
+    """A record: its fields, and what its runs gave by build, collector,
+    language, side and unit, or by side, run and key."""
+
+    def __init__(self, lines, name):
+        self.name = name
+        self.fields = {}
+        self.times = collections.defaultdict(list)
+        self.texts = collections.defaultdict(set)
+        self.counts = collections.defaultdict(dict)
+        self.warnings = []
+        now = {}
+        for line in lines:
+            m = re.match(r"BenchmarkCorpus/lang=(\S+)/lexer=(\w+?)(?:-\d+)?\s+\d+\s(.*)", line)
+            if m:
+                lang, side, rest = m.groups()
+                v = {u: float(x) for x, u in re.findall(r"([\d.e+-]+) (ns/B|cycles/B|misses/kB|bytes|files)", rest)}
+                self.texts[lang].add((int(v.pop("bytes")), int(v.pop("files"))))
+                for unit, x in v.items():
+                    self.times[now["build"], now["collector"], lang, side, unit].append(x)
+                continue
+            m = re.match(r"([A-Za-z_][\w.]*): ?(.*)", line)
+            if not m:
+                continue
+            key, value = m.groups()
+            if key in ("round", "build", "collector", "side", "run"):
+                now[key] = value
+            elif "side" in now and re.match(r"(Test\w+|tests)\.", key):
+                self.counts[now["side"], now["run"]][key] = value
+            else:
+                self.fields[key] = value
+        kind = self.fields.get("kind")
+        if kind not in ("benchmark", "checks"):
+            raise Trouble(22, f"{name} is no record")
+        self.kind = kind
+        if self.fields.get("result") != "ok":
+            raise Trouble(5, f"{name} is of a run that {self.fields.get('result', 'did not end')}")
+        if kind == "benchmark":
+            self.check_times()
+
+    def check_times(self):
+        if not self.times:
+            raise Trouble(22, f"{self.name} has no times")
+        for lang, texts in self.texts.items():
+            if len(texts) != 1:
+                raise Trouble(22, f"{self.name}: {lang} was timed on different files")
+        rounds = int(self.fields["rounds"])
+        have = {len(v) for v in self.times.values()}
+        if have != {rounds}:
+            raise Trouble(22, f"{self.name}: {sorted(have)} rounds of {rounds}")
+        for build, collector in {k[:2] for k in self.times}:
+            sides = {k[3] for k in self.times if k[:2] == (build, collector)}
+            for lang in self.langs():
+                for side in sides:
+                    if (build, collector, lang, side, "ns/B") not in self.times:
+                        raise Trouble(22, f"{self.name}: no time of {lang}, {side}")
+
+    def langs(self):
+        return sorted(self.texts, key=str.lower)
+
+    def has(self, build, collector, side, unit="ns/B"):
+        return all((build, collector, x, side, unit) in self.times for x in self.texts)
+
+    def median(self, lang, side, unit="ns/B", build="new", collector="on"):
+        return statistics.median(self.times[build, collector, lang, side, unit])
+
+    def over(self, side, unit="ns/B", collector="on"):
+        """How many times faster than chroma a side is, by language."""
+        return {x: self.median(x, "chroma", unit, collector=collector) / self.median(x, side, unit, collector=collector)
+                for x in self.langs()}
+
+    def spread(self, side, unit="ns/B", build="new", collector="on"):
+        return statistics.median((max(v) - min(v)) / statistics.median(v)
+                                 for (b, g, _, s, u), v in self.times.items()
+                                 if (b, g, s, u) == (build, collector, side, unit))
+
+
+def num(x):
+    """x with three digits, and without decimals from 100 up."""
+    return f"{x:,.0f}" if x >= 99.95 else f"{x:.1f}" if x >= 9.995 else f"{x:.2f}"
+
+
+def table(head, rows):
+    print("| " + " | ".join(head) + " |")
+    print("|" + "---|" * len(head))
+    for r in rows:
+        print("| " + " | ".join(r) + " |")
+    print()
+
+
+def spans_of(values):
+    """The median of a dict's values, with its least and most."""
+    least, most = min(values, key=values.get), max(values, key=values.get)
+    return statistics.median(values.values()), f"{num(values[least])} for {least}", f"{num(values[most])} for {most}"
+
+
+def made(r):
+    f = r.fields
+    print(f"reglex {f['commit'][:7]}, chroma {f['chroma']}, regexp2 {f['regexp2']}, {f['date'][:10]}, {f['cpu_model']}, "
+          f"{f['go']}, {f['cc']}, {f['kernel']}")
+    print(f"`{f['command']}`, {int(f['seconds']) / 60:.0f} min\n")
+
+
+def times(r):
+    made(r)
+    misses = r.has("new", "on", "c", "misses/kB")
+    head = ["Language", "kB", "chroma, ns/B", "Go", "Go, spans", "C"]
+    if misses:
+        head += ["chroma, misses/kB", "Go", "C"]
+    rows = []
+    go, c = r.over("gen"), r.over("c")
+    for x in r.langs():
+        ((size, _),) = r.texts[x]
+        row = [x, f"{size / 1000:,.0f}"] + [num(r.median(x, s)) for s in ("chroma", "gen", "spans", "c")]
+        if misses:
+            row += [num(r.median(x, s, "misses/kB")) for s in ("chroma", "gen", "c")]
+        rows.append(row + [f"{go[x]:.0f}", f"{c[x]:.0f}"])
+    table(head + ["chroma over Go", "chroma over C"], rows)
+    for side, name in SIDES.items():
+        median, least, most = spans_of(r.over(side))
+        print(f"{name}: a median {median:.1f} times faster than chroma, from {least} to {most}")
+    print(f"Go, spans over Go: a median {statistics.median(r.median(x, 'spans') / r.median(x, 'gen') for x in r.langs()):.2f} of the time")
+    print("Median spread of a time's rounds: " + ", ".join(
+        f"{100 * r.spread(s):.1f}% for {n}" for s, n in {"chroma": "chroma", **SIDES}.items()) + "\n")
+    if r.has("new", "off", "c", "cycles/B"):
+        collector(r)
+
+
+def collector(r):
+    unit = "cycles/B"
+    go, c = r.over("gen", unit, "off"), r.over("c", unit, "off")
+    rows = []
+    for x in r.langs():
+        rows.append([x] + [num(r.median(x, s, unit, collector=g)) for g in ("on", "off") for s in ("chroma", "gen", "c")]
+                    + [f"{go[x]:.0f}", f"{c[x]:.0f}"])
+    table(["Language", "chroma, cycles/B", "Go", "C", "chroma, no collector", "Go", "C", "chroma over Go", "chroma over C"], rows)
+    mid = statistics.median
+    for g in ("on", "off"):
+        print(f"Collector {g}: a median " + ", ".join(
+            f"{mid(r.over(s, unit, g).values()):.1f} times fewer cycles than chroma for {n}" for s, n in SIDES.items()))
+        print(f"Collector {g}: a median " + ", ".join(
+            f"{mid(r.median(x, s, unit, collector=g) for x in r.langs()):.1f} cycles/B and "
+            f"{num(mid(r.median(x, s, collector=g) for x in r.langs()))} ns/B for {n}"
+            for s, n in {"chroma": "chroma", **SIDES}.items()))
+        print(f"Collector {g}: median spread of the cycles " + ", ".join(
+            f"{100 * r.spread(s, unit, collector=g):.1f}% for {n}" for s, n in {"chroma": "chroma", **SIDES}.items()))
+    print()
+
+
+def steps(r):
+    """The time of the new build over the base's."""
+    made(r)
+    sides = [s for s in SIDES if r.has("base", "on", s)]
+    over = {s: {x: r.median(x, s) / r.median(x, s, build="base") for x in r.langs()} for s in sides}
+    table(["Language"] + [SIDES[s] for s in sides], [[x] + [f"{over[s][x]:.3f}" for s in sides] for x in r.langs()])
+    print(f"{r.fields['commit'][:7]} over {r.fields['base'][:7]}:")
+    for s in sides:
+        v = over[s]
+        least, most = min(v, key=v.get), max(v, key=v.get)
+        print(f"{SIDES[s]}: a median {statistics.median(v.values()):.3f} of the time, from {v[least]:.3f} for {least} "
+              f"to {v[most]:.3f} for {most}, median spread {100 * r.spread(s):.1f}%")
+
+
+def checks(r):
+    made(r)
+    rows = []
+    left = []
+    for (side, run), c in r.counts.items():
+        for test, what in CHECKS.items():
+            if test + ".comparisons" not in c:
+                continue
+            if test == "TestCorpus":
+                what += f", at most {c['TestCorpus.files_of_a_language']} of a language"
+            size = int(c.get(test + ".bytes", 0))
+            rows.append([what, side, f"{int(c[test + '.comparisons']):,}", f"{size / 1e6:,.0f} MB" if size >= 5e5 else "",
+                         c[test + ".differ"], c.get(test + ".left_out", "0")])
+            for k, v in c.items():
+                if k.startswith(test + ".left_out."):
+                    left.append(f"{side}, {test}: {v}")
+    table(["Check", "Side", "Comparisons", "Text", "Differ", "Left out"], sorted(rows, key=lambda x: list(CHECKS.values()).index(x[0].split(", at most")[0])))
+    for (side, run), c in r.counts.items():
+        print(f"{side}, {run}: {c['tests.passed']} tests passed; skipped: {c['tests.skipped'] or 'none'}")
+        for key in ("TestSamples.languages", "TestSamples.languages_without_a_sample", "TestSamples.rules", "TestSamples.instructions",
+                    "TestCorpus.languages", "TestCorpus.languages_without_a_sample"):
+            if key in c:
+                print(f"  {key.split('.')[1].replace('_', ' ')}: {int(c[key]):,}")
+    if left:
+        print("\nLeft out:")
+        for x in left:
+            print("  " + x)
+
+
+def against(r, old):
+    """Compare r with the record old. Gives whether they agree."""
+    if r.kind != old.kind:
+        raise Trouble(22, f"{r.name} is of kind {r.kind}, {old.name} of {old.kind}")
+    for key in ("commit", "chroma", "go", "cc", "cpu_model"):
+        print(f"{key}: {old.fields[key]} recorded, {r.fields[key]} now")
+    print()
+    return (same_counts if r.kind == "checks" else same_times)(r, old)
+
+
+def same_counts(r, old):
+    bad = 0
+    n = 0
+    loose = re.compile(r".*\.(left_out(\.\d+)?|rules_out_of_\w+)|tests\..*")
+    for run in {**old.counts, **r.counts}:
+        a, b = old.counts.get(run, {}), r.counts.get(run, {})
+        for key in {**a, **b}:
+            if loose.fullmatch(key):
+                continue
+            n += 1
+            if a.get(key) != b.get(key):
+                bad += 1
+                print(f"differs: {run[0]}, {run[1]}, {key}: {a.get(key)} recorded, {b.get(key)} now")
+    if n == 0:
+        raise Trouble(22, "the records hold no counts")
+    print(f"{n} counts, {bad} differ")
+    return bad == 0
+
+
+def same_times(r, old):
+    if r.texts != old.texts:
+        raise Trouble(22, "the records time different languages or files")
+    ok = True
+    rows = []
+    change = {s: {} for s in SIDES}
+    for s in SIDES:
+        a, b = old.over(s), r.over(s)
+        change[s] = {x: b[x] / a[x] - 1 for x in r.langs()}
+    for x in r.langs():
+        rows.append([x] + [f"{old.over(s)[x]:.1f} to {r.over(s)[x]:.1f}, {100 * change[s][x]:+.1f}%" for s in SIDES])
+    table(["Times faster than chroma"] + list(SIDES.values()), rows)
+    for s, name in SIDES.items():
+        a, b = (statistics.median(q.over(s).values()) for q in (old, r))
+        worst = max(change[s], key=lambda x: abs(change[s][x]))
+        inside = abs(b / a - 1) <= MEDIAN_TOLERANCE and abs(change[s][worst]) <= LANGUAGE_TOLERANCE
+        ok = ok and inside
+        print(f"{name}: a median {a:.1f} recorded, {b:.1f} now, {100 * (b / a - 1):+.1f}%; most {100 * change[s][worst]:+.1f}% for {worst}: "
+              + ("same" if inside else "differs"))
+    if r.fields["cpu_model"] != old.fields["cpu_model"]:
+        print("The CPU models differ, so the speeds are not judged.")
+        return True
+    return ok
+
+
+def main(args):
+    path = None
+    for a in args:
+        if a in ("-h", "--help"):
+            print(__doc__.strip())
+            return 0
+        if a in ("-V", "--version"):
+            at = os.path.dirname(os.path.abspath(__file__))
+            rev, version = (subprocess.run(["git", "-C", at, *c], capture_output=True, text=True, check=True).stdout.strip()
+                            for c in (["rev-parse", "HEAD"], ["describe", "--tags", "--always", "--dirty"]))
+            print(f"url=https://github.com/unixfile/reglex\nrev={rev}\nversion={version}")
+            return 0
+    while args:
+        a = args.pop(0)
+        if a.startswith("--against="):
+            path = a.split("=", 1)[1]
+        elif a == "--against" and args:
+            path = args.pop(0)
+        else:
+            print(f"E22: unknown argument: {a}\n{__doc__.split('Reads')[0].split('.', 1)[1].strip()}", file=sys.stderr)
+            return 22
+    r = Record(sys.stdin, "the record on stdin")
+    if path is None:
+        if r.kind == "checks":
+            checks(r)
+        elif "base" in r.fields:
+            steps(r)
+        else:
+            times(r)
+        return 0
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = Record(f, path)
+    except OSError as e:
+        raise Trouble(e.errno, f"{path}: {e.strerror}") from e
+    return 0 if against(r, old) else 34
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Trouble as e:
+        print(f"E{e.code}: {e}", file=sys.stderr)
+        sys.exit(e.code)
+    except BrokenPipeError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        sys.exit(32)

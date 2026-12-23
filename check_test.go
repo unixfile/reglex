@@ -358,6 +358,7 @@ func compareAll(t *testing.T, jobs []job) {
 	counts := map[string]int{}
 	bytes := 0
 	bad := map[string][]string{}
+	var leftOut []string
 	slowRules := map[string]int{}
 	each(jobs, func(j job) {
 		v, detail, sl := verdict(j.p, j.s.text)
@@ -365,14 +366,30 @@ func compareAll(t *testing.T, jobs []job) {
 		defer mu.Unlock()
 		counts[v]++
 		bytes += len(j.s.text)
-		if v == "differs" {
-			bad[j.p.file] = append(bad[j.p.file], j.s.file+"\n      "+detail)
+		switch v {
+		case "same":
+		case "differs":
+			name := j.s.file
+			if kept := keepText(t, j.p.file, j.s.text); kept != "" {
+				name += ", kept as " + kept
+			}
+			bad[j.p.file] = append(bad[j.p.file], name+"\n      "+detail)
+		default:
+			leftOut = append(leftOut, fmt.Sprintf("%s on %s: %s", j.p.file, j.s.file, v))
 		}
 		for _, s := range sl {
 			slowRules[fmt.Sprintf("%s, state %s, on %s: %s", s.Lexer, s.State, j.s.file, s.Pattern)]++
 		}
 	})
 	t.Logf("%d comparisons, %d bytes: %v", len(jobs), bytes, counts)
+	record(t, "comparisons", len(jobs))
+	record(t, "bytes", bytes)
+	record(t, "differ", counts["differs"])
+	record(t, "left_out", len(leftOut))
+	slices.Sort(leftOut)
+	for i, s := range leftOut {
+		record(t, fmt.Sprintf("left_out.%d", i), s)
+	}
 	for f, b := range bad {
 		slices.Sort(b)
 		t.Errorf("%s differs on %d, eg %s", f, len(b), b[0])
@@ -416,6 +433,8 @@ func TestSamples(t *testing.T) {
 		}
 	}
 	t.Logf("%d languages translated, %d without a sample: %v", len(pairs), len(none), none)
+	record(t, "languages", len(pairs))
+	record(t, "languages_without_a_sample", len(none))
 	kinds := map[op]int{}
 	total := 0
 	seen := map[*rule]bool{}
@@ -432,6 +451,8 @@ func TestSamples(t *testing.T) {
 			}
 		}
 	}
+	record(t, "rules", len(seen))
+	record(t, "instructions", total)
 	t.Logf("%d rules, %d instructions: char %d, split %d, jmp %d, match %d, save %d, group %d, moved %d, look %d, cut %d, same %d, at %d", len(seen), total,
 		kinds[opChar], kinds[opSplit], kinds[opJmp], kinds[opMatch], kinds[opSave], kinds[opCap], kinds[opMoved], kinds[opLook], kinds[opCut], kinds[opSame], kinds[opAt])
 	compareAll(t, jobs)
@@ -531,6 +552,11 @@ func TestRules(t *testing.T) {
 		}
 	})
 	t.Logf("%d rules at %d positions; %d rules ran out of steps, %d out of regexp2's 250 ms", rules, matches, slowMine, slowRef)
+	record(t, "rules", rules)
+	record(t, "comparisons", matches)
+	record(t, "differ", len(bad))
+	record(t, "rules_out_of_steps", slowMine)
+	record(t, "rules_out_of_time_in_chroma", slowRef)
 	n := 0
 	for b := range bad {
 		if n++; n > 25 {

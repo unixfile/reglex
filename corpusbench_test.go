@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -28,6 +29,8 @@ var openCounters func() (counters, error)
 // that the CPU's branch predictor has forgotten it, which it does not on
 // one small file lexed over and over.
 //
+// It fails where the files are not those of testdata/corpus/SUMS.
+//
 // It gives the nanoseconds and the CPU's cycles per byte and the branches
 // it mispredicted per 1,000 bytes. The last two need Linux and a
 // kernel.perf_event_paranoid of at most 2; on a CPU with cores of two
@@ -46,18 +49,18 @@ func BenchmarkCorpus(b *testing.B) {
 	}
 	files, _ := corpusFiles(b, dir, pairs)
 	for _, p := range pairs {
-		size := 0
-		texts, _ := corpusTexts(b, dir, files[p], func(s []sample) bool {
-			size = 0
-			for _, t := range s {
-				size += len(t.text)
-			}
-			return size >= least
-		})
+		texts, size := corpusBytes(b, dir, files[p], least)
 		if len(texts) == 0 {
+			checkCorpusSum(b, fmt.Sprintf("bytes=%d", least), p.file, texts)
 			continue
 		}
-		b.Run("lang="+p.mine.name, func(b *testing.B) { benchCorpus(b, p, byName, texts, size) })
+		b.Run("lang="+p.mine.name, func(b *testing.B) {
+			checkCorpusSum(b, fmt.Sprintf("bytes=%d", least), p.file, texts)
+			if b.Failed() {
+				return
+			}
+			benchCorpus(b, p, byName, texts, size)
+		})
 	}
 }
 
