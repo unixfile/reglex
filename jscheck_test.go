@@ -195,40 +195,86 @@ func (s *jsSide) ask(r *rt.Run, q map[string]any) []chroma.Token {
 	return out
 }
 
-// rule gives a rule that matches in node: at the first match on a text it
-// asks for those at every position.
-func (s *jsSide) rule(state string, i int, ru *rule) *rt.Rule {
-	var mu sync.Mutex
-	var text string
-	var limit int
-	var all map[int]json.RawMessage
-	var bytesAt []int // where in bytes each UTF-16 position is
-	return &rt.Rule{Pattern: ru.pattern, Regs: ru.prog.regs, Groups: ru.prog.groups, Match: func(m *rt.M, pos int) bool {
-		mu.Lock()
-		defer mu.Unlock()
-		if all == nil || text != m.Text || limit != m.Limit {
-			text, limit = m.Text, m.Limit
-			bytesAt = nil
-			var at, from []int
-			for b, r := range text {
-				at, from = append(at, len(bytesAt)), append(from, b)
-				bytesAt = append(bytesAt, b)
-				if r > 0xffff {
-					bytesAt = append(bytesAt, b)
-				}
-			}
-			at, from = append(at, len(bytesAt)), append(from, len(text))
-			bytesAt = append(bytesAt, len(text))
-			a := jsAsk(s.byName, map[string]any{"op": "rule", "lexer": s.p.mine.name, "state": state, "rule": i, "text": text, "at": at, "steps": limit})
-			if a.Trouble != "" {
-				panic(a.Stack)
-			}
-			all = map[int]json.RawMessage{}
-			for k, raw := range a.All {
-				all[from[k]] = raw
-			}
+// jsRun holds what a rule matches on a text: at the first position asked
+// for, and once another is, at all.
+type jsRun struct {
+	rule  *rule
+	text  string
+	limit int
+	sync.Mutex
+	all   map[int]json.RawMessage
+	bytes []int // where in bytes each UTF-16 position is
+}
+
+// jsRuns are the last runs asked for. Checks take one rule through a text at
+// a time on each thread, so a few for each thread are enough.
+var jsRuns struct {
+	sync.Mutex
+	list []*jsRun
+	next int
+}
+
+// jsRunOf gives the run of ru on text, a new one if none is kept.
+func jsRunOf(ru *rule, text string, limit int) *jsRun {
+	jsRuns.Lock()
+	defer jsRuns.Unlock()
+	for _, r := range jsRuns.list {
+		if r.rule == ru && r.limit == limit && r.text == text {
+			return r
 		}
-		raw := all[pos]
+	}
+	r := &jsRun{rule: ru, text: text, limit: limit}
+	if len(jsRuns.list) < 4*runtime.GOMAXPROCS(0) {
+		jsRuns.list = append(jsRuns.list, r)
+	} else {
+		jsRuns.list[jsRuns.next] = r
+		jsRuns.next = (jsRuns.next + 1) % len(jsRuns.list)
+	}
+	return r
+}
+
+// at gives the match of rule i of state at pos. It asks node for that one
+// alone the first time, so that a test can time it, and then for all.
+func (r *jsRun) at(s *jsSide, state string, i, pos int) json.RawMessage {
+	r.Lock()
+	defer r.Unlock()
+	if raw, ok := r.all[pos]; ok {
+		return raw
+	}
+	one := r.all == nil
+	var at, from, bytes []int
+	for b, c := range r.text {
+		at, from = append(at, len(bytes)), append(from, b)
+		bytes = append(bytes, b)
+		if c > 0xffff {
+			bytes = append(bytes, b)
+		}
+	}
+	at, from = append(at, len(bytes)), append(from, len(r.text))
+	bytes = append(bytes, len(r.text))
+	// Set once, since a match that has its answer reads it without the lock.
+	if one {
+		r.bytes = bytes
+	}
+	if k, ok := slices.BinarySearch(from, pos); one && ok {
+		at, from = at[k:k+1], from[k:k+1]
+	}
+	a := jsAsk(s.byName, map[string]any{"op": "rule", "lexer": s.p.mine.name, "state": state, "rule": i, "text": r.text, "at": at, "steps": r.limit})
+	if a.Trouble != "" {
+		panic(a.Stack)
+	}
+	r.all = map[int]json.RawMessage{}
+	for k, raw := range a.All {
+		r.all[from[k]] = raw
+	}
+	return r.all[pos]
+}
+
+// rule gives a rule that matches in node.
+func (s *jsSide) rule(state string, i int, ru *rule) *rt.Rule {
+	return &rt.Rule{Pattern: ru.pattern, Regs: ru.prog.regs, Groups: ru.prog.groups, Match: func(m *rt.M, pos int) bool {
+		r := jsRunOf(ru, m.Text, m.Limit)
+		raw := r.at(s, state, i, pos)
 		if string(raw) == `"slow"` {
 			m.SetSlow()
 			return false
@@ -242,7 +288,7 @@ func (s *jsSide) rule(state string, i int, ru *rule) *rt.Rule {
 		}
 		for k, v := range regs {
 			if v >= 0 {
-				v = bytesAt[v]
+				v = r.bytes[v]
 			}
 			m.Regs[k] = v
 		}
