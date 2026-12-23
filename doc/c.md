@@ -33,7 +33,7 @@ cc -std=c11 -O3 -c OUT/*.c
 
 `--lang=NAME` writes only the lexer of that name, alias or XML file, and may be repeated. The lexers it delegates to or calls by a fixed name are written too, and theirs, eg CSS, HTML, JavaScript and Ruby for ERB. A call to a name no XML file has is reported on stderr, for the host to answer. A name that comes from the text, eg of a code block in Markdown, cannot be known: name the lexers such texts need, or the block is lexed as chroma lexes one of an unknown language.
 
-With `-DRX_SIMD` the runtime tests 16 characters at a time where a loop takes a run of ASCII characters, through the byte shuffle of SSSE3, a feature of x86 CPUs since 2006. It checks the CPU at run time and tests one character at a time where SSSE3 is missing, so one build runs on every x86 CPU. On other CPUs and compilers than gcc and Clang the flag changes nothing. The tokens are the same with it and without.
+`-DRX_SIMD` no longer makes the lexers faster at the median, see "SIMD picked at run time" below. With it the runtime tests 16 characters at a time where a loop takes a run of ASCII characters, through the byte shuffle of SSSE3, a feature of x86 CPUs since 2006. It checks the CPU at run time and tests one character at a time where SSSE3 is missing, so one build runs on every x86 CPU. On other CPUs and compilers than gcc and Clang the flag changes nothing. The tokens are the same with it and without.
 
 A file that does not translate is reported and the rest are written, as with `dump`. So is a file whose C name another file or the runtime already has, eg `rt.xml`; the first in order is written. All 320 take 13 s.
 
@@ -193,5 +193,7 @@ On 4 MB, picked at run time, the least is 0.83 for JSON and the most 1.01 for on
 On the YAML file of `testdata/bench` SIMD is slower, 1.40 times plain. That comes from the repeats: the CPU's branch predictor learns a 12 kB file lexed thousands of times, so the plain build misses 209 of 99,826 branches a run and its branch on every character looks free. On 4 MB of YAML the plain build misses 98 branches per kB and SIMD 59.
 
 The same holds for every lexer timed on `testdata/bench`: its figures are for texts the CPU has learned, and a file read once takes longer.
+
+Since 2404862, on 2026-12-23, the plain scan looks up a byte per character, and `RX_SIMD` gains nothing over it at the median. On the 25 languages of [bench.md](bench.md), in three rounds with a spread of 0.5%, it takes 1.010 of the plain build's time. The least is 0.885 for Makefile and the most 1.170 for MySQL; XML takes 0.992 and JSON 1.102. It still mispredicts 35% fewer branches, but each scan costs a call and what follows waits for its result. The tables above are from before.
 
 An AVX2 scan, 32 characters at a time, is not written. From the lengths of the runs on `testdata/bench` it would save an estimated median 0.3% of cycles, and 3% at most.
