@@ -39,6 +39,7 @@ type step struct {
 	kind  uint8
 	token bool
 	run   bool // the match may go on over the next characters, as runs says
+	whole bool // the rule's emitter gives the match to another lexer
 	typ   chroma.TokenType
 	state int // the state stepPush pushes
 }
@@ -66,12 +67,13 @@ type run struct {
 type crule struct {
 	*Rule
 	moves []cmove
-	emit  int // how the rule gives its tokens: emitNone, emitToken or emitOther
+	emit  int // how the rule gives its tokens: emitNone, emitToken, emitWhole or emitOther
 }
 
 const (
 	emitNone  = iota // no token, eg no emitter or a token of Ignore
 	emitToken        // one token of the match
+	emitWhole        // the tokens another lexer gives for the match
 	emitOther        // as the emitter says
 )
 
@@ -113,6 +115,8 @@ func (l *Lexer) compile() *compiled {
 						cr.emit = emitNone
 					} else if e.Kind == "token" {
 						cr.emit = emitToken
+					} else if e.Kind == "using" || e.Kind == "usingself" {
+						cr.emit = emitWhole
 					}
 					for _, mv := range ru.Moves {
 						m := cmove{state: moveSame, pop: mv.Pop, check: mv.Check}
@@ -167,8 +171,12 @@ func (s *cstate) makeSteps(self int) {
 				a.kind, a.state = stepPush, cr.moves[0].state
 			}
 		}
-		if cr.emit == emitToken {
-			a.token, a.typ = true, cr.Emit.Type
+		// The code gives the tokens of a rule it notes groups or an end for.
+		if s.dfa.Grouped == nil || !s.dfa.Grouped[i] {
+			if cr.emit == emitToken {
+				a.token, a.typ = true, cr.Emit.Type
+			}
+			a.whole = cr.emit == emitWhole
 		}
 		a.run = s.runs != nil && s.runs[i] != nil
 		s.steps = append(s.steps, a)
@@ -212,7 +220,7 @@ func (s *cstate) candidates(c rune) []int {
 // row give the tokens of one match of them all once merged.
 func (s *cstate) makeRuns() {
 	for i, cr := range s.rules {
-		if cr.One == nil || len(cr.moves) > 0 || cr.emit == emitOther {
+		if cr.One == nil || len(cr.moves) > 0 || cr.emit == emitOther || cr.emit == emitWhole {
 			continue
 		}
 		ru := &run{one: cr.One}

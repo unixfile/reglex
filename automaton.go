@@ -67,6 +67,7 @@ type automatonBuilder struct {
 
 	follow []bool     // for each rule, in newWhole
 	looks  []*looksOn // for each rule, in newWhole
+	isSure map[thread]bool
 
 	classes int
 	in      [][]bool // in[set][class]

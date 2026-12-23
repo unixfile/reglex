@@ -36,7 +36,7 @@ func TestFollowable(t *testing.T) {
 		{`\bif\b`, "token", true},
 		{`\d+(?:\.\d+)?`, "token", true},
 		{`(a)(b)`, "bygroups", false},
-		{`[a-z]+`, "using", false},
+		{`[a-z]+`, "using", true},
 		{`(a)\1`, "token", false},
 		{`(?>ab|a)b`, "token", false},
 		{`a$`, "token", false},
@@ -120,7 +120,11 @@ func TestRunEnd(t *testing.T) {
 		{[]string{`a+(?=ab)`}, "aaab", 0, 0, 2, true},
 		// Two ends would wait for their looks at once, so it is named only.
 		{[]string{`[a-z]+(?=[a-z]*\()`, `b`}, "abc(", 0, 0, -1, false},
-		{[]string{`(?=ab|c)`, `a`}, "ax", 0, 0, -1, false},
+		{[]string{`(?=ab+c|d)`, `a`}, "ax", 0, 0, -1, false},
+		// The earlier rule matches for sure where it reads on, so the later
+		// one's end never waits.
+		{[]string{`(?=ab|c)`, `a`}, "ax", 0, 1, 1, true},
+		{[]string{`(?=ab|c)`, `a`}, "ab", 0, 0, 0, true},
 		// A rule the automaton does not follow is named and not exact.
 		{[]string{`(a)\1`, `a`}, "aa", 0, 0, -1, false},
 		{[]string{`(a)\1`, `a`}, "ab", 0, 0, -1, false},
@@ -183,7 +187,8 @@ func TestWholeEnds(t *testing.T) {
 				if r := d.Run(text, pos); w >= 0 && (r < 0 || r > w) {
 					bad = append(bad, fmt.Sprintf("%s at %.30q: RunEnd gives rule %d, Run %d", state, text[pos:], w, r))
 				}
-				if w < 0 || end < 0 {
+				// TestDFACode checks the rules whose end only Code gives.
+				if w < 0 || end < 0 || d.Grouped != nil && d.Grouped[w] {
 					continue
 				}
 				n++

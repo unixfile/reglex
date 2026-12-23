@@ -339,6 +339,23 @@ The spread of the rounds was 2% to 6%. `Spans` gains most on TOML, 0.18 of the c
 
 Spans of 24 bytes, with positions of 64 bits, took 0.64 of the cycles and 0.63 of the time, no better than the list of tokens. So the size counts for more than the pointer. The 32 bits limit a text to 1 GiB.
 
+### Rules that call lexers, optional groups and ends of their own
+
+In Makefile and Docker the matchers took a third of the time, nearly all for rules that hand a part of the line to Bash. The automata now follow a rule whose groups go to other lexers, or that gives its whole match to one, and call those lexers with the parts they found.
+
+Four changes let them follow more rules:
+
+- The slot of a group's edge is set as late as every thread allows, less the characters read since, so fewer threads need two values of a slot at once.
+- An edge that lies a fixed way from the start or the end of the match needs no slot.
+- A group a match may leave out has a slot that says whether it took part.
+- A rule that ends in a look ahead can have a slot for its own end, where the shared one would clash.
+
+Threads that do the same from here on count as one, and a thread behind one that matches for sure is dropped. YAML's rule for comments needed that.
+
+The C's runtime also keeps the memory of its loop at each depth of calls until the run ends, and looks up a called lexer's name once. Makefile and Docker call Bash for each command, and each call took and freed that memory.
+
+This was timed together on the C against fd22357 on 2026-12-23, in one round. The C took 0.945 of the time at the median, 0.475 for Makefile, 0.567 for Docker, 0.812 for HTML and 0.85 to 0.92 for Go, PHP, C, Java, JavaScript and MySQL. The most was 1.014, for Lua. Its program text grew by 2%.
+
 ### Tried and not kept
 
 Each was timed on the C, in three rounds with a median spread of 0.7% to 0.9%, against the code before the automaton went on by itself.

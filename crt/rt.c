@@ -57,8 +57,9 @@ void rx_grow_stack(rx_m *m) { m->stack = grow(m->stack, &m->capstack, sizeof *m-
 
 void rx_grow_trail(rx_m *m) { m->trail = grow(m->trail, &m->captrail, sizeof *m->trail); }
 
+/* m_init readies m for another text. m is all zero or was used before; its
+   bitmaps are clear, as each match leaves them. */
 static void m_init(rx_m *m, const int32_t *text, int32_t n, int64_t limit) {
-	memset(m, 0, sizeof *m);
 	m->text = text, m->n = n, m->limit = limit;
 }
 
@@ -299,7 +300,7 @@ static int32_t prog_run(const rx_inst *code, rx_m *m, int32_t pc, int32_t pos) {
 int rx_prog_match(const rx_inst *code, rx_m *m, int32_t pos) { return prog_run(code, m, 0, pos) >= 0; }
 
 int rx_match(const rx_rule *ru, const int32_t *text, int32_t n, int32_t pos, int64_t limit, int32_t *regs, int *slow) {
-	rx_m m;
+	rx_m m = {0};
 	m_init(&m, text, n, limit);
 	m_reset(&m, ru->regs, pos);
 	int ok = ru->match(&m, pos);
@@ -350,6 +351,36 @@ typedef struct callee {
 	const rx_lexer *l;
 	int32_t host;
 } callee;
+
+/* What the loop works in at one depth of calls: a matcher's state, the
+   stack of states and the groups of a match. */
+typedef struct rx_frame {
+	rx_m m;
+	int32_t *stack;
+	int32_t capstack;
+	view *groups;
+	int32_t capgroups;
+} rx_frame;
+
+/* The lexer that a using emitter calls. */
+typedef struct rx_called {
+	const rx_emitter *e;
+	callee c;
+} rx_called;
+
+#define NCALLED 16 /* a power of two */
+
+static rx_frame *frame_of(rx_run *r, int32_t depth) {
+	while (r->nframes <= depth) {
+		if (r->nframes == r->capframes)
+			r->frames = grow(r->frames, &r->capframes, sizeof *r->frames);
+		rx_frame *f = calloc(1, sizeof *f);
+		if (!f)
+			abort();
+		r->frames[r->nframes++] = f;
+	}
+	return r->frames[depth];
+}
 
 static void tok(rx_toks *v, int32_t type, int32_t buf, int32_t start, int32_t end) {
 	if (v->n == v->cap)
@@ -430,6 +461,24 @@ static int find(rx_run *r, const char *name, callee *c) {
 	return c->l != NULL;
 }
 
+/* find_using gives the lexer that e, a using emitter, calls. It asks for a
+   name once in a run, as long as no other emitter takes its place. */
+static int find_using(rx_run *r, const rx_emitter *e, callee *c) {
+	if (!r->called) {
+		r->called = calloc(NCALLED, sizeof *r->called);
+		if (!r->called)
+			abort();
+	}
+	rx_called *k = &r->called[(uintptr_t)e / sizeof *e % NCALLED];
+	if (k->e != e) {
+		if (!find(r, e->name, c))
+			return 0;
+		k->e = e, k->c = *c;
+	}
+	*c = k->c;
+	return 1;
+}
+
 static void tokens(rx_run *r, const rx_lexer *l, view text, int nested, rx_toks *out);
 
 /* call lexes text with c, as chroma's registry gives a lexer: a text that
@@ -481,23 +530,27 @@ static void emit(rx_run *r, const rx_lexer *l, const rx_emitter *e, const view *
 		return;
 	case RX_USING: {
 		callee c;
-		if (!find(r, e->name, &c)) {
+		if (!find_using(r, e, &c)) {
 			r->trouble = "no such lexer";
 			return;
 		}
-		rx_toks sub = {0};
-		call(r, c, groups[0], 1, &sub);
-		for (int32_t i = 0; i < sub.n; i++) {
-			rx_token t = sub.t[i];
+		int32_t from = out->n;
+		call(r, c, groups[0], 1, out);
+		/* Only a host's lexer gives tokens of Ignore. */
+		if (e->nremap == 0 && c.l)
+			return;
+		int32_t n = from;
+		for (int32_t i = from; i < out->n; i++) {
+			rx_token t = out->t[i];
 			for (int32_t k = 0; k < e->nremap; k++)
 				if (t.type == e->remap[2 * k]) {
 					t.type = e->remap[2 * k + 1];
 					break;
 				}
 			if (t.type != rx_type_ignore)
-				tok(out, t.type, t.buf, t.start, t.end);
+				out->t[n++] = t;
 		}
-		free(sub.t);
+		out->n = n;
 		return;
 	}
 	}
@@ -627,7 +680,7 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		r->trouble = "calls too deep";
 		return;
 	}
-	r->depth++;
+	rx_frame *f = frame_of(r, r->depth++);
 	int32_t n = text.end - text.start;
 	const int32_t *t = text_of(r, text);
 	int32_t end = n;
@@ -640,15 +693,14 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		t = u, n++;
 	}
 	int32_t base = text.start, buf = text.buf;
-	rx_m m;
-	m_init(&m, t, n, r->limit);
-	int32_t *stack = NULL, nstack = 0, capstack = 0;
-	stack = grow(stack, &capstack, sizeof *stack);
+	rx_m *m = &f->m;
+	m_init(m, t, n, r->limit);
+	int32_t *stack = f->stack, nstack = 0, capstack = f->capstack;
+	if (!stack)
+		stack = grow(stack, &capstack, sizeof *stack);
 	stack[nstack++] = first;
-	view *groups = NULL;
-	int32_t capgroups = 0;
 	int32_t pos = 0, last = -1, stuck = 0;
-	const rx_sink sink = {out, buf, base, end};
+	const rx_sink sink = {out, buf, base, end, r, l};
 	while (pos < end && nstack > 0 && !r->trouble) {
 		if (pos != last)
 			last = pos, stuck = 0;
@@ -690,6 +742,13 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 					wend = onerun(st, w, t, n, wend, end);
 				if (s->token)
 					tok(out, s->type, buf, base + pos, base + wend);
+				else if (s->whole) {
+					rx_call(&sink, st->rules[w]->emit, pos, wend);
+					if (r->trouble) {
+						stepped = 1;
+						break;
+					}
+				}
 				pos = wend;
 				if (s->kind != RX_STEP_STAY) {
 					if (s->kind == RX_STEP_POP) {
@@ -732,12 +791,12 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 				ncands = 0;
 			else if (ru = st->rules[w], ri = w, wend >= 0 && ru->emits != RX_EMIT_OTHER) {
 				matched = 1;
-				m_reset(&m, 2, pos);
-				m.regs[0] = pos, m.regs[1] = wend;
+				m_reset(m, 2, pos);
+				m->regs[0] = pos, m->regs[1] = wend;
 			} else {
-				m_reset(&m, ru->regs, pos);
-				matched = ru->match(&m, pos);
-				if (m.slow)
+				m_reset(m, ru->regs, pos);
+				matched = ru->match(m, pos);
+				if (m->slow)
 					note_slow(r, l, state, w, pos, buf, base, n);
 				/* The rules before w cannot match; w did not. */
 				while (!matched && ncands > 0 && (cands ? cands[0] : st->nrules - ncands) <= w) {
@@ -750,9 +809,9 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		for (int32_t k = 0; !matched && k < ncands; k++) {
 			int32_t i = cands ? cands[k] : st->nrules - ncands + k;
 			ru = st->rules[i];
-			m_reset(&m, ru->regs, pos);
-			matched = ru->match(&m, pos);
-			if (m.slow)
+			m_reset(m, ru->regs, pos);
+			matched = ru->match(m, pos);
+			if (m->slow)
 				note_slow(r, l, state, i, pos, buf, base, n);
 			if (matched)
 				ri = i;
@@ -767,7 +826,7 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 			pos++;
 			continue;
 		}
-		int32_t *regs = m.regs;
+		int32_t *regs = m->regs;
 		if (st->runs && st->runs[ri])
 			regs[1] = onerun(st, ri, t, n, regs[1], end);
 		pos = regs[1];
@@ -798,15 +857,18 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		}
 		if (ru->emits == RX_EMIT_TOKEN)
 			tok(out, ru->emit->type, buf, base + regs[0], base + regs[1]);
+		else if (ru->emits == RX_EMIT_WHOLE)
+			rx_call(&sink, ru->emit, regs[0], regs[1]);
 		else if (ru->emits == RX_EMIT_OTHER && ru->tokens)
 			ru->tokens(r, l, ru->emit, regs, buf, base, out);
 		else if (ru->emits == RX_EMIT_OTHER) {
-			if (ru->groups > capgroups) {
-				capgroups = ru->groups;
-				groups = realloc(groups, (size_t)capgroups * sizeof *groups);
-				if (!groups)
+			if (ru->groups > f->capgroups) {
+				f->capgroups = ru->groups;
+				f->groups = realloc(f->groups, (size_t)f->capgroups * sizeof *f->groups);
+				if (!f->groups)
 					abort();
 			}
+			view *groups = f->groups;
 			for (int32_t i = 0; i < ru->groups; i++) {
 				groups[i].buf = buf;
 				if (regs[2 * i] >= 0)
@@ -819,9 +881,7 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 	}
 	if (!r->trouble && pos < end && nstack == 0)
 		tok(out, rx_type_error, buf, base + pos, base + end);
-	free(groups);
-	free(stack);
-	m_free(&m);
+	f->stack = stack, f->capstack = capstack;
 	r->depth--;
 }
 
@@ -954,6 +1014,13 @@ void rx_run_free(rx_run *r) {
 	for (int32_t i = 0; i < r->nbufs; i++)
 		if (r->bufs[i].owned)
 			free(r->bufs[i].text);
+	for (int32_t i = 0; i < r->nframes; i++) {
+		m_free(&r->frames[i]->m);
+		free(r->frames[i]->stack), free(r->frames[i]->groups), free(r->frames[i]);
+	}
+	free(r->frames), free(r->called);
+	r->frames = NULL, r->called = NULL;
+	r->nframes = r->capframes = 0;
 	free(r->bufs), free(r->slow), free(r->out.t);
 	r->bufs = NULL, r->slow = NULL, r->out.t = NULL;
 	r->nbufs = r->capbufs = r->nslow = r->capslow = 0;

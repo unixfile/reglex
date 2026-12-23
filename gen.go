@@ -166,7 +166,7 @@ func writeGo(l *lexer, pkg string) ([]byte, error) {
 			name = fmt.Sprintf("%s_a%d", g.prefix, len(autoNames))
 			autos[key.String()] = name
 			autoNames = append(autoNames, name)
-			writeDFA(&g.defs, name, d, cStays(l.states[s], groups))
+			writeDFA(&g.defs, name, d, cStays(l.states[s], groups, func(ru *rule) string { return fmt.Sprintf("%s_r%d", g.prefix, ids[ru]) }))
 		}
 		if name != "" {
 			fmt.Fprintf(w, "\t\t%q: %s,\n", s, name)
@@ -895,10 +895,29 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 		used[l] = true
 		return l
 	}
+	// ownEnd names the slot of the end of the match s settles on, where the
+	// rule has one.
+	ownEnd := func(s int) string {
+		if d.Named != nil && d.Win[s] >= 0 {
+			if g := stays[d.Win[s]].group; g != nil && g.end >= 0 {
+				return edge{g.end, 0}.code(g.base)
+			}
+		}
+		return ""
+	}
 	// settle writes what the settled state s, come to from state from, or
 	// from no state at -1, gives.
 	settle := func(from, s int) string {
 		win := d.Win[s]
+		if own := ownEnd(s); own != "" {
+			late := ""
+			if flag(s, rt.Past) && d.Late != nil {
+				for _, k := range d.Late[s] {
+					late += fmt.Sprintf("e%d = pos + n\n", k)
+				}
+			}
+			return late + fmt.Sprintf("end = %s\nif end > at {\ngoto %s\n}\nreturn %d, end, at\n", own, take(s, false), win)
+		}
 		switch {
 		case flag(s, rt.Past):
 			if stay(s) {
@@ -1053,24 +1072,27 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 			}
 			if st.run {
 				// The run goes on past the bounds, as in the loop.
-				fmt.Fprintf(b, "if end >= g.Limit || len(g.Out) >= g.Batch {\npos = g.Run(%d, t, end)\n", i)
+				fmt.Fprintf(b, "if end >= g.Limit || len(g.Out) >= g.Batch {\npos = g.More(%d, t, end)\n", i)
 				if st.token {
 					b.WriteString("g.Out[len(g.Out)-1].End = int32(pos)\n")
 				}
 				b.WriteString("return -1, -1, pos\n}\n")
 			}
 			if st.group != nil {
-				edge := func(e int) string {
-					switch e {
-					case edgeStart:
-						return "at"
-					case edgeEnd:
-						return "end"
+				g := st.group
+				for _, pt := range g.parts {
+					from, to, taken := pt.from.code(g.base), pt.to.code(g.base), pt.taken(g.base)
+					put := fmt.Sprintf("g.Out = append(g.Out, rt.Span{Type: %d, Start: int32(%s), End: int32(%s)})\n", pt.typ, from, to)
+					other := ""
+					if pt.kid >= 0 {
+						put = fmt.Sprintf("g.Emit(%s.Emit.Kids[%d], t, %s, %s)\n", st.name, pt.kid, from, to)
+						other = fmt.Sprintf(" else {\ng.Emit(%s.Emit.Kids[%d], t, at, at)\n}", st.name, pt.kid)
 					}
-					return fmt.Sprintf("e%d", st.group.base+e)
-				}
-				for _, pt := range st.group.parts {
-					fmt.Fprintf(b, "if %s > %s {\ng.Out = append(g.Out, rt.Span{Type: %d, Start: int32(%s), End: int32(%s)})\n}\n", edge(pt.to), edge(pt.from), pt.typ, edge(pt.from), edge(pt.to))
+					if taken == "" || pt.kid >= 0 && !pt.opt {
+						b.WriteString(put)
+						continue
+					}
+					fmt.Fprintf(b, "if %s {\n%s}%s\n", taken, put, other)
 				}
 				if !st.ok {
 					fmt.Fprintf(b, "return %d, end, at\n", i)

@@ -155,8 +155,9 @@ struct rx_toks;
 typedef void (*rx_tokensfn)(struct rx_run *r, const struct rx_lexer *l, const rx_emitter *e, const int32_t *regs, int32_t buf, int32_t base, struct rx_toks *out);
 
 /* How a rule gives its tokens: none, eg a token of Ignore; one token of
-   the match; or as its emitter says. */
-enum { RX_EMIT_NONE, RX_EMIT_TOKEN, RX_EMIT_OTHER };
+   the match; those another lexer gives for the match; or as its emitter
+   says. */
+enum { RX_EMIT_NONE, RX_EMIT_TOKEN, RX_EMIT_WHOLE, RX_EMIT_OTHER };
 
 typedef struct rx_rule {
 	rx_matchfn match;
@@ -164,7 +165,7 @@ typedef struct rx_rule {
 	const rx_move *moves;
 	int32_t nmoves;
 	const rx_emitter *emit;
-	uint8_t emits; /* RX_EMIT_NONE, RX_EMIT_TOKEN or RX_EMIT_OTHER */
+	uint8_t emits; /* one of RX_EMIT_ */
 	rx_tokensfn tokens; /* NULL, or the tokens of a bygroups match as code */
 } rx_rule;
 
@@ -218,10 +219,13 @@ static inline rx_hit rx_hit_of(int32_t rule, int32_t end, int32_t pos) {
 }
 
 /* Where an automaton written as code puts the tokens it can give itself:
-   the list, the buffer t lies in at base, and the position to stop at. */
+   the list, the buffer t lies in at base, and the position to stop at. r
+   and l are what the state's rules call other lexers with. */
 typedef struct rx_sink {
 	struct rx_toks *out;
 	int32_t buf, base, end;
+	struct rx_run *r;
+	const struct rx_lexer *l;
 } rx_sink;
 
 /* An automaton written as code: it gives what rx_dfa_run_end gives, and
@@ -268,13 +272,14 @@ int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos);
 rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g);
 
 /* What a match of a rule does where that is simple: a token of type when
-   token is set, and a move of the stack by one state at most. RX_STEP_OTHER
+   token is set, those of the lexer its emitter calls when whole is, and a
+   move of the stack by one state at most. RX_STEP_OTHER
    is anything else, which the loop does the long way. When run is set the
    match may go on over the next characters, as the state's runs say. */
 enum { RX_STEP_STAY, RX_STEP_PUSH, RX_STEP_POP, RX_STEP_OTHER };
 
 typedef struct rx_step {
-	uint8_t kind, token, run;
+	uint8_t kind, token, run, whole;
 	int32_t type;
 	int32_t state; /* the state RX_STEP_PUSH pushes */
 } rx_step;
@@ -352,6 +357,11 @@ typedef struct rx_run {
 	rx_toks out;
 	int32_t maxdepth; /* calls inside each other, RX_MAX_DEPTH when 0 */
 	int32_t depth;
+	/* The runtime's own: what the loop at each depth works in, kept for the
+	   next call at that depth, and the lexers the using emitters call. */
+	struct rx_frame **frames;
+	int32_t nframes, capframes;
+	struct rx_called *called;
 } rx_run;
 
 /* rx_tokens lexes text from the root state, through the delegate when the
@@ -384,6 +394,12 @@ static inline void rx_extend(const rx_sink *g, int32_t end) {
 	g->out->t[g->out->n - 1].end = g->base + end;
 }
 void rx_emit_group(rx_run *r, const rx_lexer *l, const rx_emitter *e, int32_t buf, int32_t start, int32_t end, rx_toks *out);
+
+/* rx_call adds the tokens that e, an emitter of one group, gives for g's
+   text from start to end. */
+static inline void rx_call(const rx_sink *g, const rx_emitter *e, int32_t start, int32_t end) {
+	rx_emit_group(g->r, g->l, e, g->buf, g->base + start, g->base + end, g->out);
+}
 
 /* rx_add_values gives a host lexer's tokens: their types and lengths, and
    their texts one after the other. */

@@ -367,7 +367,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t string, pos, end, top int, sta
 	if stop >= 0 {
 		limit = min(end, stop)
 	}
-	g := &Sink{Limit: limit, Batch: math.MaxInt, End: end}
+	g := &Sink{Limit: limit, Batch: math.MaxInt, End: end, Lexer: l, Run: r}
 	if flush != nil {
 		g.Batch = batch
 	}
@@ -418,6 +418,8 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t string, pos, end, top int, sta
 				}
 				if a.token {
 					g.Out = append(g.Out, span(a.typ, pos, wend))
+				} else if a.whole {
+					g.Emit(st.rules[w].Emit, t, pos, wend)
 				}
 				pos = wend
 				if a.kind != stepStay {
@@ -524,6 +526,8 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, t string, pos, end, top int, sta
 		switch ru.emit {
 		case emitToken:
 			out = append(out, span(ru.Emit.Type, regs[0], regs[1]))
+		case emitWhole:
+			out = l.emit(r, out, ru.Emit, t, regs[:2])
 		case emitOther:
 			if ru.Tokens != nil {
 				out = ru.Tokens(l, r, ru.Emit, out, t, regs)

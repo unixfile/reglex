@@ -35,8 +35,8 @@ type DFA struct {
 	// set to the position on the way into a state, and past the character
 	// that led there.
 	Saves, Late [][]int
-	// Grouped, when not nil, marks the bygroups rules whose groups' tokens
-	// Code gives itself.
+	// Grouped, when not nil, marks the rules whose groups' tokens Code gives
+	// itself, and those that end in a look where Code alone knows the end.
 	Grouped []bool
 	// Row s is the template that starts at Dense[Tmpl[s]], a state for each
 	// class. Where the template holds listed, the row has the class among
@@ -66,12 +66,21 @@ type DFA struct {
 type Sink struct {
 	Out               []Span
 	Limit, Batch, End int
-	state             *cstate
+	// Lexer and Run are those the state's rules call other lexers with.
+	Lexer *Lexer
+	Run   *Run
+	state *cstate
 }
 
-// Run gives where the run of rule i of the state that ends at pos so far
+// Emit adds the spans that e, an emitter of one group, gives for t from
+// from to to.
+func (g *Sink) Emit(e *Emitter, t string, from, to int) {
+	g.Out = g.Lexer.emit(g.Run, g.Out, e, t, []int{from, to})
+}
+
+// More gives where the run of rule i of the state that ends at pos so far
 // ends.
-func (g *Sink) Run(i int, t string, pos int) int {
+func (g *Sink) More(i int, t string, pos int) int {
 	if g.state == nil {
 		return pos
 	}

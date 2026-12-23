@@ -21,12 +21,12 @@ import (
 const markPC = 1<<32 - 1
 
 // followable reports whether the automaton can follow ru's match to its
-// end: ru gives one token or none, and the automaton decides each of its
-// instructions exactly. A cut that regexp2 inserts never changes a match,
+// end: ru gives one token or none or its whole match to another lexer, and
+// the automaton decides each of its instructions exactly. A cut that regexp2 inserts never changes a match,
 // so it counts as a plain group; a cut the pattern writes may. A look
 // ahead of more than one character is followed where it ends the pattern.
 func followable(ru *rule) bool {
-	if e := ru.emit; e != nil && e.kind != "token" {
+	if e := ru.emit; e != nil && e.kind != "token" && e.kind != "using" && e.kind != "usingself" {
 		return false
 	}
 	return followsExactly(ru, true)
@@ -229,6 +229,25 @@ func (b *automatonBuilder) wstep(d *wstate, next int, groups []*grouping) (threa
 	)
 	var has [3]bool
 	end := open
+	// The match of a rule with a slot for its end does not use the end the
+	// rules share.
+	own := func(t thread) bool {
+		g := groups != nil && groups[t.rule()] != nil
+		return g && groups[t.rule()].end >= 0
+	}
+	note := func(t thread) {
+		if !own(t) {
+			has[end] = true
+		}
+	}
+	// A thread that goes on where one before it does can never match first.
+	got := map[thread]bool{}
+	writes := func(t thread) uint64 {
+		if groups == nil || groups[t.rule()] == nil || t.pc() == markPC {
+			return 0
+		}
+		return groups[t.rule()].writes[t.pc()]
+	}
 	prevNL, prevWord, prevNone := d.prev&2 != 0, d.prev&4 != 0, d.prev&1 != 0
 	nextNL := b.has(b.nl, next)
 	nextWord := b.has(b.word, next)
@@ -240,18 +259,25 @@ func (b *automatonBuilder) wstep(d *wstate, next int, groups []*grouping) (threa
 		seen[t] = true
 		if t.pc() == markPC {
 			out, sets = append(out, t), append(sets, w)
-			has[before] = has[before] || b.follow[t.rule()]
+			has[before] = has[before] || b.follow[t.rule()] && !own(t)
 			stopped = true
 			return
 		}
 		p := b.rules[t.rule()]
 		pc := t.pc()
 		in := &p.code[pc]
+		w |= writes(t)
 		switch in.op {
 		case opChar:
 			if next != noClass && b.has(b.setAt[t.rule()][pc], next) {
-				out, sets = append(out, t.at(pc+1)), append(sets, w)
-				has[end] = true
+				if to := t.at(b.onward(t.rule(), pc+1, groups)); !got[to] {
+					got[to] = true
+					out, sets = append(out, to), append(sets, w)
+					note(t)
+					// It matches at the next position whatever comes there, so
+					// no thread after it is reached.
+					stopped = b.sure(to)
+				}
 			}
 		case opSplit:
 			walk(t.at(in.x), w)
@@ -259,11 +285,6 @@ func (b *automatonBuilder) wstep(d *wstate, next int, groups []*grouping) (threa
 		case opJmp:
 			walk(t.at(in.x), w)
 		case opSave, opCap:
-			if groups != nil && groups[t.rule()] != nil {
-				if s := groups[t.rule()].writes[pc]; s >= 0 {
-					w |= 1 << s
-				}
-			}
 			walk(t.at(pc+1), w)
 		case opMoved:
 			walk(t.at(pc+1), w)
@@ -279,7 +300,7 @@ func (b *automatonBuilder) wstep(d *wstate, next int, groups []*grouping) (threa
 			if end == open && b.follow[t.rule()] {
 				end = here
 			}
-			has[end] = true
+			note(t)
 		case opSame:
 			out, sets = append(out, t.at(markPC)), append(sets, w)
 			stopped = true
@@ -336,12 +357,51 @@ func (b *automatonBuilder) wstep(d *wstate, next int, groups []*grouping) (threa
 	clash = -1
 	if has[before] && has[here] {
 		for _, t := range out {
-			if l := b.looks[t.rule()]; l != nil {
+			if b.looks[t.rule()] != nil && !own(t) {
 				clash = t.rule()
 			}
 		}
 	}
 	return out, sets, has[here], clash
+}
+
+// onward gives the instruction a run of rule r at pc comes to past those
+// that only lead on and set no slot, so that threads that do the same from there are one.
+func (b *automatonBuilder) onward(r, pc int, groups []*grouping) int {
+	for groups == nil || groups[r] == nil || groups[r].writes[pc] == 0 {
+		switch in := &b.rules[r].code[pc]; in.op {
+		case opJmp, opCut:
+			pc = in.x
+		case opSave, opCap:
+			pc++
+		default:
+			return pc
+		}
+	}
+	return pc
+}
+
+// sure reports whether t matches where it is, on some way that asks
+// nothing of the text there.
+func (b *automatonBuilder) sure(t thread) bool {
+	if ok, known := b.isSure[t]; known {
+		return ok
+	}
+	b.isSure[t] = false // for a way that comes back to t
+	ok := false
+	switch in := &b.rules[t.rule()].code[t.pc()]; in.op {
+	case opSplit:
+		ok = b.sure(t.at(in.x)) || b.sure(t.at(in.y))
+	case opJmp, opCut:
+		ok = b.sure(t.at(in.x))
+	case opSave, opCap:
+		ok = b.sure(t.at(t.pc() + 1))
+	case opMatch:
+		y, cut := b.cutEnd[t.rule()][t.pc()]
+		ok = !cut || b.sure(t.at(y))
+	}
+	b.isSure[t] = ok
+	return ok
 }
 
 func (b *automatonBuilder) wneeds(ts []thread) int {
@@ -385,7 +445,7 @@ func newWholeGroups(progs []*prog, follow []bool, groups []*grouping) (dfa *rt.D
 	// A look behind at a set the automaton does not track passes, so its
 	// rule cannot be followed.
 	follow = slices.Clone(follow)
-	b.follow, b.looks = follow, looks
+	b.follow, b.looks, b.isSure = follow, looks, map[thread]bool{}
 	for r, p := range rules {
 		for pc := range p.code {
 			in := &p.code[pc]

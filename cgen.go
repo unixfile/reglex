@@ -205,7 +205,7 @@ func writeC(l *lexer, ident string, codeStates int) ([]byte, error) {
 			if d, groups := automatonWithGroups(l.states[s], codeStates); d != nil {
 				name = fmt.Sprintf("a%d", len(autos))
 				groupsOf[name] = groups
-				writeCDFA(w, name, d, codeStates, cStays(l.states[s], groups))
+				writeCDFA(w, name, d, codeStates, cStays(l.states[s], groups, func(ru *rule) string { return fmt.Sprintf("r%d", ids[ru]) }))
 				if d.Named != nil {
 					followOf[name] = "rx_dfa_run_end"
 					if len(d.Win) <= codeStates {
@@ -295,7 +295,7 @@ func cStep(ru *rule, run, grouped bool, self int, index map[string]int) string {
 			kind, state = "RX_STEP_PUSH", index[ru.moves[0].state]
 		}
 	}
-	return fmt.Sprintf("{%s, %d, %d, %d, %d}", kind, b2i(emits == "RX_EMIT_TOKEN"), b2i(run), typ, state)
+	return fmt.Sprintf("{%s, %d, %d, %d, %d, %d}", kind, b2i(emits == "RX_EMIT_TOKEN"), b2i(run), b2i(emits == "RX_EMIT_WHOLE"), typ, state)
 }
 
 // cEmits gives how ru gives its tokens, as the C runtime's RX_EMIT_ names
@@ -306,6 +306,8 @@ func cEmits(ru *rule) string {
 		return "RX_EMIT_NONE"
 	case e.kind == "token":
 		return "RX_EMIT_TOKEN"
+	case e.kind == "using", e.kind == "usingself":
+		return "RX_EMIT_WHOLE"
 	}
 	return "RX_EMIT_OTHER"
 }
@@ -946,10 +948,29 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 		used[l] = true
 		return l
 	}
+	// ownEnd names the slot of the end of the match s settles on, where the
+	// rule has one.
+	ownEnd := func(s int) string {
+		if d.Named != nil && d.Win[s] >= 0 {
+			if g := stays[d.Win[s]].group; g != nil && g.end >= 0 {
+				return edge{g.end, 0}.code(g.base)
+			}
+		}
+		return ""
+	}
 	// settle writes what the settled state s, come to from state from, or
 	// from no state at -1, gives.
 	settle := func(from, s int) string {
 		win := d.Win[s]
+		if own := ownEnd(s); own != "" {
+			late := ""
+			if flag(s, rt.Past) && d.Late != nil {
+				for _, k := range d.Late[s] {
+					late += fmt.Sprintf("\te%d = pos + 1;\n", k)
+				}
+			}
+			return late + fmt.Sprintf("\tend = %s;\n\tif (end > at)\n\t\tgoto %s;\n\treturn rx_hit_of(%d, end, at);\n", own, take(s, false), win)
+		}
 		switch {
 		case flag(s, rt.Past):
 			if stay(s) {
@@ -1100,17 +1121,24 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 				fmt.Fprintf(b, "\trx_put(g, %d, at, end);\n", st.typ)
 			}
 			if st.group != nil {
-				edge := func(e int) string {
-					switch e {
-					case edgeStart:
-						return "at"
-					case edgeEnd:
-						return "end"
+				g := st.group
+				for _, pt := range g.parts {
+					from, to, taken := pt.from.code(g.base), pt.to.code(g.base), pt.taken(g.base)
+					put := fmt.Sprintf("rx_put(g, %d, %s, %s);", pt.typ, from, to)
+					if pt.kid >= 0 {
+						put = fmt.Sprintf("rx_call(g, %s.emit->kids[%d], %s, %s);", st.name, pt.kid, from, to)
 					}
-					return fmt.Sprintf("e%d", st.group.base+e)
+					if taken == "" || pt.kid >= 0 && !pt.opt {
+						fmt.Fprintf(b, "\t%s\n", put)
+						continue
+					}
+					fmt.Fprintf(b, "\tif (%s)\n\t\t%s\n", taken, put)
+					if pt.kid >= 0 {
+						fmt.Fprintf(b, "\telse\n\t\trx_call(g, %s.emit->kids[%d], at, at);\n", st.name, pt.kid)
+					}
 				}
-				for _, pt := range st.group.parts {
-					fmt.Fprintf(b, "\tif (%s > %s)\n\t\trx_put(g, %d, %s, %s);\n", edge(pt.to), edge(pt.from), pt.typ, edge(pt.from), edge(pt.to))
+				if slices.ContainsFunc(g.parts, func(pt part) bool { return pt.kid >= 0 }) {
+					b.WriteString("\tif (g->r->trouble)\n\t\treturn rx_hit_of(-1, -1, end);\n")
 				}
 				if !st.ok {
 					fmt.Fprintf(b, "\treturn rx_hit_of(%d, end, at);\n", i)
@@ -1160,21 +1188,23 @@ type cStay struct {
 	// ASCII characters it takes that no earlier rule starts with.
 	run   bool
 	ascii [2]uint64
-	group *grouping // of a bygroups rule whose tokens the code gives, whether or not ok
+	group *grouping // of a rule whose tokens the code gives, whether or not ok
+	name  string    // the rule's variable
 }
 
-// cStays gives the cStay of each of a state's rules.
-func cStays(rules []*rule, groups []*grouping) []cStay {
+// cStays gives the cStay of each of a state's rules, whose variables name
+// gives.
+func cStays(rules []*rule, groups []*grouping, name func(ru *rule) string) []cStay {
 	_, runs := dispatchOf(rules)
 	out := make([]cStay, len(rules))
 	for i, ru := range rules {
 		emits := cEmits(ru)
 		if g := groups[i]; g != nil {
-			out[i].group = g
+			out[i].group, out[i].name = g, name(ru)
 			out[i].ok = len(ru.moves) == 0 || ru.moves[0].pop == 0 && ru.moves[0].check
 			continue
 		}
-		if emits == "RX_EMIT_OTHER" {
+		if emits == "RX_EMIT_OTHER" || emits == "RX_EMIT_WHOLE" {
 			continue
 		}
 		if len(ru.moves) > 0 && (len(ru.moves) > 1 || ru.moves[0].pop > 0 || !ru.moves[0].check) {
