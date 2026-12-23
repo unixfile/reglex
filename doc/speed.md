@@ -335,6 +335,8 @@ The same holds for every lexer timed on `testdata/bench`: its figures are for te
 
 Since 2404862, on 2026-12-23, the plain scan looks up a byte per character, and `RX_SIMD` gains nothing over it at the median. On the 25 languages of [bench.md](bench.md), in three rounds with a spread of 0.5%, it takes 1.010 of the plain build's time. The least is 0.885 for Makefile and the most 1.170 for MySQL; XML takes 0.992 and JSON 1.102. It still mispredicts 35% fewer branches, but each scan costs a call and what follows waits for its result. The tables above are from before.
 
+So the switch and its scan were removed the same day, which leaves one scan to test and fuzz.
+
 An AVX2 scan, 32 characters at a time, is not written. From the lengths of the runs on `testdata/bench` it would save an estimated median 0.3% of cycles, and 3% at most.
 
 ## Fewer states and a straighter loop, 2026-12-22

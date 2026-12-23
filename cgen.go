@@ -1468,30 +1468,14 @@ func (g *cgen) takeAll(w *bytes.Buffer, p *prog, pc int) {
 }
 
 // span gives the initializer of an rx_span of the ASCII characters of
-// bitmap a: a bit in one of the file's tables and, for each low nibble, the
-// bits of the high nibbles whose characters a holds with it.
+// bitmap a: a bit in one of the file's tables.
 func (g *cgen) span(a [2]uint64) string {
 	k := slices.Index(g.spans, a)
 	if k < 0 {
 		k = len(g.spans)
 		g.spans = append(g.spans, a)
 	}
-	var nib [16]uint8
-	for c := range 128 {
-		if a[c>>6]>>(c&63)&1 != 0 {
-			nib[c&15] |= 1 << (c >> 4)
-		}
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "{spans%d, %d, {", k/8, 1<<(k%8))
-	for i, x := range nib {
-		if i > 0 {
-			b.WriteString(", ")
-		}
-		fmt.Fprintf(&b, "%d", x)
-	}
-	b.WriteString("}}")
-	return b.String()
+	return fmt.Sprintf("{spans%d, %d}", k/8, 1<<(k%8))
 }
 
 // writeSpans writes the tables of the sets that span was given.

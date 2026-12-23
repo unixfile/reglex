@@ -68,7 +68,7 @@ Calls inside each other go at most 1,024 deep, or `rx_run.maxdepth`. Each takes 
 
 A text holds at most 2^30 characters, `RX_MAX_TEXT`, so that every position fits in an `int32_t`.
 
-A number in the text that is no code point, eg -1, is safe, but its tokens may differ with `RX_SIMD` and without. Memory that runs out ends the process through `abort`.
+A number in the text that is no code point, eg -1, is safe. Memory that runs out ends the process through `abort`.
 
 ## Compilers and flags
 
@@ -115,7 +115,7 @@ BOLT, LLVM's tool that reorders a linked program by a recorded run, gains 3% on 
 | gcc -O2, profile | 0.955 | 0.918 | 1.008 | 283 s |
 | gcc -O3, profile | 0.955 | 0.907 | 1.013 | 509 s |
 
-`-DRX_SIMD` no longer makes the lexers faster at the median, as [speed.md](speed.md) tells. With it the runtime tests 16 characters at a time where a loop takes a run of ASCII characters, through the byte shuffle of SSSE3, a feature of x86 CPUs since 2006. It checks the CPU at run time and tests one character at a time where SSSE3 is missing, so one build runs on every x86 CPU. On other CPUs and compilers than gcc and Clang the flag changes nothing. The tokens are the same with it and without.
+The C has no scan for one kind of CPU. One with SSSE3, behind the switch `RX_SIMD`, read 16 characters at a time until 2026-12-23. It was dropped when the plain scan got a table of bytes: it then took a median 1.010 of the plain time, as [speed.md](speed.md) tells.
 
 ## WebAssembly
 
@@ -167,7 +167,7 @@ The same day the fuzzers ran 35 minutes with calls found by alias, after 17 and 
 | Build | Processes | Texts, 35 minutes | Texts before | Edges |
 |---|---|---|---|---|
 | all 320 lexers, automata as tables | 5 | 848,565 | 583,858 | 116,360 |
-| 27 lexers, automata of at most 1,000 states as code, `RX_SIMD` | 4 | 1,309,370 | 518,713 | 78,396 |
+| 27 lexers, automata of at most 1,000 states as code, SSSE3 scan | 4 | 1,309,370 | 518,713 | 78,396 |
 
 The first build has 2,254,860 edges, so the fuzzer reached 5% of them: most lexers saw a few thousand texts. A longer run may find more.
 

@@ -6,11 +6,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
-/* RX_SIMD scans runs of ASCII characters 16 at a time on an x86 CPU that
-   has SSSE3, checked at run time, and one at a time on any other. */
-#if defined(RX_SIMD) && defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__))
-#define RX_SSSE3
-#endif
 
 /* Steps one match may take by default, where chroma allows 2 s. */
 #define RX_MAX_STEPS 5000000
@@ -31,23 +26,20 @@ typedef struct rx_set {
 } rx_set;
 
 /* A set of ASCII characters for a scan: the characters whose byte of in
-   has bit, and for each low nibble of a character the bits of the high
-   nibbles that the set holds with it, which RX_SIMD tests 16 characters at
-   a time with. Eight sets share a table. */
+   has bit. Eight sets share a table. */
 typedef struct rx_span {
 	const uint8_t *in;
 	uint8_t bit;
-	uint8_t nib[16];
 } rx_span;
 
 static inline int rx_in_span(const rx_span *s, int32_t c) { return (uint32_t)c < 128 && (s->in[c] & s->bit); }
 
-/* rx_span_plain gives the first position from pos, before n, whose
+/* rx_span_end gives the first position from pos, before n, whose
    character is not in s. It is written out for four characters, which
    saves the count and the test for the end at three of them. A test of
    four at once without branches was slower: what follows would wait for
    its result, which the CPU else predicts. */
-static inline int32_t rx_span_plain(const rx_span *s, const int32_t *t, int32_t pos, int32_t n) {
+static inline int32_t rx_span_end(const rx_span *s, const int32_t *t, int32_t pos, int32_t n) {
 	for (; n - pos >= 4; pos += 4) {
 		if (!rx_in_span(s, t[pos]))
 			return pos;
@@ -61,20 +53,6 @@ static inline int32_t rx_span_plain(const rx_span *s, const int32_t *t, int32_t 
 	while (pos < n && rx_in_span(s, t[pos]))
 		pos++;
 	return pos;
-}
-
-#ifdef RX_SSSE3
-int32_t rx_span_ssse3(const rx_span *s, const int32_t *t, int32_t pos, int32_t n);
-#endif
-
-/* rx_span_end gives what rx_span_plain does, with the fastest scan the
-   build and the CPU have. */
-static inline int32_t rx_span_end(const rx_span *s, const int32_t *t, int32_t pos, int32_t n) {
-#ifdef RX_SSSE3
-	if (__builtin_cpu_supports("ssse3"))
-		return rx_span_ssse3(s, t, pos, n);
-#endif
-	return rx_span_plain(s, t, pos, n);
 }
 
 typedef struct rx_branch {
@@ -411,7 +389,7 @@ typedef struct rx_run {
    eg on a text longer than RX_MAX_TEXT or calls deeper than r->maxdepth.
    r keeps a pointer to text until rx_run_free, which readies r for
    another text. text may be NULL when n is 0. A number that is no code
-   point is safe, but its tokens depend on the build. */
+   point is safe. */
 int rx_tokens(rx_run *r, const rx_lexer *l, const int32_t *text, int32_t n, int nested);
 void rx_run_free(rx_run *r);
 
