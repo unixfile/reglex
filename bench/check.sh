@@ -88,7 +88,7 @@ main() {
 		shift
 	done
 	[ $# -eq 2 ] || usage_error "want CORPUS and OUT"
-	need go git "${CC:-cc}" ar tar awk curl
+	need go git "${CC:-cc}" ar tar awk
 	corpus=$(absolute "$1")
 	out=$(absolute "$2")
 	[ ! -e "$out" ] || error 17 "$2 exists"

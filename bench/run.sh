@@ -139,7 +139,7 @@ main() {
 	[ $# -eq 2 ] || usage_error "want CORPUS and OUT"
 	case $rounds in '' | *[!0-9]* | 0) usage_error "not a number of rounds: $rounds" ;; esac
 	case $max in '' | *[!0-9.]*) usage_error "not a percentage: $max" ;; esac
-	need go git "${CC:-cc}" ar tar awk curl
+	need go git "${CC:-cc}" ar tar awk
 	[ -z "$cpus" ] || need taskset
 	corpus=$(absolute "$1")
 	out=$(absolute "$2")
