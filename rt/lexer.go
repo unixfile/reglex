@@ -284,6 +284,20 @@ func (o *otherText) piece(s Span) Span {
 	}
 }
 
+// sourceLen gives how long source makes text, before a newline it adds. A
+// text that cannot reach MaxText gives its own length.
+func sourceLen(text string) int {
+	n := len(text)
+	if n < MaxText/3 || n >= MaxText || utf8.ValidString(text) {
+		return n
+	}
+	n = 0
+	for _, c := range text {
+		n += utf8.RuneLen(c)
+	}
+	return n
+}
+
 // source gives text as the lexer reads it from outside, and where its
 // tokens end, before a newline the lexer adds. It panics on a text that is
 // too long.
@@ -664,14 +678,15 @@ func (l *Lexer) lex(r *Run, text, first string, nested bool, give func(src strin
 
 // Tokenise lexes text as chroma's lexer for the file does. A state other
 // than root starts the lexer there, past any delegate. It gives an error
-// for a text of MaxText bytes or more.
+// for a text of MaxText bytes or more, with each byte of bad UTF-8 as the
+// three of U+FFFD.
 func (l *Lexer) Tokenise(text string, opts ...chroma.TokeniseOption) (iter.Seq[chroma.Token], error) {
 	o := chroma.NewTokeniseOptions(opts...)
 	if o.EnsureLF {
 		text = ensureLF(text)
 	}
-	if len(text) >= MaxText {
-		return nil, fmt.Errorf("%s: a text of %d bytes, at most %d", l.Name, len(text), MaxText-1)
+	if n := sourceLen(text); n >= MaxText {
+		return nil, fmt.Errorf("%s: a text of %d bytes, at most %d", l.Name, n, MaxText-1)
 	}
 	return func(yield func(chroma.Token) bool) {
 		r := &Run{}

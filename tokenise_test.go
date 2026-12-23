@@ -49,3 +49,17 @@ func TestTokenise(t *testing.T) {
 	}
 	t.Logf("%d languages stop early", long)
 }
+
+// Bad UTF-8 grows to three bytes for each of its own, so a text under the
+// limit may pass it. Tokenise says so before it gives any token.
+func TestTokeniseTooLong(t *testing.T) {
+	pairs, _ := load()
+	l := pairs[0].lexer()
+	text := strings.Repeat("\xff", rt.MaxText/3+1)
+	if _, err := l.Tokenise(text); err == nil {
+		t.Errorf("no error for %d bytes of bad UTF-8", len(text))
+	}
+	if _, err := l.Tokenise(text[:rt.MaxText/3]); err != nil {
+		t.Error(err)
+	}
+}

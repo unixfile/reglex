@@ -896,9 +896,10 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 		return l
 	}
 	// ownEnd names the slot of the end of the match s settles on, where the
-	// rule has one.
+	// rule has one and the automaton follows it. A rule with a look behind
+	// that the automaton does not track is only named.
 	ownEnd := func(s int) string {
-		if d.Named != nil && d.Win[s] >= 0 {
+		if d.Named != nil && d.Win[s] >= 0 && flag(s, rt.Exact) {
 			if g := stays[d.Win[s]].group; g != nil && g.end >= 0 {
 				return edge{g.end, 0}.code(g.base)
 			}

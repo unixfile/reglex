@@ -11,8 +11,8 @@
 #define RX_MAX_STEPS 5000000
 /* Steps a match takes before rx_seen keeps count. */
 #define RX_MEMO_AFTER 10000
-/* Calls to a lexer inside each other by default, each some 600 bytes of
-   the C stack. */
+/* Calls to a lexer inside each other by default, each up to some 700
+   bytes of the C stack with -O2, so that all fit in 1 MiB. */
 #define RX_MAX_DEPTH 1024
 /* The longest text rx_tokens takes, so that positions fit in int32_t. */
 #define RX_MAX_TEXT (1 << 30)
@@ -265,9 +265,9 @@ typedef struct rx_dfa {
 	const uint16_t *notes;
 	const uint8_t *noted;
 	rx_givefn give; /* NULL, or as above */
-	/* near[c >> 7], for c below 65,536, is how many pairs start before the
+	/* blocks[c >> 7], for c below 65,536, is how many pairs start before the
 	   block of 128 characters that holds c. NULL where there are few. */
-	const uint16_t *near;
+	const uint16_t *blocks;
 	const uint32_t *rows, *rowed; /* NULL in tables */
 	int32_t nclasses;
 } rx_dfa;
@@ -382,6 +382,7 @@ typedef struct rx_run {
 	struct rx_frame **frames;
 	int32_t nframes, capframes;
 	struct rx_called *called;
+	int32_t slots[RX_MAX_SLOTS]; /* of the match an automaton follows */
 } rx_run;
 
 /* rx_tokens lexes text from the root state, through the delegate when the

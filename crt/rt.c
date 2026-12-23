@@ -589,8 +589,8 @@ INLINED uint32_t dfa_state(const rx_dfa *d, place p, int rows) {
 
 uint16_t rx_dfa_wide(const rx_dfa *d, int32_t c) {
 	int32_t lo = 0, hi = d->nranges / 2;
-	if (d->near && (uint32_t)c < 0x10000)
-		lo = d->near[c >> 7], hi = d->near[(c >> 7) + 1];
+	if (d->blocks && (uint32_t)c < 0x10000)
+		lo = d->blocks[c >> 7], hi = d->blocks[(c >> 7) + 1];
 	while (lo < hi) {
 		int32_t mid = (int32_t)((uint32_t)(lo + hi) >> 1);
 		if (d->ranges[2 * mid] <= c)
@@ -623,7 +623,9 @@ static inline const uint8_t *note(const uint8_t *l, int32_t *e, int32_t pos) {
 /* run_end is rx_dfa_run_end, and with groups rx_dfa_run_groups. Most states
    on the way through a long word have no flag, so they cost one test. */
 INLINED rx_hit run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g, int groups, int rows) {
-	int32_t e[RX_MAX_SLOTS];
+	/* give reads all it needs of e before it calls a lexer, which may then
+	   write there, so all calls share the slots and take no stack for them. */
+	int32_t *e = groups ? g->r->slots : NULL;
 	int32_t end = -1, at = pos;
 	place p = dfa_first(d, t, pos, rows);
 	if (groups)

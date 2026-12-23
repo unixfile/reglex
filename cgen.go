@@ -364,7 +364,12 @@ func dispatchOf(rules []*rule) (at [129][]int, runs []*cOneRun) {
 	}
 	for i, ru := range rules {
 		one := oneChar(ru.prog)
-		if one == nil || len(ru.moves) > 0 || cEmits(ru) == "RX_EMIT_OTHER" {
+		if one == nil || len(ru.moves) > 0 {
+			continue
+		}
+		// Another lexer may give a run of characters other tokens than each
+		// by itself.
+		if emits := cEmits(ru); emits == "RX_EMIT_OTHER" || emits == "RX_EMIT_WHOLE" {
 			continue
 		}
 		r := &cOneRun{one: one}
@@ -920,9 +925,9 @@ func (g *cgen) writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int
 		nums("notes", "uint16_t", len(at), func(i int) int64 { return int64(at[i]) })
 		nums("noted", "uint8_t", len(lists), func(i int) int64 { return int64(lists[i]) })
 	}
-	near := "NULL"
+	blocks := "NULL"
 	if len(d.Ranges) >= 64 {
-		near = nums("near", "uint16_t", 513, func(i int) int64 {
+		blocks = nums("blocks", "uint16_t", 513, func(i int) int64 {
 			n := 0
 			for k := 0; k < len(d.Ranges) && int(d.Ranges[k]) < i<<7; k += 2 {
 				n++
@@ -935,7 +940,7 @@ func (g *cgen) writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int
 		fmt.Fprintf(w, "%d, ", d.ASCII[c])
 	}
 	fmt.Fprintf(w, "}, %s, %s, %d, %d, %d, %s, %d, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %d};\n",
-		ranges, rclass, len(d.Ranges), d.Other, d.End, start, len(d.Start), win, named, flags, off, keys, next, tmpl, dense, loopName, loopsName, code, notes, noted, give, near, rows, rowed, classes)
+		ranges, rclass, len(d.Ranges), d.Other, d.End, start, len(d.Start), win, named, flags, off, keys, next, tmpl, dense, loopName, loopsName, code, notes, noted, give, blocks, rows, rowed, classes)
 }
 
 // cClasses gives how many classes of characters d has.
@@ -1172,9 +1177,10 @@ func (g *cgen) writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cS
 		return l
 	}
 	// ownEnd names the slot of the end of the match s settles on, where the
-	// rule has one.
+	// rule has one and the automaton follows it. A rule with a look behind
+	// that the automaton does not track is only named.
 	ownEnd := func(s int) string {
-		if d.Named != nil && d.Win[s] >= 0 {
+		if d.Named != nil && d.Win[s] >= 0 && flag(s, rt.Exact) {
 			if g := stays[d.Win[s]].group; g != nil && g.end >= 0 {
 				return edge{g.end, 0}.code(g.base)
 			}

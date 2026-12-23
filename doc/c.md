@@ -64,7 +64,7 @@ Where chroma panics, eg on a call to a lexer that does not exist, `rx_tokens` re
 
 Two bounds are the C's own, and passing one gives trouble too.
 
-Calls inside each other go at most 1,024 deep, or `rx_run.maxdepth`. Each takes some 600 bytes of the C stack, which would overflow with no way to report it. A text can ask for more: RPMSpec lexes the rest of a line after `Name:` with itself, so `Name:` 20,000 times on one line overflowed a stack of 8 MB before the bound. chroma lexes such a text, since Go's stack grows to 1 GB. A caller with a small stack, eg a thread or wasm, sets `maxdepth` lower.
+Calls inside each other go at most 1,024 deep, or `rx_run.maxdepth`. Each takes up to some 700 bytes of the C stack with `-O2`, so the default fits in 1 MiB, and up to 1,700 without optimization. A stack that is too small overflows with no way to report it. A text can ask for more: RPMSpec lexes the rest of a line after `Name:` with itself, so `Name:` 20,000 times on one line overflowed a stack of 8 MB before the bound. chroma lexes such a text, since Go's stack grows to 1 GB. A caller with a small stack, eg a thread or wasm, sets `maxdepth` lower.
 
 A text holds at most 2^30 characters, `RX_MAX_TEXT`, so that every position fits in an `int32_t`.
 
@@ -125,7 +125,7 @@ Clang builds the C for wasm32 as it is. With Debian's `wasi-libc`, `lld` and `li
 clang --target=wasm32-wasi -O2 -IOUT main.c OUT/*.c -Wl,-z,stack-size=8388608 -o main.wasm
 ```
 
-The linker gives a program 64 KiB of stack by default. Nested calls need up to 1,024 times some 600 bytes in the native build, so give it more or lower `maxdepth`.
+The linker gives a program 64 KiB of stack by default. Nested calls need up to 1,024 times some 700 bytes in the native build, so give it more or lower `maxdepth`.
 
 The wasm takes a median 1.46 times the native time in node 20 and 1.62 times in wasmtime 52, and gives the same tokens. This was timed at 47ff3aa on the 25 languages of [bench.md](bench.md), against clang 19 `-O2` for the machine itself, in three rounds with a median spread of 0.4%. In node the least is 1.21 for Bash and Nix and the most 2.27 for Java; in wasmtime 1.49 for Go and 1.99 for HTML and YAML. The time to compile the module is not in these figures: wasmtime takes 2 s for it ahead of time.
 
