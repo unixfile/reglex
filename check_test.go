@@ -77,12 +77,17 @@ func (p *pair) states() map[string][]*rt.Rule {
 
 type sample struct{ file, text string }
 
+// embeddedXML gives the path of chroma's XML file of a language, once load
+// has run.
+var embeddedXML func(file string) string
+
 var load = sync.OnceValues(func() ([]*pair, []sample) {
 	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/alecthomas/chroma/v3").Output()
 	if err != nil {
 		panic(err)
 	}
 	dir := filepath.Join(strings.TrimSpace(string(out)), "lexers")
+	embeddedXML = func(file string) string { return filepath.Join(dir, "embedded", file+".xml") }
 	files, _ := filepath.Glob(filepath.Join(dir, "embedded", "*.xml"))
 	imp := dirImporter(filepath.Join(dir, "embedded"))
 	var pairs []*pair

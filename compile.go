@@ -45,7 +45,7 @@ func compile(pattern string, every bool) (*prog, error) {
 		return nil, err
 	}
 	c.emit(inst{op: opMatch})
-	p := &prog{c.code, groups, c.regs}
+	p := &prog{code: c.code, groups: groups, regs: c.regs}
 	p.markMemo()
 	return p, nil
 }

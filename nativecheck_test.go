@@ -56,6 +56,11 @@ func (c *cSide) find(name string) (*native.Lexer, native.Host) {
 	return nil, nil
 }
 
+// Lex lexes text from the state first, past any delegate.
+func (c *cSide) Lex(r *rt.Run, text, first string, nested bool) []chroma.Token {
+	return (&cSide{c.l.At(first), c.byName}).Tokens(r, text, nested)
+}
+
 func (c *cSide) Tokens(r *rt.Run, text string, nested bool) []chroma.Token {
 	toks, slow, trouble := c.l.Tokens(text, nested, r.Limit, c.find)
 	for _, s := range slow {

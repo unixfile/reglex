@@ -86,6 +86,11 @@ type prog struct {
 	code   []inst
 	groups int
 	regs   int
+	// ways, when not nil, notes for each instruction whether it has failed
+	// and whether it has held, and newWays counts them. The tests set it to
+	// see what their texts reach.
+	ways    [][2]bool
+	newWays int
 }
 
 // match runs p at pos on m, reset to p's registers, and leaves the
@@ -103,7 +108,7 @@ func (p *prog) run(m *rt.M, pc, pos int) (int, bool) {
 			m.Leave(noted)
 			return 0, false
 		}
-		in := &p.code[pc]
+		in, at := &p.code[pc], pc
 		ok := false
 		switch in.op {
 		case opChar:
@@ -162,6 +167,9 @@ func (p *prog) run(m *rt.M, pc, pos int) (int, bool) {
 			ok = m.At(in.x, pos)
 			pc++
 		}
+		if p.ways != nil {
+			p.way(at, ok)
+		}
 		if ok {
 			continue
 		}
@@ -173,5 +181,17 @@ func (p *prog) run(m *rt.M, pc, pos int) (int, bool) {
 		}
 		b := m.Pop()
 		pc, pos = b.PC, b.Pos
+	}
+}
+
+// way notes that the instruction at pc held or failed.
+func (p *prog) way(pc int, held bool) {
+	i := 0
+	if held {
+		i = 1
+	}
+	if !p.ways[pc][i] {
+		p.ways[pc][i] = true
+		p.newWays++
 	}
 }

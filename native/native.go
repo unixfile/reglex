@@ -34,6 +34,32 @@ type Lexer struct {
 
 	once   sync.Once
 	states map[string][]*rt.Rule
+
+	mu sync.Mutex
+	at map[string]*Lexer
+}
+
+// At gives the lexer that starts in state, past any delegate. It panics
+// where l has no such state.
+func (l *Lexer) At(state string) *Lexer {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if q := l.at[state]; q != nil {
+		return q
+	}
+	for i, s := range unsafe.Slice(l.p.states, int(l.p.nstates)) {
+		if s.nrules >= 0 && C.GoString(s.name) == state {
+			p := (*C.rx_lexer)(C.malloc(C.size_t(unsafe.Sizeof(*l.p))))
+			*p = *l.p
+			p.root, p.delegate = C.int32_t(i), nil
+			if l.at == nil {
+				l.at = map[string]*Lexer{}
+			}
+			l.at[state] = &Lexer{p: p, Name: l.Name}
+			return l.at[state]
+		}
+	}
+	panic("no state " + state)
 }
 
 var (

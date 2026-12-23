@@ -36,6 +36,7 @@ CHECKS = {
     "TestGenerated": "each language on texts generated from its own rules",
     "TestRules": "each rule at each position of a text, with the groups it captures",
     "TestCorpus": "files of real projects",
+    "TestEdges": "texts made from the transitions of the automata",
 }
 
 

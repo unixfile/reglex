@@ -29,7 +29,11 @@ mkdir -p lexers && REGLEX_GO=$PWD/lexers go test -count=1 -run '^TestWriteGo$' .
 go test -tags gen -count=1 -v -timeout 1800s .
 ```
 
-[c.md](c.md) has the commands for the C.
+[c.md](c.md) has the commands for the C, and [js.md](js.md) those for the JavaScript.
+
+`TestEdges` runs with `REGLEX_EDGES=1`. It makes texts from the automata instead of drawing them at random from the rules. Each transition of an automaton, a state and a class of characters, gets two texts that take it, one that goes on to a match and one that goes on at random. A text starts in the lexer's state the automaton belongs to, for reglex and for chroma. Rules get random texts too, kept where an instruction holds or fails as it did in no text before.
+
+`TestFuzz` runs for the time `REGLEX_FUZZ_TIME` gives, eg `8h`. It changes texts at random, keeps those that reach a transition, a way of an instruction or a pair of rules that none did before, and compares every one with chroma on each side the build has. `REGLEX_FUZZ_DIR` names a directory for the texts it keeps, from which the next run goes on.
 
 One more test parses the help of the commands with docopt-ng, the maintained Python docopt parser, run through `uv`. It skips when `uv` is missing.
 

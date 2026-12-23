@@ -11,9 +11,10 @@ Usage:
   check.sh -h | --help
   check.sh -V | --version
 
-Runs reglex's tests on the instructions, the generated Go and the C of a
-commit, and compares each with chroma on the files of published projects,
-up to 40 and up to 600 of a language. It writes the result to the new
+Runs reglex's tests on the instructions, the generated Go, the C and the
+JavaScript of a commit, and compares each with chroma on the files of
+published projects, up to 40 and up to 600 of a language, and on texts made
+from the transitions of the automata. It needs node. It writes the result to the new
 directory OUT: record.txt, which says what ran, on what and the counts, and
 the log of each run. A text on which a lexer differs from chroma is kept
 whole in OUT/LOG.record.texts. It fetches the projects into CORPUS, 7.5 GB,
@@ -42,7 +43,7 @@ tests() {
 	return "$status"
 }
 
-# side SIDE TAGS CORPUS OUT: run the suite and TestCorpus on a side.
+# side SIDE TAGS CORPUS OUT: run the suite, TestCorpus and TestEdges on a side.
 side() {
 	local side="$1" tags="$2" corpus="$3" out="$4" n='' status=0
 	tests "$side" "$tags" suite "$out/$side.log" &
@@ -52,7 +53,16 @@ side() {
 			tests "$side" "$tags" "corpus, $n files" "$out/$side-corpus-$n.log" -run '^TestCorpus$' &
 		wait $! || status=1
 	done
+	REGLEX_EDGES=1 tests "$side" "$tags" edges "$out/$side-edges.log" -run '^TestEdges$' &
+	wait $! || status=1
 	return "$status"
+}
+
+# write_js TREE LOG: write every lexer of TREE as JavaScript into it.
+write_js() {
+	local tree="$1" log="$2" xml=''
+	xml=$(cd "$tree" && go list -m -f '{{.Dir}}' github.com/alecthomas/chroma/v3)/lexers/embedded
+	(cd "$tree" && go build -o reglex . && ./reglex js -C "$xml" jslexers) >>"$log" 2>&1
 }
 
 # names RESULT LOG: print the tests that ended in RESULT, on one line.
@@ -61,7 +71,7 @@ names() {
 }
 
 main() {
-	local rev=HEAD corpus='' out='' tree='' failed='' vm='' go='' c='' f='' args="$*"
+	local rev=HEAD corpus='' out='' tree='' failed='' vm='' go='' c='' js='' f='' n='' args="$*"
 	while [ $# -gt 0 ]; do
 		case $1 in
 		-h | --help)
@@ -88,7 +98,7 @@ main() {
 		shift
 	done
 	[ $# -eq 2 ] || usage_error "want CORPUS and OUT"
-	need go git "${CC:-cc}" ar tar awk
+	need go git node "${CC:-cc}" ar tar awk
 	corpus=$(absolute "$1")
 	out=$(absolute "$2")
 	[ ! -e "$out" ] || error 17 "$2 exists"
@@ -105,9 +115,10 @@ main() {
 	"$tree/testdata/corpus/fetch.sh" "$corpus"
 	step="build $rev"
 	write_lexers "$tree" "$out/build.log"
+	write_js "$tree" "$out/build.log"
 	step="run the tests"
 	cd -- "$tree"
-	# The three at once save most of the time, but under their load chroma
+	# The four at once save most of the time, but under their load chroma
 	# gives up on some more texts, which are then left out.
 	side instructions '' "$corpus" "$out" &
 	vm=$!
@@ -115,12 +126,17 @@ main() {
 	go=$!
 	side C c "$corpus" "$out" &
 	c=$!
+	side JavaScript node "$corpus" "$out" &
+	js=$!
 	wait "$vm" || failed='the tests on the instructions'
 	wait "$go" || failed="$failed${failed:+, }the tests on the Go"
 	wait "$c" || failed="$failed${failed:+, }the tests on the C"
-	for f in instructions Go C; do
-		cat -- "$out/$f.log.record" "$out/$f-corpus-40.log.record" "$out/$f-corpus-600.log.record" >>"$record"
-		rm -- "$out/$f.log.record" "$out/$f-corpus-40.log.record" "$out/$f-corpus-600.log.record"
+	wait "$js" || failed="$failed${failed:+, }the tests on the JavaScript"
+	for f in instructions Go C JavaScript; do
+		for n in '' -corpus-40 -corpus-600 -edges; do
+			cat -- "$out/$f$n.log.record" >>"$record"
+			rm -- "$out/$f$n.log.record"
+		done
 	done
 	if [ -n "$failed" ]; then
 		step=$failed
