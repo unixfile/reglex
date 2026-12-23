@@ -224,7 +224,10 @@ def checks(r):
             for k, v in c.items():
                 if k.startswith(test + ".left_out."):
                     left.append(f"{side}, {test}: {v}")
-    table(["Check", "Side", "Comparisons", "Text", "Differ", "Left out"], sorted(rows, key=lambda x: list(CHECKS.values()).index(x[0].split(", at most")[0])))
+    first = [x[0] for x in rows]
+    order = list(CHECKS.values())
+    rows.sort(key=lambda x: (order.index(x[0].split(", at most")[0]), first.index(x[0])))
+    table(["Check", "Side", "Comparisons", "Text", "Differ", "Left out"], rows)
     for (side, run), c in r.counts.items():
         print(f"{side}, {run}: {c['tests.passed']} tests passed; skipped: {c['tests.skipped'] or 'none'}")
         for key in ("TestSamples.languages", "TestSamples.languages_without_a_sample", "TestSamples.rules", "TestSamples.instructions",

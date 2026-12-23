@@ -107,7 +107,8 @@ main() {
 	write_lexers "$tree" "$out/build.log"
 	step="run the tests"
 	cd -- "$tree"
-	# The three at once take a fifth of the time and leave out the same texts.
+	# The three at once save most of the time, but under their load chroma
+	# gives up on some more texts, which are then left out.
 	side instructions '' "$corpus" "$out" &
 	vm=$!
 	side Go gen "$corpus" "$out" &

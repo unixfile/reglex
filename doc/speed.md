@@ -4,6 +4,10 @@ This is the record of how the lexers became fast, oldest first, with what was tr
 
 Each section describes the code of its date, and later sections change some of it. A figure compares only with others of its own table, since the texts and the machine's load differ between them. The sections up to 2026-12-22 time `testdata/bench`, one file per language lexed thousands of times. The CPU learns such a file, so a file read once takes longer.
 
+[bench/compare.sh](../bench/compare.sh) times any two commits in turns, so the gain of a step can be checked, as [bench.md](bench.md) describes. It times the corpus of that page, so for the steps up to 2026-12-22 it gives other figures than the ones here.
+
+A trial is a form that was timed and dropped, or a figure whose code was never committed. Each is marked as a trial with its date and the commit it was timed on. Its code is not in the repository, so its figures cannot be checked.
+
 ## The first timing, 2026-12-18
 
 Lexing time in µs a line, for the files of hueview's benchmark, one per language. hueview is the program reglex was first made for, with lexers written by hand:
@@ -152,21 +156,21 @@ HTML took 0.68 times its time and Python 0.89. The other 23 languages moved betw
 
 The automaton read its tables at each byte: whether the state settles, its loop of bytes, the byte's class, the template's next state, the row's own classes and the accept flag. An automaton of at most 1,000 states is now also a Go function, with a label for each state that reads on. At each label a plain loop takes the bytes that keep the automaton in that state, then a `switch` on the next character's class goes to the next state's label, or returns the rule of a state that settles. Whether a state accepts, and which rule it settles on, are written into the code. `TestDFACode` checks that each function gives what its tables give at every position of the lexer's samples.
 
-The generated lexers took 0.84 to 1.00 times their time, median 0.86, and 0.037 of chroma v3.1.1's time against 0.040, eg Rust 0.85, C 0.89 and HTML 0.91. Java, MySQL, Python and Ruby moved 0% to 2%: an automaton of each is past the cap, at 1,101 to 2,168 states. Markdown moved 2% with all its automata as code. The lexers grew from 3,112,480 to 7,240,732 lines. These are medians of five runs on 2026-12-20 on alpha1, taken in turn with reglex at 68dc314 and with the change; the first agreed with the Bygroups as Go column within 0.01.
+The generated lexers took 0.84 to 1.00 times their time, median 0.86, and 0.037 of chroma v3.1.1's time against 0.040, eg Rust 0.85, C 0.89 and HTML 0.91. Java, MySQL, Python and Ruby moved 0% to 2%: an automaton of each is past the cap, at 1,101 to 2,168 states. Markdown moved 2% with all its automata as code. The lexers grew from 3,112,480 to 7,240,732 lines. These are medians of five runs on 2026-12-20 on a Core Ultra 5 125H, taken in turn with reglex at 68dc314 and with the change; the first agreed with the Bygroups as Go column within 0.01.
 
-That was with a cap of 1,000 states. A cap of 2,500, which writes 2,042 automata as code, took Java to 0.87 of its time, MySQL to 0.84, Python to 0.87 and Ruby to 0.89, and left the other languages within 3%, as medians of five runs on 2026-12-20 on alpha1 against 02582e1. The lexers grew to 9,853,996 lines. The user said of the size "practically speaking, it isnt a constraint".
+That was with a cap of 1,000 states. A cap of 2,500, which writes 2,042 automata as code, took Java to 0.87 of its time, MySQL to 0.84, Python to 0.87 and Ruby to 0.89, and left the other languages within 3%, as medians of five runs on 2026-12-20 on a Core Ultra 5 125H against 02582e1. The lexers grew to 9,853,996 lines. The size was judged to be no constraint.
 
-A cap of 6,000 took CSS to 0.93 of its time and left Bash, JSON and XML within 1%, in one quick run on alpha1 on 2026-12-22 against a8e6e84. CSS is the one bench language with automata between 2,500 and 6,000 states, four of them; 22 more languages hold such automata, eg Arduino, Julia, SCSS and Swift, but have no bench file. The lexers grew from 9,854,325 to 12,942,091 lines and the gen test binary from 348 MB to 405 MB. The size costs little memory, since the kernel reads in only the pages a program touches: a program that imports every lexer held 33 MB of its binary resident at start at either cap, and after lexing all 25 bench languages 49.1 MB at 2,500 and 50.3 MB at 6,000, in a binary of 344 MB and 400 MB. A forced GC took 0.7 to 2.3 ms at either cap.
+A cap of 6,000 took CSS to 0.93 of its time and left Bash, JSON and XML within 1%, in one quick run on a Core Ultra 5 125H on 2026-12-22 against a8e6e84. CSS is the one bench language with automata between 2,500 and 6,000 states, four of them; 22 more languages hold such automata, eg Arduino, Julia, SCSS and Swift, but have no bench file. The lexers grew from 9,854,325 to 12,942,091 lines and the gen test binary from 348 MB to 405 MB. The size costs little memory, since the kernel reads in only the pages a program touches: a program that imports every lexer held 33 MB of its binary resident at start at either cap, and after lexing all 25 bench languages 49.1 MB at 2,500 and 50.3 MB at 6,000, in a binary of 344 MB and 400 MB. A forced GC took 0.7 to 2.3 ms at either cap.
 
 ### Chunks of a large text, from 4 MiB
 
-`BenchmarkChunks` lexes each bench file repeated to 4 MiB, whole and in chunks, on the 8 threads of alpha1's 4 performance cores. A first form kept a chunk only when the loop stopped exactly at its start in the first state alone; C, C++, JSON, JavaScript, Lua, PHP and Rust kept none of 63 chunks, likely because a token such as `\n    ` spans the line start, and chunks took 1.61 times as long in the median. Marks after each line start, where the loop can rejoin a chunk, raised most languages to all 63, but chunks still took 1.33 times as long: they built every token in memory and copied them into one list, while the loop lexed whole reuses a batch of 512 tokens, and the garbage collector's share grew. Handing kept chunks to `Tokenise` without the copy gave a median of 0.83 of the whole text's time, eg Docker 0.61, Makefile 0.62 and markdown 0.37, but C 1.24 and C++ 2.04 times, whose chunks seldom rejoin the loop while their goroutines take the cores it runs on. These are medians of three runs on 2026-12-20. So `rt.ChunkMin` stayed 0.
+`BenchmarkChunks` lexes each bench file repeated to 4 MiB, whole and in chunks, on the 8 threads of the 4 performance cores of a Core Ultra 5 125H. A first form, a trial of 2026-12-20 on the way to 5493b48, kept a chunk only when the loop stopped exactly at its start in the first state alone; C, C++, JSON, JavaScript, Lua, PHP and Rust kept none of 63 chunks, likely because a token such as `\n    ` spans the line start, and chunks took 1.61 times as long in the median. Marks after each line start, where the loop can rejoin a chunk, raised most languages to all 63, but chunks still took 1.33 times as long: they built every token in memory and copied them into one list, while the loop lexed whole reuses a batch of 512 tokens, and the garbage collector's share grew. Handing kept chunks to `Tokenise` without the copy gave a median of 0.83 of the whole text's time, eg Docker 0.61, Makefile 0.62 and markdown 0.37, but C 1.24 and C++ 2.04 times, whose chunks seldom rejoin the loop while their goroutines take the cores it runs on. These are medians of three runs on 2026-12-20. So `rt.ChunkMin` stayed 0.
 
 C and C++ lost because a chunk rejoined the loop only where both stood on the same whole stack. In C++ `{` in `statement` pushes `root` and nothing pops it, so the stack grows with every block, and after the first copy of cache.cc no chunk matched again. A C chunk lexed a function body in `root` and never reached the `function` state the loop stood in. The loop reads only the top of its stack, so a chunk now rejoins where the states on top agree, until the chunk pops below them. That alone took C++ to 0.87 and CSS to 0.49 but left C at 1.26. Each chunk now starts in the stack the loop stood in most often at a line start in the first 32 KiB, with `root` below to a depth of 16, which took C to 0.92. Two fixes followed. A nested lexer's depths, eg Bash in Docker's `RUN`, had counted as pops of the chunk's stack, which took Docker to 1.06. Copying 16 states at each line took XML to 1.22 and YAML to 1.02, so a line that leaves the stack as it was now shares the states of the mark before.
 
 Now no language takes longer in chunks than whole. The median is 0.82 of the whole text's time, eg C 0.87, C++ 0.78, CSS 0.77, Docker 0.62, Makefile 0.60 and markdown 0.37; the slowest are Lua at 0.98 and Python at 0.95. CSS took 0.49 when every chunk started in `root`. A chunk that starts one state too deep stays one too deep, so the loop lexes each line with a `}` itself, while a chunk that starts too shallow catches up at the next `}`. These are medians of three runs on 2026-12-21. `rt.ChunkMin` stayed 0 until a threshold was timed.
 
-`REGLEX_CHUNK_LEN` sets the length `BenchmarkChunks` lexes, in bytes, default 4 MiB; the text is cut at the first line start from that length. Timed on alpha1 on 2026-12-22 as medians of three runs, chunks took this share of the whole text's time:
+`REGLEX_CHUNK_LEN` sets the length `BenchmarkChunks` lexes, in bytes, default 4 MiB; the text is cut at the first line start from that length. Timed on a Core Ultra 5 125H on 2026-12-22 as medians of three runs, chunks took this share of the whole text's time:
 
 | Length | Whole, median ms | Chunks over whole, median | Slowest |
 |---|---|---|---|
@@ -176,11 +180,13 @@ Now no language takes longer in chunks than whole. The median is 0.82 of the who
 | 1 MiB | 12 | 0.84 | C 1.21, Lua 1.00 |
 | 4 MiB | 56 | 0.83 | C 0.97, Lua 0.96 |
 
-C at 1 MiB took 20.3 to 20.9 ms in chunks against 16.9 to 17.0 ms whole in all three runs, so its loss there is not noise. C at 4 MiB took 0.97, against 0.87 on 2026-12-21. Each text repeats one file, so the stack the loop learns in the first 32 KiB recurs in every copy; a large text that does not repeat itself may rejoin less often. Raw output is in `csi/sketch/36/c36len-*.txt`.
+C at 1 MiB took 20.3 to 20.9 ms in chunks against 16.9 to 17.0 ms whole in all three runs, so its loss there is not noise. C at 4 MiB took 0.97, against 0.87 on 2026-12-21. Each text repeats one file, so the stack the loop learns in the first 32 KiB recurs in every copy; a large text that does not repeat itself may rejoin less often.
 
 So `rt.ChunkMin` is 4 MiB by default, the one length timed at which no bench language took longer in chunks. A caller sets it to 0 to keep chunks off.
 
 ### Groups from the automaton, not kept
+
+This is a trial of 2026-12-19 on 712b67f.
 
 A later form, without the copies, is kept: see "Groups of bygroups rules from the automaton".
 
@@ -192,7 +198,7 @@ It was slower. In the states that hold a bygroups rule the automata had 1.57 tim
 
 The generated lexers now take 4.6 to 35 times less time than at 968a754, least for HTML and most for Markdown, and 12 to 118 times less than chroma v3.1.1 in the first table. Against hueview's own lexers in that table, Nix takes 0.25 times as long, Kotlin 0.71, Ruby 0.72, MySQL 0.90, XML 0.98 and Makefile 0.99, 18 more languages are within 2 times, and HTML takes 2.48 times as long; the median is 1.26. What is left is spread out: the loop's work per token, the automaton, and the matchers and resets of the rules it does not follow, mostly those that give several tokens.
 
-A trail that notes each register once after each way back made every language 2% to 8% slower, and a cache of nested lexers by name gained under 4%; neither was kept.
+Two trials of 2026-12-18, before 30a08e6, were not kept. A trail that notes each register once after each way back made every language 2% to 8% slower, and a cache of nested lexers by name gained under 4%.
 
 ### Why JSON, HTML and Markdown lag
 
@@ -222,7 +228,7 @@ CPU profiles of the drained runs, with each sample counted under the innermost o
 | `emit` | 0% | 14% | 1% |
 | Hand-over to the caller | 3% | 6% | 6% |
 
-Each file lags for a reason of its own. Three what-ifs, made in a copy and not kept, show how much each reason costs.
+Each file lags for a reason of its own. Three trials of 2026-12-18 on 30a08e6, made in a copy and not kept, show how much each reason costs.
 
 Markdown makes 33 times hueview's tokens. chroma's inline state ends in `.|\n`, so each character of plain text is a token: 28,729 of the 29,242. Each is a round of the loop, with the automaton, a reset and a match, at about 33 ns. A rule before it that takes a run of characters no earlier rule can start, `` (?:[^\s\\<`@#!\[]|[^\S\n](?![*_~]))+ ``, gave the same merged tokens on this file and on chroma's four samples, in 2,104 tokens. It took 0.422 µs a line, 1.2 times hueview. 51 of chroma's 320 files have a rule that takes any one character, eg Makefile, Nix and YAML. reglex now takes such runs in every lexer, as "Runs of one character" says.
 
@@ -232,7 +238,7 @@ HTML makes 1.9 times hueview's tokens, and 38% of its tokens are empty: groups s
 
 ### Where Rust's time goes
 
-Rust is the second slowest against hueview, after HTML: 1.99 times its time in the nightly run of 2026-12-20, at reglex 11a8a65. A CPU profile of drained runs on alpha1, pinned the same way, over 10 s, is in `csi/sketch/rust/prof.txt`. Drained, Rust takes 0.237 µs a line, and collected 0.373; hueview takes 0.187 with its list. It makes 4,062 tokens, against 3,459 merged, and none is empty.
+Rust is the second slowest against hueview, after HTML: 1.99 times its time in a run of 2026-12-20, at reglex 11a8a65. A CPU profile of drained runs was taken there, pinned the same way, over 10 s. Drained, Rust takes 0.237 µs a line, and collected 0.373; hueview takes 0.187 with its list. It makes 4,062 tokens, against 3,459 merged, and none is empty.
 
 | Part | µs a line |
 |---|---|
@@ -270,7 +276,7 @@ Compressed on 2026-12-20, the test binary, which also holds the VM and the tests
 
 With the tags `gen` and `c`, `BenchmarkFiles` times the C lexers beside chroma and the generated Go in two ways. `c-cgo` is what a Go caller pays: the text goes to C as code points and the tokens come back as Go strings. `c` times the lexing in C alone, on text already in C, with the tokens left in C.
 
-At reglex eb02379 the C lexers lack the speed work the Go lexers got after e041898. On alpha1, pinned to its 8 performance threads, as medians of five runs on `testdata/bench`, `c` took a median 2.34 times the generated Go's time, from 1.18 for HTML to 8.25 for Markdown, and `c-cgo` 3.25 times. Markdown, CSS and Ruby took the longest, at 7.7 to 8.3 times.
+At reglex eb02379 the C lexers lack the speed work the Go lexers got after e041898. On a Core Ultra 5 125H, pinned to its 8 performance threads, as medians of five runs on `testdata/bench`, `c` took a median 2.34 times the generated Go's time, from 1.18 for HTML to 8.25 for Markdown, and `c-cgo` 3.25 times. Markdown, CSS and Ruby took the longest, at 7.7 to 8.3 times.
 
 ```
 REGLEX_GO=$PWD/lexers go test -count=1 -run TestWriteGo .
@@ -278,11 +284,11 @@ REGLEX_C=$PWD/clexers go test -count=1 -run '^TestWriteC$' -timeout 1800s .
 REGLEX_BENCH=testdata/bench go test -tags 'gen c' -run '^$' -bench Files .
 ```
 
-The four checks passed under the tag `c` at eb02379 in 1,507 s on alpha1, where TestWriteC built the C lexers in 80 s.
+The four checks passed under the tag `c` at eb02379 in 1,507 s on a Core Ultra 5 125H, where TestWriteC built the C lexers in 80 s.
 
 ### The speed work of the Go target in C, 2026-12-22
 
-From 325b58e to 8b8e3c3 the C lexers took the Go target's speed work step by step, except chunks. Each step was timed on alpha1 against the generated Go of 79e42fc: 10 rounds, each round timing every step's `c` side in turn, pinned to the 8 performance threads, once the load was below 1. The figures are medians of the C's time over the generated Go's on `testdata/bench`; the median spread of a language's 10 rounds was 4.4 to 6.5%.
+From 325b58e to 8b8e3c3 the C lexers took the Go target's speed work step by step, except chunks. Each step was timed on a Core Ultra 5 125H against the generated Go of 79e42fc: 10 rounds, each round timing every step's `c` side in turn, pinned to the 8 performance threads, once the load was below 1. The figures are medians of the C's time over the generated Go's on `testdata/bench`; the median spread of a language's 10 rounds was 4.4 to 6.5%.
 
 | Step | Commit | C over Go | Least | Most |
 |---|---|---|---|---|
@@ -295,13 +301,15 @@ From 325b58e to 8b8e3c3 the C lexers took the Go target's speed work step by ste
 
 The C now takes a median 0.46 times the generated Go's time, and less than it on every bench language but Markdown, where the two are level. The automaton gives the most: it halves the time of every language, and takes Python from 2.97 to 0.58 times Go and Ruby from 4.10 to 0.58. Bygroups tokens as code change only HTML, from 0.62 to 0.50; elsewhere they are within the spread.
 
-The automata as code cost in the build. gcc 12 with `-O2` took 38 min for `css.c` with automata of up to 6,000 states as code, Go's cap, against 10 s at 1,000, so the C keeps its own cap, 1,000 then and 1,250 since 2026-12-23, which `--code-states` sets. At 1,000 the C is 7.8 M lines, and TestWriteC writes and builds it on alpha1 in 230 s, against 82 s with the automata as tables.
+The automata as code cost in the build. gcc 12 with `-O2` took 38 min for `css.c` with automata of up to 6,000 states as code, Go's cap, against 10 s at 1,000, so the C keeps its own cap, 1,000 then and 1,250 since 2026-12-23, which `--code-states` sets. At 1,000 the C is 7.8 M lines, and TestWriteC writes and builds it on a Core Ultra 5 125H in 230 s, against 82 s with the automata as tables.
 
 At 1,000, 71 of the 2,084 automata stay tables, in 48 lexers, among them CSS, SCSS and Stylus with four each. What they would gain as code is unmeasured.
 
 ### SIMD, 2026-12-22
 
-`RX_SIMD` and its three parts, `RX_SIMD_RUN`, `RX_SIMD_TAKE` and `RX_SIMD_DFA`, were timed on alpha1 like the steps above: 10 rounds of six builds, against the generated Go. Every build passed the four checks under the tag c, the plain one and the one with `RX_SIMD` on in full; a build with one part alone runs a subset of that code.
+This scan was dropped on 2026-12-23, so the figures of this section and the next are trials. The code was in the repository from 281aa20 to d999de9, but its scripts are not.
+
+`RX_SIMD` and its three parts, `RX_SIMD_RUN`, `RX_SIMD_TAKE` and `RX_SIMD_DFA`, were timed on a Core Ultra 5 125H like the steps above: 10 rounds of six builds, against the generated Go. Every build passed the four checks under the tag c, the plain one and the one with `RX_SIMD` on in full; a build with one part alone runs a subset of that code.
 
 | Build | C over Go | Least | Most |
 |---|---|---|---|
@@ -316,11 +324,11 @@ The gain is the automaton's: its loop over a state's characters takes XML from 0
 
 The part switches and the compile-time choice timed here are gone: `RX_SIMD` is the one switch and picks the scan at run time, as the next section tells.
 
-Lua took 1.00 times Go in the plain build against 0.43 at 8b8e3c3, where nothing in its code changed. It did not show outside the Go test binary: built alone on alpha1, the Lua lexer took 55.8 µs a run against 54.3. The plain build with `-falign-loops=32` took Lua back to 0.46. A change in where the code of a 9.4 M-line library lands can move a language that far, so one language's figure in one build is not evidence of a change in its code.
+Lua took 1.00 times Go in the plain build against 0.43 at 8b8e3c3, where nothing in its code changed. It did not show outside the Go test binary: built alone on the same machine, the Lua lexer took 55.8 µs a run against 54.3. The plain build with `-falign-loops=32` took Lua back to 0.46. A change in where the code of a 9.4 M-line library lands can move a language that far, so one language's figure in one build is not evidence of a change in its code.
 
 ### SIMD picked at run time, 2026-12-22
 
-gcc does not inline a function built for SSSE3 into code that is not, so the run-time choice costs a call per scan. It was timed on alpha1, on one performance thread of a Core Ultra 5 125H, in C alone with `perf stat`. The figures are cycles over the plain build's, medians over the languages; wall time agreed.
+gcc does not inline a function built for SSSE3 into code that is not, so the run-time choice costs a call per scan. It was timed on one performance thread of a Core Ultra 5 125H, in C alone with `perf stat`. The figures are cycles over the plain build's, medians over the languages; wall time agreed.
 
 | Text | SSSE3 at compile time | Picked at run time |
 |---|---|---|
@@ -434,7 +442,7 @@ This was timed on 2026-12-23 against fd22357, in three rounds on the corpus of [
 
 The spread of the rounds was 2% to 6%. `Spans` gains most on TOML, 0.18 of the cycles and 0.29 of the time, and least on YAML in cycles, 0.60, and on Makefile in time, 0.62. `Tokens` got 7% slower, since it now makes its list from batches of spans.
 
-Spans of 24 bytes, with positions of 64 bits, took 0.64 of the cycles and 0.63 of the time, no better than the list of tokens. So the size counts for more than the pointer. The 32 bits limit a text to 1 GiB.
+In a trial of 2026-12-23 on fd22357, spans of 24 bytes, with positions of 64 bits, took 0.64 of the cycles and 0.63 of the time, no better than the list of tokens. So the size counts for more than the pointer. The 32 bits limit a text to 1 GiB.
 
 ### Rules that call lexers, optional groups and ends of their own
 
@@ -471,7 +479,7 @@ An automaton stays in many of its states over a run of characters, eg the text b
 
 The C runs some four instructions a cycle on these texts, so fewer instructions are what a scan can gain. They fell to 0.80 at the median and to 0.70 for XML, while the branch misses rose by 3%.
 
-This was timed in three rounds with a median spread of 0.8%. The C took 0.944 of the time of the step before, from 0.847 for XML to 0.997 for Markdown. A table for each loop took 0.937, but it added 1.2 MB of program text; the shared ones add 0.3 MB to the 17.1 MB of the 28 lexers timed.
+This was timed in three rounds with a median spread of 0.8%. The C took 0.944 of the time of the step before, from 0.847 for XML to 0.997 for Markdown. A table for each loop, a trial of 2026-12-23 on 862fb49, took 0.937, but it added 1.2 MB of program text; the shared ones add 0.3 MB to the 17.1 MB of the 28 lexers timed.
 
 ### Rows for the automata over the cap
 
@@ -485,7 +493,7 @@ A cell takes four bytes where a table's takes two. Over all 320 lexers 51 automa
 
 ### Tried and not kept
 
-Each was timed on the C, in three rounds with a median spread of 0.7% to 0.9%, against the code before the automaton went on by itself.
+These are trials of 2026-12-22 on edc0ae5. Each was timed on the C, in three rounds with a median spread of 0.7% to 0.9%, against the code before the automaton went on by itself.
 
 | Attempt | Median | Least | Most |
 |---|---|---|---|
@@ -497,12 +505,12 @@ The first ran every automaton from its tables, so its figure is what code saves 
 
 Building with gcc's profile feedback took 0.937, from 0.894 for HTML to 0.972 for XML. That is a bound and not a result, since gcc trained on the same texts it was timed on. It shows about how much a better order of the same code can give.
 
-Three more were timed on the C on top of the steps above:
+Three more trials of 2026-12-22 were timed on the C on top of the steps up to 0672754:
 
 - A match that pushes a fixed state or pops one jumped straight into the next state's automaton, without a return to the loop. It took 1.008 of the time, from 0.989 for JSON to 1.150 for XML, where the branch misses doubled.
 - Positions of 64 bits, which save a sign extension at each character, took 1.020, from 0.991 to 1.060 for Python, with 1.013 times the instructions.
 - A test for a space before the `switch` of a state that begins a match, on the guess that a space is common there, took 0.993, from 0.959 for Lua to 1.034 for HTML. That was in nine rounds with a median spread of 1.2%. The branch misses stayed the same.
 
-The C moved on with `pos += pos < n`, which stays in place at the end of the text. Every state settles there, so a plain `pos++` gives the same. It saved 0.9% of the instructions and took 1.009 times the time, from 0.976 to 1.047 for MySQL, at a spread of 0.9%.
+In another trial of that day, the C moved on with `pos += pos < n`, which stays in place at the end of the text. Every state settles there, so a plain `pos++` gives the same. It saved 0.9% of the instructions and took 1.009 times the time, from 0.976 to 1.047 for MySQL, at a spread of 0.9%.
 
-A scan over a run of characters that tests four at once and finds the end among them without a branch took 1.182 of the time, from 1.078 for Markdown to 1.412 for XML, though 12% fewer branches were mispredicted. What follows the scan waits for its result, where the CPU else goes on with a guess that is mostly right.
+In a trial of 2026-12-23 on the way to 2404862, a scan over a run of characters that tests four at once and finds the end among them without a branch took 1.182 of the time, from 1.078 for Markdown to 1.412 for XML, though 12% fewer branches were mispredicted. What follows the scan waits for its result, where the CPU else goes on with a guess that is mostly right.

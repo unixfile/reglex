@@ -18,7 +18,15 @@ It stops at the first failure and commits nothing. It works in this order:
 
 The report is `update/report.txt`, beside the two dumps, their diff and the log of each check. `.gitignore` keeps `update/` out of git. The script refuses to start while `update/` exists, so that no report is lost.
 
-After it passes, put the new version and figures from the report in `doc/checks.md` and commit that with `go.mod` and `go.sum`. After it fails, `git checkout go.mod go.sum` goes back.
+After it passes, commit `go.mod` and `go.sum`. After it fails, `git checkout go.mod go.sum` goes back.
+
+chroma decides which files of the corpus belong to a language, so a new release can change the files a run takes. Write their sums again, with the corpus in `DIR`, and commit them too:
+
+```
+REGLEX_CORPUS=DIR REGLEX_CORPUS_SUMS=$PWD/testdata/corpus/SUMS go test -count=1 -run '^TestCorpusSums$' .
+```
+
+Then run `bench/check.sh` and `bench/run.sh` as [checks.md](checks.md) and [bench.md](bench.md) describe, and put their records and tables in place of the old ones.
 
 A new major version is another Go module, eg `chroma/v4`, so the script stops there and the imports change by hand first.
 

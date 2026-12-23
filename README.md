@@ -4,7 +4,7 @@ reglex makes fast lexers for syntax highlighting, in Go or C, for 320 languages.
 
 The languages come from [chroma](https://github.com/alecthomas/chroma), a syntax highlighter written in Go and used by eg the site generator Hugo. chroma describes most of its languages in XML files, as rules made of regular expressions, and runs those through a regex engine each time it lexes a text. reglex reads the same files once and writes each language as code of its own.
 
-The code gives the same tokens in far less time. Over 25 common languages the generated Go is a median 39 times faster than chroma v3.1.1 and the C 123 times, as [doc/bench.md](doc/bench.md) shows. That helps a Go program that spends too long in chroma's lexers, and a program in another language can call the C.
+The code gives the same tokens in far less time. Over 25 common languages the generated Go is a median 39 times faster than chroma v3.1.1 and the C 126 times, as [doc/bench.md](doc/bench.md) shows. That helps a Go program that spends too long in chroma's lexers, and a program in another language can call the C.
 
 The tokens are chroma's, except that empty ones are left out and a run of one-character tokens of one type comes as one. All 320 XML files translate, and no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. The few languages chroma writes in Go, eg HTTP, are not translated.
 
@@ -117,8 +117,8 @@ To use the lexers:
 
 To judge them:
 
-- [doc/checks.md](doc/checks.md): how the tokens are compared with chroma's, how to run the checks and what they left out
-- [doc/bench.md](doc/bench.md): chroma, the Go and the C timed on 1 MB of files per language, and how to time them
+- [doc/checks.md](doc/checks.md): how the tokens are compared with chroma's, how to run the checks, their result and what they left out
+- [doc/bench.md](doc/bench.md): chroma, the Go and the C timed on 1 MB of files per language, and how to repeat it or compare two commits
 - [doc/departures.md](doc/departures.md): the five rules reglex writes differently from chroma, and why
 
 To work on reglex:

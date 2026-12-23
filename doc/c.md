@@ -86,7 +86,7 @@ gcc *.o -o main
 
 Both compile steps run in one directory, since gcc finds the counts by the names of the object files. Train on files of every language the program lexes, for gcc treats code that never ran as rare.
 
-The table gives the times over `gcc -O2`, on 2026-12-23 at b1aa760: gcc 14.2 and clang 19.1.7, 23 languages on 1 MB of files each, on one performance core of a Core Ultra 5 125H. Each figure is a median of three rounds with three orders of functions, and the median spread was 0.9%. The profiles came from other files than the timed ones, 1.5 MB per language. Every build gave the same tokens.
+The figures of this section are trials: the scripts that made them are not in the repository. The table gives the times over `gcc -O2`, on 2026-12-23 at b1aa760: gcc 14.2 and clang 19.1.7, 23 languages on 1 MB of files each, on one performance core of a Core Ultra 5 125H. Each figure is a median of three rounds with three orders of functions, and the median spread was 0.9%. The profiles came from other files than the timed ones, 1.5 MB per language. Every build gave the same tokens.
 
 | Build | Median | Least | Most |
 |---|---|---|---|
@@ -127,7 +127,7 @@ clang --target=wasm32-wasi -O2 -IOUT main.c OUT/*.c -Wl,-z,stack-size=8388608 -o
 
 The linker gives a program 64 KiB of stack by default. Nested calls need up to 1,024 times some 700 bytes in the native build, so give it more or lower `maxdepth`.
 
-The wasm takes a median 1.46 times the native time in node 20 and 1.62 times in wasmtime 52, and gives the same tokens. This was timed at 47ff3aa on the 25 languages of [bench.md](bench.md), against clang 19 `-O2` for the machine itself, in three rounds with a median spread of 0.4%. In node the least is 1.21 for Bash and Nix and the most 2.27 for Java; in wasmtime 1.49 for Go and 1.99 for HTML and YAML. The time to compile the module is not in these figures: wasmtime takes 2 s for it ahead of time.
+In a trial of 2026-12-23, the wasm takes a median 1.46 times the native time in node 20 and 1.62 times in wasmtime 52, and gives the same tokens. This was timed at 47ff3aa on the 25 languages of [bench.md](bench.md), against clang 19 `-O2` for the machine itself, in three rounds with a median spread of 0.4%. In node the least is 1.21 for Bash and Nix and the most 2.27 for Java; in wasmtime 1.49 for Go and 1.99 for HTML and YAML. The time to compile the module is not in these figures: wasmtime takes 2 s for it ahead of time.
 
 The module holds 44 lexers in 40.1 MB, 4.5 MB with gzip. The native program is 43.4 MB. Clang takes 107 s to build it on 16 threads, against 47 s for the native one.
 
@@ -144,7 +144,7 @@ REGLEX_C=$PWD/clexers go test -count=1 -run '^TestWriteC$' -timeout 1800s .
 go test -tags c -count=1 -v -timeout 3600s .
 ```
 
-The first writes the same tree as `reglex c` to `clexers/`, which `.gitignore` keeps out of git, and builds it into `clexers/libreglex.a` with `CC`, by default `cc`, and with the flags in `REGLEX_CFLAGS` besides its own. The second runs the four checks on the C lexers through package `native`, the cgo glue, with chroma's lexers written in Go as the host's.
+The first writes the same tree as `reglex c` to `clexers/`, which `.gitignore` keeps out of git, and builds it into `clexers/libreglex.a` with `CC`, by default `cc`, and with the flags in `REGLEX_CFLAGS` besides its own. The second runs the checks on the C lexers through package `native`, the cgo glue, with chroma's lexers written in Go as the host's. [checks.md](checks.md) has the result.
 
 The 320 lexers are 9,361,351 lines of C and 146 MB of code and tables, on 2026-12-23 at the default cap. gcc 14 took 5 min 55 s to build them with `-O2` on the 18 threads of a Core Ultra 5 125H, with the writing of the C included.
 
@@ -172,20 +172,3 @@ The same day the fuzzers ran 35 minutes with calls found by alias, after 17 and 
 The first build has 2,254,860 edges, so the fuzzer reached 5% of them: most lexers saw a few thousand texts. A longer run may find more.
 
 On 2026-12-23 the same two builds, made from 47ff3aa, went on from the corpora of the day before for 80 minutes. The first lexed 2,622,618 texts and the second 5,558,876. No input crashed, ran out of memory or took over 20 s.
-
-## Against chroma v3.1.1, 2026-12-18
-
-The four checks run on the C lexers with the tag `c`. No output differs from chroma.
-
-| Check | Comparisons | Differ | Left out |
-|---|---|---|---|
-| each language on its own samples | 720 | 0 | 0 |
-| each language on every language's samples, 250 MB | 233,280 | 0 | 25 |
-| each language on texts generated from its own rules | 48,000 | 0 | 0 |
-| each rule at each position of a text, with the groups it captures | 8,580,157 | 0 | 0 |
-
-The checks ran again on 2026-12-19 on a Core Ultra 5 125H, after reglex stopped capturing groups that nothing reads. No output differed, and chroma gave up on 18 texts.
-
-The 25 left out are texts chroma gives up on under the load of a full run, as [checks.md](checks.md) describes. On two of them, a C match ran out of steps too: Fortran's string rule on a WebAssembly text and JSONata's `'(\\|\\'|[^'])*'` on a TLA+ text.
-
-On the 720 samples, one run after another on all 8 threads of a Core Ultra 5 125H, chroma takes 1.59 s, the instructions 0.78 s, the generated Go 0.54 s and the generated C 0.41 s. The 54 rules written as instructions run in the C runtime's VM, as they run in Go's.

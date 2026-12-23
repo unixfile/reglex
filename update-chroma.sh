@@ -150,7 +150,7 @@ main() {
 	check go gen
 	REGLEX_C=$PWD/clexers go test -count=1 -run '^TestWriteC$' -timeout 7200s . >"$out/write.log" 2>&1 || error 5 "cannot write the C, see $out/write.log"
 	check c c
-	say "All checks passed. Update the version and figures in doc/checks.md, then commit go.mod and go.sum."
+	say "All checks passed. doc/update.md says what to commit and record."
 }
 
 main "$@"
