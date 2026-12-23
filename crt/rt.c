@@ -144,11 +144,12 @@ int rx_in_ranges(int32_t r, const int32_t *ranges, int32_t n) {
 
 int rx_is_word_wide(int32_t r) { return rx_in_ranges(r, rx_word_ranges, rx_nword_ranges); }
 
-int32_t rx_to_lower(int32_t r) {
-	int32_t lo = 0, hi = rx_nlower;
+/* rx_fold gives one character for all that are r but for case. */
+int32_t rx_fold(int32_t r) {
+	int32_t lo = 0, hi = rx_nfolds;
 	while (lo < hi) {
 		int32_t mid = (int32_t)((uint32_t)(lo + hi) >> 1);
-		const int32_t *e = &rx_lower[3 * mid];
+		const int32_t *e = &rx_folds[3 * mid];
 		if (r < e[0])
 			hi = mid;
 		else if (r > e[1])
@@ -171,7 +172,7 @@ int32_t rx_same(rx_m *m, int32_t n, int back, int fold, int32_t pos) {
 	const int32_t *t = m->text;
 	for (int32_t i = 0; i < k; i++) {
 		int32_t a = t[from + i], b = t[at + i];
-		if (a != b && !(fold && rx_to_lower(a) == rx_to_lower(b)))
+		if (a != b && !(fold && rx_fold(a) == rx_fold(b)))
 			return -1;
 	}
 	return next;

@@ -196,7 +196,7 @@ func (m *M) Same(n int, back, fold bool, pos int) (int, bool) {
 			return pos, false
 		}
 		b, size := utf8.DecodeRuneInString(t[i:])
-		if a != b && unicode.ToLower(a) != unicode.ToLower(b) {
+		if !sameFold(a, b) {
 			return pos, false
 		}
 		i += size
@@ -205,6 +205,20 @@ func (m *M) Same(n int, back, fold bool, pos int) (int, bool) {
 		return at, true
 	}
 	return i, true
+}
+
+// sameFold says whether a and b are one character but for case, by Unicode's
+// simple folding, as regexp2 does.
+func sameFold(a, b rune) bool {
+	if a == b {
+		return true
+	}
+	for f := unicode.SimpleFold(a); f != a; f = unicode.SimpleFold(f) {
+		if f == b {
+			return true
+		}
+	}
+	return false
 }
 
 // Places for At.

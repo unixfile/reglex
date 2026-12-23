@@ -69,7 +69,7 @@ PLACE is one of `line-start`, `line-end`, `text-start`, `text-end`, `last-line-e
 The flags:
 
 - `back` on `char` and `same`: move left, for lookbehind
-- `fold` on `same`: ignore case
+- `fold` on `same`: ignore case, by Unicode's simple folding. `s` and `ſ` are the same, `i` and `İ` are not
 - `not` on `look`: the body must fail, and its groups are dropped
 - `memo` on `split`: no register the rest of the run reads is set before here, so a run that comes back to this split at a position it has failed from fails at once. A runtime may ignore it and still match the same; it only bounds the time
 

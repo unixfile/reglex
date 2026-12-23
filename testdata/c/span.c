@@ -12,8 +12,8 @@ const int32_t rx_nnames = 0;
 const int32_t rx_type_error = 0, rx_type_other = 1, rx_type_ignore = 2;
 const int32_t rx_word_ranges[] = {0};
 const int32_t rx_nword_ranges = 0;
-const int32_t rx_lower[] = {0};
-const int32_t rx_nlower = 0;
+const int32_t rx_folds[] = {0};
+const int32_t rx_nfolds = 0;
 
 static uint64_t seed = 88172645463325252u;
 

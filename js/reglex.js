@@ -2,7 +2,7 @@
 // emitters, and the matcher of a rule's instructions. It does what package
 // rt does in Go. A text is an array of UTF-16 units, so positions are those
 // of a JavaScript string.
-import { WORD, LOWER, ERROR, OTHER, IGNORE } from "./tables.js";
+import { WORD, FOLDS, ERROR, OTHER, IGNORE } from "./tables.js";
 
 export { NAMES, CLASSES } from "./tables.js";
 
@@ -76,18 +76,19 @@ function inRanges(c, ranges) {
 }
 
 const word = new Numbers(WORD).ranges();
-const lower = new Numbers(LOWER);
-const lowers = lower.list(() => [lower.n(), lower.n(), lower.i()]);
+const foldNumbers = new Numbers(FOLDS);
+const folds = foldNumbers.list(() => [foldNumbers.n(), foldNumbers.n(), foldNumbers.i()]);
 
 function isWord(c) {
 	if (c < 128) return (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c === 95;
 	return inRanges(c, word);
 }
 
-function toLower(c) {
-	let lo = 0, hi = lowers.length;
+// foldOf is one character for all that are c but for case.
+function foldOf(c) {
+	let lo = 0, hi = folds.length;
 	while (lo < hi) {
-		const mid = (lo + hi) >> 1, r = lowers[mid];
+		const mid = (lo + hi) >> 1, r = folds[mid];
 		if (c < r[0]) hi = mid;
 		else if (c > r[1]) lo = mid + 1;
 		else return c + r[2];
@@ -184,7 +185,7 @@ function same(t, n, g, flags, pos) {
 	for (let j = from; j < to; ) {
 		if (i >= n) return -1;
 		const a = wideAt(t, to, j), b = wideAt(t, n, i);
-		if (a !== b && toLower(a) !== toLower(b)) return -1;
+		if (a !== b && foldOf(a) !== foldOf(b)) return -1;
 		i += units(b);
 		j += units(a);
 	}

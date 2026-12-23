@@ -447,12 +447,12 @@ extern const int32_t rx_nnames;
    lower case, or NULL. */
 const rx_lexer *rx_find_lexer(const char *name);
 
-/* Tables reglex writes from Go's: token types, \w and lower case. */
+/* Tables reglex writes from Go's: token types, \w and case folds. */
 extern const int32_t rx_type_error, rx_type_other, rx_type_ignore;
 extern const int32_t rx_word_ranges[];
 extern const int32_t rx_nword_ranges;
-extern const int32_t rx_lower[]; /* triples: first, last, delta */
-extern const int32_t rx_nlower;
+extern const int32_t rx_folds[]; /* triples: first, last, delta */
+extern const int32_t rx_nfolds;
 
 /* The helpers generated matchers call. */
 
@@ -463,7 +463,7 @@ void rx_leave(rx_m *m, int32_t mark);
 int32_t rx_same(rx_m *m, int32_t n, int back, int fold, int32_t pos);
 int rx_in_ranges(int32_t r, const int32_t *ranges, int32_t n);
 int rx_is_word_wide(int32_t r);
-int32_t rx_to_lower(int32_t r);
+int32_t rx_fold(int32_t r);
 
 static inline int rx_has(const rx_set *s, int32_t r) {
 	if ((uint32_t)r < 128)
