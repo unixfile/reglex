@@ -74,7 +74,27 @@ The table gives the times over `gcc -O2`, on 2026-12-23 at b1aa760: gcc 14.2 and
 
 BOLT, LLVM's tool that reorders a linked program by a recorded run, gains 3% on a plain gcc build and next to nothing on top of a profile. clang compiles in half the time of gcc, but its HTML lexer is slower in every build. The branch misses stay within 3% in all of them.
 
-`-O3` with a profile is not timed.
+`-O3` gains nothing on top of a profile. It was timed later, at 47ff3aa, on the same 23 languages and with the same training files, in three rounds with a median spread of 0.7%. The figures are times over `gcc -O2` of that commit, whose own steps leave a profile less to gain.
+
+| Build | Median | Least | Most | Build time |
+|---|---|---|---|---|
+| gcc -O3 | 0.980 | 0.935 | 1.020 | 113 s |
+| gcc -O2, profile | 0.955 | 0.918 | 1.008 | 283 s |
+| gcc -O3, profile | 0.955 | 0.907 | 1.013 | 509 s |
+
+### WebAssembly
+
+Clang builds the C for wasm32 as it is. With Debian's `wasi-libc`, `lld` and `libclang-rt-dev-wasm32`:
+
+```
+clang --target=wasm32-wasi -O2 -IOUT main.c OUT/*.c -Wl,-z,stack-size=8388608 -o main.wasm
+```
+
+The linker gives a program 64 KiB of stack by default. Nested calls need up to 1,024 times some 600 bytes in the native build, so give it more or lower `maxdepth`.
+
+The wasm takes a median 1.46 times the native time in node 20 and 1.62 times in wasmtime 52, and gives the same tokens. This was timed at 47ff3aa on the 25 languages of [bench.md](bench.md), against clang 19 `-O2` for the machine itself, in three rounds with a median spread of 0.4%. In node the least is 1.21 for Bash and Nix and the most 2.27 for Java; in wasmtime 1.49 for Go and 1.99 for HTML and YAML. The time to compile the module is not in these figures: wasmtime takes 2 s for it ahead of time.
+
+The module holds 44 lexers in 40.1 MB, 4.5 MB with gzip. The native program is 43.4 MB. Clang takes 107 s to build it on 16 threads, against 47 s for the native one.
 
 ## Checking
 
