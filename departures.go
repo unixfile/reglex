@@ -42,6 +42,25 @@ func init() {
 			mine:   `(<<([a-zA-Z0-9_-]+))(\n(?:(?:.*\n)*?(?>.*)|[\s\S]*))()(\s*)(\2)`,
 			groups: 7,
 		},
+		{
+			// The first line's blanks are all of its indentation, since
+			// the rule's last branch lets any line match. A line end comes
+			// before each further line, and .* takes all of a line, so
+			// nothing is tried twice.
+			lexers: []string{"YAML"},
+			chroma: `([>|](?:[+-])?)(\n(^ {1,})(?:(?:.*\n*(?:^\3 *).*)+|.*))`,
+			mine:   `([>|](?:[+-])?)(\n(^ {1,})(?>.*)(?:\n+\3(?>.*))*)`,
+			groups: 4,
+		},
+		{
+			// An automaton follows neither the look at two characters nor
+			// the atomic group. No text can be split in two ways among the
+			// pieces of the star, so the group need not be atomic.
+			lexers: []string{"CSS"},
+			chroma: `(?!--)(?=(?>[^;{}"']+|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')*\{)`,
+			mine:   `(?=-?(?:\{|(?:[^-;{}"']|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')(?:[^;{}"']|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')*\{))`,
+			groups: 1,
+		},
 	} {
 		departures[d.chroma] = d
 	}

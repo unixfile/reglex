@@ -15,7 +15,7 @@ import (
 // names, with the runtime, its tables and the registry, and builds them
 // into libreglex.a there with CC, by default cc, and the flags in
 // REGLEX_CFLAGS besides its own, eg -DRX_SIMD. REGLEX_CODE_STATES
-// takes the values of reglex c's --code-states, by default 1000.
+// takes the values of reglex c's --code-states, by default 1250.
 func TestWriteC(t *testing.T) {
 	dir := os.Getenv("REGLEX_C")
 	if dir == "" {

@@ -114,6 +114,8 @@ var pieces = map[string][]string{
 	"Devicetree": {"a", "a", "b-c", " ", "\n", "\t", ",", "/*", "*/", "*", "/", "x", "=", ";", "_9"},
 	"Luau":       {"a", "a", ".", "b", " ", "\n", "--", "[[", "]]", "[=[", "]=]", "[===[", "]===]", "[====[", "]====]", "[", "]", "=", "(", "{", "\"", "'", "x"},
 	"Caddyfile":  {"<<EOF\n", "EOF", "EO", "E", "a", " ", "\t", "\n", "\n\n", "<<", "x\n"},
+	"YAML":       {"|\n  ", " ", " ", "  ", "\n", "\n", "\n  ", "\n   ", "a", "b", ">", "-", "|\n ", "\t"},
+	"CSS":        {"a", "a", "-", "-", "--", " ", "\n", ":", ";", "{", "{", "}", "\"", "\"", "'", "\\", "é"},
 }
 
 // regsOf gives the first n groups m holds, as groupsOf does.
@@ -164,6 +166,8 @@ var worst = map[string]func(n int) string{
 	"Devicetree": func(n int) string { return "a" + strings.Repeat(" , b /* c */ ", n) + "x" },
 	"Caddyfile":  func(n int) string { return "<<EOF\n" + strings.Repeat("a  \n \n", n) + "x" },
 	"Luau":       func(n int) string { return "a " + strings.Repeat("--[[x]] ", n) + ";" },
+	"YAML":       func(n int) string { return "|\n  a" + strings.Repeat("\n  a", n) + strings.Repeat("\n", n) + " a" },
+	"CSS":        func(n int) string { return strings.Repeat("a \"b\" ", n) + "\"" },
 }
 
 // Each departure finishes its worst text of 2,000 parts in 100 ms, run as

@@ -1,8 +1,8 @@
 # Departures
 
-reglex writes three of chroma's rules differently, so that they finish on text chroma gives up on. Each matches what chroma's rule matches, with the groups its emitter uses, wherever chroma's rule finishes. `departures.go` holds them, keyed by chroma's pattern, and reglex puts its own pattern in place of chroma's as it reads the XML file.
+reglex writes five of chroma's rules differently: three so that they finish on text chroma gives up on, and two, YAML's and CSS', so that they are faster. Each matches what chroma's rule matches, with the groups its emitter uses, wherever chroma's rule finishes. `departures.go` holds them, keyed by chroma's pattern, and reglex puts its own pattern in place of chroma's as it reads the XML file.
 
-Each of chroma's rules repeats a group that can match the same text in many ways, inside another repeat. A text that almost matches then makes regexp2 try every way before it fails, and the ways grow exponentially with the text.
+Each of the first three of chroma's rules repeats a group that can match the same text in many ways, inside another repeat. A text that almost matches then makes regexp2 try every way before it fails, and the ways grow exponentially with the text.
 
 ## Devicetree
 
@@ -38,6 +38,28 @@ reglex  [a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*(?=(?:--\[\[[\w\W]*?\]\]|--\[=\[[\w\W]*?\
 chroma's star repeats `\s+`, so a run of blanks can be cut in any number of ways. reglex takes one blank a round. The body of a long comment may also end at any later close of its level, eg `]]`, so in chroma a run of long comments that no `(` follows takes exponential time: 25 take over 5 s.
 
 reglex writes out the levels from `[[` to `[===[`. Their bodies then read no group, so the VM's memory of failed splits, described in the README, tries each body once at each position. On 2026-12-18, on a Core i7-10510U, 8,000 comments of level 0 took 12 ms, and 8,000 rounds of levels 0, 1 and 3 took 54 ms. A level of four `=` or more still reads its group, so its body is tried once for each comment that opens it. 1,000 such comments run out of steps in about 30 ms, and the rule fails there.
+
+## YAML
+
+States root and value, a block scalar after `|` or `>`.
+
+```
+chroma  ([>|](?:[+-])?)(\n(^ {1,})(?:(?:.*\n*(?:^\3 *).*)+|.*))
+reglex  ([>|](?:[+-])?)(\n(^ {1,})(?>.*)(?:\n+\3(?>.*))*)
+```
+
+The scalar goes on over each line that starts with the first line's blanks, past empty lines. `.*` takes the rest of a line, and only a line end leads to the next `^`, so nothing is worth trying twice. The backreference keeps the rule out of the automaton.
+
+## CSS
+
+State content, a look ahead that finds out whether a selector starts here: one does where a `{` comes before any `;` or `}` outside a string.
+
+```
+chroma  (?!--)(?=(?>[^;{}"']+|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')*\{)
+reglex  (?=-?(?:\{|(?:[^-;{}"']|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')(?:[^;{}"']|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')*\{))
+```
+
+An automaton follows neither a look that must fail on two characters nor an atomic group. The pieces of the star start with different characters, so a text splits into them in one way and the group need not be atomic. Two leading dashes are ruled out by what may follow the first one. The automaton then reads the look and the properties' names in one pass.
 
 ## Checks
 

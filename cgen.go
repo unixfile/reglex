@@ -202,7 +202,7 @@ func writeC(l *lexer, ident string, codeStates int) ([]byte, error) {
 		}
 		name, ok := autos[key.String()]
 		if !ok {
-			if d, groups := automatonWithGroups(l.states[s], codeStates); d != nil {
+			if d, groups := cAutomaton(l.states[s], codeStates); d != nil {
 				name = fmt.Sprintf("a%d", len(autos))
 				groupsOf[name] = groups
 				writeCDFA(w, name, d, codeStates, cStays(l.states[s], groups, func(ru *rule) string { return fmt.Sprintf("r%d", ids[ru]) }))
@@ -210,6 +210,8 @@ func writeC(l *lexer, ident string, codeStates int) ([]byte, error) {
 					followOf[name] = "rx_dfa_run_end"
 					if len(d.Win) <= codeStates {
 						followOf[name] = name + "_run"
+					} else if slotsOf(groups) >= 0 {
+						followOf[name] = "rx_dfa_run_groups"
 					}
 				}
 			}
@@ -858,7 +860,13 @@ func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int, stays []
 	start := nums("start", "uint16_t", len(d.Start), func(i int) int64 { return int64(d.Start[i]) })
 	win := nums("win", "int16_t", len(d.Win), func(i int) int64 { return int64(d.Win[i]) })
 	named := nums("named", "int16_t", len(d.Named), func(i int) int64 { return int64(d.Named[i]) })
-	flags := nums("flags", "uint8_t", len(d.Flags), func(i int) int64 { return int64(d.Flags[i]) })
+	flags := nums("flags", "uint8_t", len(d.Flags), func(i int) int64 {
+		f := int64(d.Flags[i])
+		if d.Saves != nil && len(d.Saves[i])+len(lateOf(d, i)) > 0 {
+			f |= 8 // RX_NOTES
+		}
+		return f
+	})
 	off := nums("off", "uint32_t", len(d.Off), func(i int) int64 { return int64(d.Off[i]) })
 	keys := nums("keys", "uint16_t", len(d.Keys), func(i int) int64 { return int64(d.Keys[i]) })
 	next := nums("next", "uint16_t", len(d.Next), func(i int) int64 { return int64(d.Next[i]) })
@@ -874,17 +882,163 @@ func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int, stays []
 		}
 		w.WriteString("\n};\n")
 	}
-	code := "NULL"
+	code, notes, noted, give := "NULL", "NULL", "NULL", "NULL"
+	grouped := slices.ContainsFunc(stays, func(st cStay) bool { return st.group != nil })
 	if len(d.Win) <= codeStates {
 		code = name + "_run"
 		writeCDFACode(w, code, d, stays)
+	} else if grouped {
+		notes, noted, give = name+"_notes", name+"_noted", name+"_give"
+		writeCGive(w, give, stays)
+		at, lists := cNotes(d, stays)
+		nums("notes", "uint16_t", len(at), func(i int) int64 { return int64(at[i]) })
+		nums("noted", "uint8_t", len(lists), func(i int) int64 { return int64(lists[i]) })
+	}
+	near := "NULL"
+	if len(d.Ranges) >= 64 {
+		near = nums("near", "uint16_t", 513, func(i int) int64 {
+			n := 0
+			for k := 0; k < len(d.Ranges) && int(d.Ranges[k]) < i<<7; k += 2 {
+				n++
+			}
+			return int64(n)
+		})
 	}
 	fmt.Fprintf(w, "static const rx_dfa %s = {{", name)
 	for c := range 128 {
 		fmt.Fprintf(w, "%d, ", d.ASCII[c])
 	}
-	fmt.Fprintf(w, "}, %s, %s, %d, %d, %d, %s, %d, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s};\n",
-		ranges, rclass, len(d.Ranges), d.Other, d.End, start, len(d.Start), win, named, flags, off, keys, next, tmpl, dense, loopName, loopsName, code)
+	fmt.Fprintf(w, "}, %s, %s, %d, %d, %d, %s, %d, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s};\n",
+		ranges, rclass, len(d.Ranges), d.Other, d.End, start, len(d.Start), win, named, flags, off, keys, next, tmpl, dense, loopName, loopsName, code, notes, noted, give, near)
+}
+
+// maxSlots is how many slots an automaton in tables may have, RX_MAX_SLOTS
+// in reglex.h.
+const maxSlots = 128
+
+// cAutomaton is automatonWithGroups for the C, which writes an automaton of
+// at most codeStates states as code and a larger one as tables. Both follow
+// groups. Where the one within codeStates follows fewer rules, a larger one
+// that follows them saves more in matchers than code saves over tables.
+func cAutomaton(rules []*rule, codeStates int) (*rt.DFA, []*grouping) {
+	d, groups := automatonWithGroups(rules, codeStates)
+	if d == nil {
+		return d, groups
+	}
+	if len(d.Win) <= codeStates && followed(d) == len(rules) {
+		return d, groups
+	}
+	large, lg := automatonWithGroups(rules, maxStates)
+	if large != nil && slotsOf(lg) <= maxSlots && (len(d.Win) > codeStates || followed(large) > followed(d)) {
+		return large, lg
+	}
+	return d, groups
+}
+
+// followed gives how many rules d follows to the end of their match.
+func followed(d *rt.DFA) int {
+	rules := map[int16]bool{}
+	for s, w := range d.Win {
+		if w >= 0 && d.Flags != nil && d.Flags[s]&rt.Exact != 0 {
+			rules[w] = true
+		}
+	}
+	return len(rules)
+}
+
+// slotsOf gives how many slots groups need, or -1 where there are none.
+func slotsOf(groups []*grouping) int {
+	n := -1
+	for _, g := range groups {
+		if g != nil {
+			n = max(n, g.base+g.slots)
+		}
+	}
+	return n
+}
+
+func lateOf(d *rt.DFA, s int) []int {
+	if d.Late == nil {
+		return nil
+	}
+	return d.Late[s]
+}
+
+// cNotes gives the lists of slots that rx_dfa_run_groups sets, and where
+// each state's is among them.
+func cNotes(d *rt.DFA, stays []cStay) (at []int, lists []int) {
+	add := func(slots []int) {
+		lists = append(append(lists, len(slots)), slots...)
+	}
+	var unset []int
+	for _, st := range stays {
+		if g := st.group; g != nil {
+			for k := range g.slots {
+				if g.needs[0]>>k&1 != 0 {
+					unset = append(unset, g.base+k)
+				}
+			}
+		}
+	}
+	add(unset)
+	at = make([]int, len(d.Win))
+	known := map[string]int{}
+	for s := range d.Win {
+		if d.Saves == nil || len(d.Saves[s])+len(lateOf(d, s)) == 0 {
+			continue
+		}
+		key := fmt.Sprint(d.Saves[s], lateOf(d, s))
+		if _, ok := known[key]; !ok {
+			known[key] = len(lists)
+			add(d.Saves[s])
+			add(lateOf(d, s))
+		}
+		at[s] = known[key]
+	}
+	return at, lists
+}
+
+// writeCGive writes the rx_givefn name of an automaton in tables.
+func writeCGive(w *bytes.Buffer, name string, stays []cStay) {
+	fmt.Fprintf(w, "static int32_t %s(const rx_sink *g, int32_t w, int32_t at, int32_t end, const int32_t *e) {\n\t(void)e;\n\tswitch (w) {\n", name)
+	for i, st := range stays {
+		g := st.group
+		if g == nil {
+			continue
+		}
+		fmt.Fprintf(w, "\tcase %d: {\n", i)
+		for k := range g.slots {
+			fmt.Fprintf(w, "\tint32_t e%d = e[%d];\n\t(void)e%d;\n", g.base+k, g.base+k, g.base+k)
+		}
+		if g.end >= 0 {
+			fmt.Fprintf(w, "\tend = %s;\n", edge{g.end, 0}.code(g.base))
+		}
+		w.WriteString("\tif (end <= at)\n\t\tbreak;\n")
+		writeCParts(w, st)
+		w.WriteString("\tbreak;\n\t}\n")
+	}
+	w.WriteString("\t}\n\treturn end;\n}\n\n")
+}
+
+// writeCParts writes the tokens of the groups of st's rule, for a match
+// from at to end whose slots are variables.
+func writeCParts(w *bytes.Buffer, st cStay) {
+	g := st.group
+	for _, pt := range g.parts {
+		from, to, taken := pt.from.code(g.base), pt.to.code(g.base), pt.taken(g.base)
+		put := fmt.Sprintf("rx_put(g, %d, %s, %s);", pt.typ, from, to)
+		if pt.kid >= 0 {
+			put = fmt.Sprintf("rx_call(g, %s.emit->kids[%d], %s, %s);", st.name, pt.kid, from, to)
+		}
+		if taken == "" || pt.kid >= 0 && !pt.opt {
+			fmt.Fprintf(w, "\t%s\n", put)
+			continue
+		}
+		fmt.Fprintf(w, "\tif (%s)\n\t\t%s\n", taken, put)
+		if pt.kid >= 0 {
+			fmt.Fprintf(w, "\telse\n\t\trx_call(g, %s.emit->kids[%d], at, at);\n", st.name, pt.kid)
+		}
+	}
 }
 
 // cCodeStates is the default of --code-states, the most states an
@@ -892,7 +1046,7 @@ func writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int, stays []
 // tables alone. It is smaller than Go's
 // codeStates, since gcc takes far longer than Go's compiler on a large
 // function of labels and switches.
-const cCodeStates = 1000
+const cCodeStates = 1250
 
 // writeCDFACode writes d as the static function name, a label for each
 // state that reads on, which gives what rx_dfa_run_end gives, as gen.go's
@@ -1121,23 +1275,8 @@ func writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 				fmt.Fprintf(b, "\trx_put(g, %d, at, end);\n", st.typ)
 			}
 			if st.group != nil {
-				g := st.group
-				for _, pt := range g.parts {
-					from, to, taken := pt.from.code(g.base), pt.to.code(g.base), pt.taken(g.base)
-					put := fmt.Sprintf("rx_put(g, %d, %s, %s);", pt.typ, from, to)
-					if pt.kid >= 0 {
-						put = fmt.Sprintf("rx_call(g, %s.emit->kids[%d], %s, %s);", st.name, pt.kid, from, to)
-					}
-					if taken == "" || pt.kid >= 0 && !pt.opt {
-						fmt.Fprintf(b, "\t%s\n", put)
-						continue
-					}
-					fmt.Fprintf(b, "\tif (%s)\n\t\t%s\n", taken, put)
-					if pt.kid >= 0 {
-						fmt.Fprintf(b, "\telse\n\t\trx_call(g, %s.emit->kids[%d], at, at);\n", st.name, pt.kid)
-					}
-				}
-				if slices.ContainsFunc(g.parts, func(pt part) bool { return pt.kid >= 0 }) {
+				writeCParts(b, st)
+				if slices.ContainsFunc(st.group.parts, func(pt part) bool { return pt.kid >= 0 }) {
 					b.WriteString("\tif (g->r->trouble)\n\t\treturn rx_hit_of(-1, -1, end);\n")
 				}
 				if !st.ok {

@@ -356,6 +356,18 @@ The C's runtime also keeps the memory of its loop at each depth of calls until t
 
 This was timed together on the C against fd22357 on 2026-12-23, in one round. The C took 0.945 of the time at the median, 0.475 for Makefile, 0.567 for Docker, 0.812 for HTML and 0.85 to 0.92 for Go, PHP, C, Java, JavaScript and MySQL. The most was 1.014, for Lua. Its program text grew by 2%.
 
+### Groups from the tables
+
+The C writes automata over its cap of states as tables, and those did not note groups. So CSS, whose four largest automata are over the cap, ran a matcher at each property. The tables now list the slots to set on the way into a state, and a function per automaton gives the tokens. Where an automaton under the cap would leave rules to matchers that a larger one follows, the larger one is written as tables: that is CSS' state content and one state of Batchfile in all 320 lexers.
+
+The cap went from 1,000 to 1,250 states, since eight automata had passed 1,000 through their groups and were built without them, Python's root among them. gcc 12 takes 44 s for `css.c` with a cap of 1,600 on a Core i7-10510U, and 871 s with 2,600.
+
+CSS looks ahead at each property to tell it from a selector, and YAML's block scalar has a backreference. Both rules are rewritten, see [departures.md](departures.md), and the automaton follows the one of CSS. In YAML a character past ASCII was found by a search through 1,846 ranges; an index by its high bits now leaves a few of them to search.
+
+This was timed together against the step before it, in three rounds with a median spread of 0.7%. YAML took 0.781 of the time, CSS 0.827, Python 0.922 and Lua 0.952. The median is 1.000 and the most 1.016, for Go.
+
+Go took part in this step and the one before it, as it shares the automata, the rewrites and nothing of the tables. Timed together against c05822d in three rounds with `GOGC=off`, its spans took 0.930 of the wall time, from 0.51 for CSS to 1.03 for XML, at a spread of 1.8%. With the collector on, the tokens of `Tokenise` took 0.960.
+
 ### Tried and not kept
 
 Each was timed on the C, in three rounds with a median spread of 0.7% to 0.9%, against the code before the automaton went on by itself.

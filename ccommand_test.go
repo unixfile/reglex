@@ -174,9 +174,9 @@ func TestCCommandCodeStates(t *testing.T) {
 		for _, line := range strings.Split(string(src), "\n") {
 			switch {
 			case !strings.HasPrefix(line, "static const rx_dfa "):
-			case strings.HasSuffix(line, "_run};"):
+			case strings.Contains(line, "_run, "):
 				code++
-			case strings.HasSuffix(line, "NULL};"):
+			default:
 				tables++
 			}
 		}

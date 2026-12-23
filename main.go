@@ -40,7 +40,7 @@ Options:
   --package=NAME   Name the Go package that gen writes [default: lexers].
   --code-states=N  Write automata of at most N states as C code, 0 none
                    and max all; the more, the longer the C takes to
-                   build [default: 1000].
+                   build [default: 1250].
   --lang=NAME      Write only this lexer, by its name, alias or XML file,
                    and the lexers it calls by name; repeat for more.
   -h --help        Show this screen.

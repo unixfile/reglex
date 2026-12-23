@@ -199,7 +199,7 @@ typedef struct rx_onerun {
    holds RX_LISTED, the row has the class among keys[off[s]..off[s+1]) and
    its state in next. loop[s], when not -1, is the index in loops of the
    ASCII characters after which s stays s. */
-enum { RX_ACCEPT = 1, RX_EXACT = 2, RX_PAST = 4 };
+enum { RX_ACCEPT = 1, RX_EXACT = 2, RX_PAST = 4, RX_NOTES = 8 };
 #define RX_LISTED 0xffff
 
 struct rx_dfa;
@@ -232,6 +232,12 @@ typedef struct rx_sink {
    what rx_dfa_run gives when named is NULL. */
 typedef rx_hit (*rx_dfafn)(const struct rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g);
 
+/* Where an automaton in tables notes the edges of groups in slots, e, this
+   gives the tokens of rule w's match from at to end, where w has any, and
+   the match's end. */
+#define RX_MAX_SLOTS 128
+typedef int32_t (*rx_givefn)(const rx_sink *g, int32_t w, int32_t at, int32_t end, const int32_t *e);
+
 typedef struct rx_dfa {
 	uint16_t ascii[128];
 	const int32_t *ranges;
@@ -249,6 +255,16 @@ typedef struct rx_dfa {
 	const int32_t *loop;
 	const rx_span *loops;
 	rx_dfafn code; /* NULL, or the automaton as code */
+	/* The slots of a state with RX_NOTES are at noted[notes[s]]: how many to
+	   set to the position on the way in, those, how many to set past the
+	   character read last, those. noted begins with how many are -1 at the
+	   start, and those. */
+	const uint16_t *notes;
+	const uint8_t *noted;
+	rx_givefn give; /* NULL, or as above */
+	/* near[c >> 7], for c below 65,536, is how many pairs start before the
+	   block of 128 characters that holds c. NULL where there are few. */
+	const uint16_t *near;
 } rx_dfa;
 
 /* rx_dfa_wide gives the class of character c past ASCII. */
@@ -271,6 +287,9 @@ int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos);
    does, and the end of its match when the automaton follows it. */
 rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g);
 
+/* rx_dfa_run_groups is rx_dfa_run_end for an automaton with give. */
+rx_hit rx_dfa_run_groups(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g);
+
 /* What a match of a rule does where that is simple: a token of type when
    token is set, those of the lexer its emitter calls when whole is, and a
    move of the stack by one state at most. RX_STEP_OTHER
@@ -289,7 +308,8 @@ typedef struct rx_step {
    then their indexes in order; at[128] is for a character past ASCII.
    runs, when not NULL, holds a rule's run or NULL, by rule. steps, when
    not NULL, holds each rule's step, by rule; the automaton then follows
-   whole matches, and follow is its code, or else rx_dfa_run_end. */
+   whole matches, and follow is its code, or else rx_dfa_run_end or
+   rx_dfa_run_groups. */
 typedef struct rx_state {
 	const char *name;
 	const rx_rule *const *rules;

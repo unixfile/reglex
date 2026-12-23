@@ -596,6 +596,8 @@ static inline int32_t dfa_step(const rx_dfa *d, int32_t s, uint16_t c) {
 
 uint16_t rx_dfa_wide(const rx_dfa *d, int32_t c) {
 	int32_t lo = 0, hi = d->nranges / 2;
+	if (d->near && (uint32_t)c < 0x10000)
+		lo = d->near[c >> 7], hi = d->near[(c >> 7) + 1];
 	while (lo < hi) {
 		int32_t mid = (int32_t)((uint32_t)(lo + hi) >> 1);
 		if (d->ranges[2 * mid] <= c)
@@ -638,6 +640,51 @@ rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos,
 		s = dfa_step(d, s, dfa_class(d, t, n, pos));
 		if (d->flags[s] & RX_ACCEPT)
 			end = pos;
+		if (pos < n)
+			pos++;
+	}
+}
+
+/* note sets the slots of the list l to pos and gives where the next list
+   is. */
+static inline const uint8_t *note(const uint8_t *l, int32_t *e, int32_t pos) {
+	for (int32_t k = *l++; k > 0; k--)
+		e[*l++] = pos;
+	return l;
+}
+
+rx_hit rx_dfa_run_groups(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g) {
+	int32_t e[RX_MAX_SLOTS];
+	int32_t s = dfa_start(d, t, pos), end = -1, at = pos;
+	note(d->noted, e, -1);
+	for (;;) {
+		if (d->win[s] != -2) {
+			int32_t w = d->win[s];
+			uint8_t f = d->flags[s];
+			if (!(f & RX_EXACT))
+				return rx_hit_of(w, -1, at);
+			if (f & RX_NOTES)
+				note(d->noted + d->notes[s] + 1 + d->noted[d->notes[s]], e, pos);
+			end = d->give(g, w, at, f & RX_PAST ? pos : end, e);
+			if (g->r->trouble)
+				return rx_hit_of(-1, -1, at);
+			return rx_hit_of(w, end, at);
+		}
+		if (d->loop[s] >= 0) {
+			int32_t from = pos;
+			pos = rx_span_end(&d->loops[d->loop[s]], t, pos, n);
+			if (pos > from) {
+				if (d->flags[s] & RX_ACCEPT)
+					end = pos - 1;
+				if (d->flags[s] & RX_NOTES)
+					note(d->noted + d->notes[s], e, pos - 1);
+			}
+		}
+		s = dfa_step(d, s, dfa_class(d, t, n, pos));
+		if (d->flags[s] & RX_ACCEPT)
+			end = pos;
+		if (d->flags[s] & RX_NOTES)
+			note(d->noted + d->notes[s], e, pos);
 		if (pos < n)
 			pos++;
 	}

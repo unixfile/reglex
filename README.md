@@ -85,7 +85,7 @@ go test -tags gen -count=1 -v -timeout 1800s .
 - [doc/go.md](doc/go.md): how reglex writes a lexer as Go
 - [doc/c.md](doc/c.md): how reglex writes a lexer as C, with a runtime of its own, and how to check it
 - [doc/dump.md](doc/dump.md): the format of the instruction listing, for a reader outside reglex
-- [doc/departures.md](doc/departures.md): the three rules reglex writes differently from chroma, and why
+- [doc/departures.md](doc/departures.md): the five rules reglex writes differently from chroma, and why
 - [doc/update.md](doc/update.md): how to take reglex to a new chroma release with `update-chroma.sh`
 - [doc/bench.md](doc/bench.md): chroma, the generated Go and the C timed on 1 MB of different files per language
 - [doc/speed.md](doc/speed.md): how fast the generated lexers, the instructions and chroma lex, and where the time goes
