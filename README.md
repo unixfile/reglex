@@ -1,21 +1,79 @@
 # reglex
 
-reglex builds lexers from chroma's deterministically. It reads one of chroma's XML lexer files, turns every regex in it into a list of simple instructions, and runs that list in a small loop, or writes it as Go or C. A lexer generated as Go is a `chroma.Lexer`, so chroma's styles and formatters work with it, and its tokens are chroma's.
+reglex turns [chroma](https://github.com/alecthomas/chroma)'s syntax highlighting lexers into fast Go or C with the same tokens. It is for programs that highlight code and spend too long in the lexer, and for those outside Go that want chroma's 320 XML languages.
 
-The form is Ken Thompson's, "Regular Expression Search Algorithm", 1968, in the spelling of Rob Pike's and Russ Cox's virtual machine. Four instructions are his: `char`, `split`, `jmp` and `match`. Seven more cover what chroma's regexes add:
+chroma describes most of its languages in XML files, as rules made of regular expressions, and runs them through a regex engine for each text. reglex reads the same files once and writes each language as code of its own. Over 25 common languages the generated Go is a median 39 times faster than chroma v3.1.1 and the C 123 times, as [doc/bench.md](doc/bench.md) shows.
 
-- `save` notes the position in a register, and `group` makes a group from a register to here; a group that neither a backreference nor the rule's emitter reads gets neither
-- `look` runs a list without moving, for lookahead and lookbehind
-- `cut` runs a list and drops its untried branches, for atomic groups
-- `same` matches the text of an earlier group again
-- `at` checks a place, eg the start of a line or the edge of a word
-- `moved` ends a loop whose last round matched nothing
+The tokens are chroma's, except that empty ones are left out and a run of one-character tokens of one type comes as one. All 320 XML files translate, and no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. The few languages chroma writes in Go, eg HTTP, are not translated.
 
-Around the rules stand `emit`, `call`, `push` and `pop`: give a group its token type, hand it to a lexer, and change the state.
+## Install
 
-A match that has taken 10,000 steps starts to remember where it has failed. reglex marks each `split` from which the rest of the run reads no group or register before it sets it. From such a split the outcome depends on the position alone, so a run that comes back to it at the same position fails at once. A rule that would try the same text in exponentially many ways then tries each way once at each position.
+reglex needs Go 1.26 or later.
 
-## Run
+```
+git clone https://github.com/unixfile/reglex
+cd reglex
+go build
+```
+
+chroma's XML files come with it, in Go's module cache:
+
+```
+xml=$(go list -m -f '{{.Dir}}' github.com/alecthomas/chroma/v3)/lexers/embedded
+```
+
+## A lexer in Go
+
+Write the lexer into a package of its own in your module:
+
+```
+mkdir json
+reglex gen -C "$xml" --package=json < "$xml/json.xml" > json/json.go
+```
+
+The package registers the lexer under chroma's name for the language. It is a `chroma.Lexer`, so chroma's styles and formatters take it:
+
+```go
+package main
+
+import (
+	"io"
+	"os"
+
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/styles"
+	"github.com/unixfile/reglex/rt"
+
+	_ "example.com/hl/json"
+)
+
+func main() {
+	text, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		panic(err)
+	}
+	tokens, err := rt.Registered("JSON").Tokenise(string(text))
+	if err != nil {
+		panic(err)
+	}
+	formatters.Get("terminal256").Format(os.Stdout, styles.Get("monokai"), tokens)
+}
+```
+
+[doc/go.md](doc/go.md) covers lexers that call others, eg ERB, which needs HTML and Ruby, and a faster call that gives positions instead of strings.
+
+## A lexer in C
+
+Write the lexer, those it calls and the runtime into one directory, and compile it with your program:
+
+```
+reglex c -C "$xml" --lang=JSON out
+cc -O2 -Iout main.c out/*.c
+```
+
+The directory needs only a C11 compiler. [doc/c.md](doc/c.md) has a `main.c` and the build for WebAssembly.
+
+## Help
 
 `reglex -h` prints:
 
@@ -40,52 +98,29 @@ Options:
   --package=NAME   Name the Go package that gen writes [default: lexers].
   --code-states=N  Write automata of at most N states as C code, 0 none
                    and max all; the more, the longer the C takes to
-                   build [default: 1000].
+                   build [default: 1250].
   --lang=NAME      Write only this lexer, by its name, alias or XML file,
                    and the lexers it calls by name; repeat for more.
   -h --help        Show this screen.
   -V --version     Show where and from which commit reglex was built.
 ```
 
-A test parses the help with docopt-ng, the maintained Python docopt parser, run through `uv`. It skips when `uv` is missing.
-
-```
-go run . -C DIR < blade.xml
-go run . gen -C DIR < blade.xml > blade.go
-go run . dump -C DIR dump
-go run . c -C DIR OUT
-go test -count=1 -v -timeout 1800s .
-go test -run '^$' -bench Samples .
-```
-
-The first prints a lexer's instructions, and the second writes it as Go, for a package named with `--package=NAME`, by default `lexers`. An import in the file names another lexer, which reglex finds among the XML files in `DIR`, by default the current directory. The XML files are in the module cache, under `github.com/alecthomas/chroma/v3@v3.1.1/lexers/embedded`.
-
-The third writes the instructions of every XML file in `DIR` to `dump/NAME.rlx`, which `.gitignore` keeps out of git. A change in chroma or in reglex shows as a `diff -r` of two dumps. All 320 take 8 s and 31 MB.
-
-The fourth writes every lexer as C to `OUT`, or with `--lang=NAME` one and those it calls, with a runtime in C, so `OUT` builds with a C compiler alone; [doc/c.md](doc/c.md) says how.
-
-The fifth compares the instructions with chroma. On 2026-12-18 it took 379 s on the 8 performance threads of a Core Ultra 5 125H. The last times them against chroma. To time them on a directory of files, one per language, name it, eg `testdata/bench`, which holds 25 files from published projects, listed with their commits and licences in `testdata/bench/SOURCES`; with the tag `gen` the generated Go is timed too:
-
-```
-REGLEX_BENCH=DIR go test -run '^$' -bench Files .
-```
-
-With `REGLEX_PARSED=1` the same tests run on lexers read back from their listings, which checks that a listing holds the whole lexer.
-
-To check the generated Go instead, write every lexer into `lexers/`, then run the same tests with the tag `gen`. The files in `lexers/` build only with that tag, so a plain `go build ./...` leaves them out:
-
-```
-mkdir lexers && REGLEX_GO=$PWD/lexers go test -run TestWriteGo .
-go test -tags gen -count=1 -v -timeout 1800s .
-```
-
 ## Docs
 
-- [doc/checks.md](doc/checks.md): what the checks compare, their result against chroma v3.1.1, and the texts they leave out
-- [doc/go.md](doc/go.md): how reglex writes a lexer as Go
-- [doc/c.md](doc/c.md): how reglex writes a lexer as C, with a runtime of its own, and how to check it
-- [doc/dump.md](doc/dump.md): the format of the instruction listing, for a reader outside reglex
+To use the lexers:
+
+- [doc/go.md](doc/go.md): the generated Go, how to call it and how large it is
+- [doc/c.md](doc/c.md): the generated C, how to call it, its bounds, compiler flags, WebAssembly and fuzzing
+- [doc/dump.md](doc/dump.md): the listing of a lexer's instructions, for a runtime in another language
+
+To judge them:
+
+- [doc/checks.md](doc/checks.md): how the tokens are compared with chroma's, how to run the checks and what they left out
+- [doc/bench.md](doc/bench.md): chroma, the Go and the C timed on 1 MB of files per language, and how to time them
 - [doc/departures.md](doc/departures.md): the five rules reglex writes differently from chroma, and why
-- [doc/update.md](doc/update.md): how to take reglex to a new chroma release with `update-chroma.sh`
-- [doc/bench.md](doc/bench.md): chroma, the generated Go and the C timed on 1 MB of different files per language
-- [doc/speed.md](doc/speed.md): how fast the generated lexers, the instructions and chroma lex, and where the time goes
+
+To work on reglex:
+
+- [doc/design.md](doc/design.md): how a regex becomes instructions, an automaton and code
+- [doc/speed.md](doc/speed.md): the log of speed work, step by step, with what was tried and dropped
+- [doc/update.md](doc/update.md): how to take reglex to a new chroma release

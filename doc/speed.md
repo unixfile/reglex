@@ -1,6 +1,12 @@
-# Speed
+# The log of speed work
 
-Lexing time in µs a line, for the files of hueview's benchmark, one per language:
+This is the record of how the lexers became fast, oldest first, with what was tried and dropped. [bench.md](bench.md) has the speed today and [design.md](design.md) how the lexers work now.
+
+Each section describes the code of its date, and later sections change some of it. A figure compares only with others of its own table, since the texts and the machine's load differ between them. The sections up to 2026-12-22 time `testdata/bench`, one file per language lexed thousands of times. The CPU learns such a file, so a file read once takes longer.
+
+## The first timing, 2026-12-18
+
+Lexing time in µs a line, for the files of hueview's benchmark, one per language. hueview is the program reglex was first made for, with lexers written by hand:
 
 | Language | hueview | Generated | Instructions | chroma v3.1.1 | chroma v2.27.0 |
 |---|---|---|---|---|---|
@@ -34,8 +40,7 @@ The generated lexers take 2.5 to 5.3 times less time than chroma v3.1.1, and the
 
 These are medians of five runs on 2026-12-18, on the performance cores of a Core Ultra 5 125H, pinned with `taskset -c 0-7`, with Go 1.27.1. reglex was at 287d94b and hueview at 82e0329. `BenchmarkFiles` timed the generated lexers, the instructions and chroma v3.1.1; hueview's `BenchmarkLex` timed hueview's own lexers and chroma v2.27.0, which hueview uses. Each side runs from a source to a list of tokens, but hueview's sides merge neighbouring tokens of one type and reglex's do not. The time a line depends on the file, so compare the columns rather than the rows.
 
-
-The memory of failed splits, described in the README, came after these runs. On the same machine it left the instructions at 0.97 to 1.03 times these times and the generated lexers at 0.99 to 1.11, median 1.03. Long matches pay more: `TestCross`, which runs a match without a bound on its steps where chroma gives up, took 442 s on the instructions against 331 s before, and 49 s on the generated lexers against 45 s.
+The memory of failed splits, described in [design.md](design.md), came after these runs. On the same machine it left the instructions at 0.97 to 1.03 times these times and the generated lexers at 0.99 to 1.11, median 1.03. Long matches pay more: `TestCross`, which runs a match without a bound on its steps where chroma gives up, took 442 s on the instructions against 331 s before, and 49 s on the generated lexers against 45 s.
 
 ## Making the generated lexers faster
 
@@ -238,9 +243,99 @@ Rust is the second slowest against hueview, after HTML: 1.99 times its time in t
 
 The matchers take about 1% of the samples: the automaton follows nearly every token to its end. Each byte it reads costs six lookups in separate tables: whether the state settles, its loop of bytes, the byte's class, the template's next state, the row's own classes and the accept flag. That is about 17 ns a token, at 4.9 bytes a token, and the loop about 14 ns. A list made to size, `Tokens`, takes the collected time to 0.307.
 
-### The C lexers
+### What the C lacked
 
-None of this reached `reglex c`. Five of the steps would carry over to `crt`. The automata are tables, so the C lexers can share them as generated data and run them with a loop of the same shape. Rules by next character, the emitter kinds and runs of one character are changes to the loop alone. Plain loops and word lists are found in the instructions, in `possessive.go` and `words.go`, before Go is written, so the C writer could use them as they are. Doing them in the instructions themselves, as new operations, would also speed the instructions run in Go.
+None of this had reached `reglex c`. Five of the steps would carry over to `crt`. The automata are tables, so the C lexers can share them as generated data and run them with a loop of the same shape. Rules by next character, the emitter kinds and runs of one character are changes to the loop alone. Plain loops and word lists are found in the instructions, in `possessive.go` and `words.go`, before Go is written, so the C writer could use them as they are. Doing them in the instructions themselves, as new operations, would also speed the instructions run in Go.
+
+### The size of the generated Go
+
+With each step the 320 lexers grew:
+
+| Date | Step | Lines | Bytes | Test binary |
+|---|---|---|---|---|
+| | Before the automata | 2,263,307 | | |
+| | Automata as tables | 3,013,621 | 136 MB | |
+| 2026-12-19 | Automata that follow whole matches | 3,112,480 | 215 MB | 229 MB |
+| 2026-12-20 | Automata of up to 1,000 states as functions | 7,240,732 | 279,683,651 | 302 MB |
+| 2026-12-20 | Up to 2,500 states | 9,853,996 | 322,355,814 | 348 MB |
+| 2026-12-22 | Up to 6,000 states | 12,942,091 | 373,644,261 | 405 MB |
+
+Before the automata they built in 27 s, 6 packages at a time, in under 3.5 GB, on a Core Ultra 5 125H. With the automata as tables, writing them took 38 s, and writing, building 8 packages at a time and linking the test 67 s.
+
+Compressed on 2026-12-20, the test binary, which also holds the VM and the tests, took 116 MB with `gzip -9`, 96 MB with `zstd -19` and 90 MB with `xz -9`, 3.0 to 3.9 times less. The source in a tar of 323 MB took 32 MB, 8.9 MB and 9.3 MB, 10 to 36 times less.
+
+## The C catches up, 2026-12-22
+
+### C against the generated Go, 2026-12-22
+
+With the tags `gen` and `c`, `BenchmarkFiles` times the C lexers beside chroma and the generated Go in two ways. `c-cgo` is what a Go caller pays: the text goes to C as code points and the tokens come back as Go strings. `c` times the lexing in C alone, on text already in C, with the tokens left in C.
+
+At reglex eb02379 the C lexers lack the speed work the Go lexers got after e041898. On alpha1, pinned to its 8 performance threads, as medians of five runs on `testdata/bench`, `c` took a median 2.34 times the generated Go's time, from 1.18 for HTML to 8.25 for Markdown, and `c-cgo` 3.25 times. Markdown, CSS and Ruby took the longest, at 7.7 to 8.3 times.
+
+```
+REGLEX_GO=$PWD/lexers go test -count=1 -run TestWriteGo .
+REGLEX_C=$PWD/clexers go test -count=1 -run '^TestWriteC$' -timeout 1800s .
+REGLEX_BENCH=testdata/bench go test -tags 'gen c' -run '^$' -bench Files .
+```
+
+The four checks passed under the tag `c` at eb02379 in 1,507 s on alpha1, where TestWriteC built the C lexers in 80 s.
+
+### The speed work of the Go target in C, 2026-12-22
+
+From 325b58e to 8b8e3c3 the C lexers took the Go target's speed work step by step, except chunks. Each step was timed on alpha1 against the generated Go of 79e42fc: 10 rounds, each round timing every step's `c` side in turn, pinned to the 8 performance threads, once the load was below 1. The figures are medians of the C's time over the generated Go's on `testdata/bench`; the median spread of a language's 10 rounds was 4.4 to 6.5%.
+
+| Step | Commit | C over Go | Least | Most |
+|---|---|---|---|---|
+| Before, at 79e42fc | | 2.30 | 1.17 HTML | 8.24 Markdown |
+| Lists of rules by first character, runs of one character, emit kinds | 325b58e | 1.54 | 1.12 PHP | 7.40 CSS |
+| Plain loops, inline cuts, word tries | 6b8623f, automaton off | 1.14 | 0.86 XML | 4.48 Markdown |
+| The automaton | 6b8623f | 0.58 | 0.47 TOML | 1.25 Markdown |
+| Bygroups tokens as code | 8b8e3c3, automata as tables | 0.57 | 0.48 Bash | 1.29 Markdown |
+| Automata of at most 1,000 states as code | 8b8e3c3 | 0.46 | 0.37 TOML | 1.02 Markdown |
+
+The C now takes a median 0.46 times the generated Go's time, and less than it on every bench language but Markdown, where the two are level. The automaton gives the most: it halves the time of every language, and takes Python from 2.97 to 0.58 times Go and Ruby from 4.10 to 0.58. Bygroups tokens as code change only HTML, from 0.62 to 0.50; elsewhere they are within the spread.
+
+The automata as code cost in the build. gcc 12 with `-O2` took 38 min for `css.c` with automata of up to 6,000 states as code, Go's cap, against 10 s at 1,000, so the C keeps its own cap, 1,000 then and 1,250 since 2026-12-23, which `--code-states` sets. At 1,000 the C is 7.8 M lines, and TestWriteC writes and builds it on alpha1 in 230 s, against 82 s with the automata as tables.
+
+At 1,000, 71 of the 2,084 automata stay tables, in 48 lexers, among them CSS, SCSS and Stylus with four each. What they would gain as code is unmeasured.
+
+### SIMD, 2026-12-22
+
+`RX_SIMD` and its three parts, `RX_SIMD_RUN`, `RX_SIMD_TAKE` and `RX_SIMD_DFA`, were timed on alpha1 like the steps above: 10 rounds of six builds, against the generated Go. Every build passed the four checks under the tag c, the plain one and the one with `RX_SIMD` on in full; a build with one part alone runs a subset of that code.
+
+| Build | C over Go | Least | Most |
+|---|---|---|---|
+| 8b8e3c3 | 0.45 | 0.36 TOML | 1.04 Markdown |
+| Plain, without `RX_SIMD` | 0.46 | 0.33 TOML | 1.02 Markdown |
+| `RX_SIMD_RUN` | 0.47 | 0.34 TOML | 1.07 Lua |
+| `RX_SIMD_TAKE` | 0.46 | 0.34 TOML | 1.04 Markdown |
+| `RX_SIMD_DFA` | 0.42 | 0.28 TOML | 1.01 Markdown |
+| `RX_SIMD` | 0.42 | 0.29 TOML | 1.06 Markdown |
+
+The gain is the automaton's: its loop over a state's characters takes XML from 0.44 to 0.30 times Go and JSON from 0.42 to 0.32. A run of one character and a loop that need not give back gain nothing beyond the spread, since the runs they take on these texts are short.
+
+The part switches and the compile-time choice timed here are gone: `RX_SIMD` is the one switch and picks the scan at run time, as the next section tells.
+
+Lua took 1.00 times Go in the plain build against 0.43 at 8b8e3c3, where nothing in its code changed. It did not show outside the Go test binary: built alone on alpha1, the Lua lexer took 55.8 µs a run against 54.3. The plain build with `-falign-loops=32` took Lua back to 0.46. A change in where the code of a 9.4 M-line library lands can move a language that far, so one language's figure in one build is not evidence of a change in its code.
+
+### SIMD picked at run time, 2026-12-22
+
+gcc does not inline a function built for SSSE3 into code that is not, so the run-time choice costs a call per scan. It was timed on alpha1, on one performance thread of a Core Ultra 5 125H, in C alone with `perf stat`. The figures are cycles over the plain build's, medians over the languages; wall time agreed.
+
+| Text | SSSE3 at compile time | Picked at run time |
+|---|---|---|
+| The 25 files of `testdata/bench`, repeated, 10 rounds | 0.928 | 0.934 |
+| 4 MB of different files for each of ten texts, 3 rounds | 0.909 | 0.928 |
+
+On 4 MB, picked at run time, the least is 0.83 for JSON and the most 1.01 for one of two YAML texts. C takes 0.95, XML 0.87 and CSS 0.99.
+
+On the YAML file of `testdata/bench` SIMD is slower, 1.40 times plain. That comes from the repeats: the CPU's branch predictor learns a 12 kB file lexed thousands of times, so the plain build misses 209 of 99,826 branches a run and its branch on every character looks free. On 4 MB of YAML the plain build misses 98 branches per kB and SIMD 59.
+
+The same holds for every lexer timed on `testdata/bench`: its figures are for texts the CPU has learned, and a file read once takes longer.
+
+Since 2404862, on 2026-12-23, the plain scan looks up a byte per character, and `RX_SIMD` gains nothing over it at the median. On the 25 languages of [bench.md](bench.md), in three rounds with a spread of 0.5%, it takes 1.010 of the plain build's time. The least is 0.885 for Makefile and the most 1.170 for MySQL; XML takes 0.992 and JSON 1.102. It still mispredicts 35% fewer branches, but each scan costs a call and what follows waits for its result. The tables above are from before.
+
+An AVX2 scan, 32 characters at a time, is not written. From the lengths of the runs on `testdata/bench` it would save an estimated median 0.3% of cycles, and 3% at most.
 
 ## Fewer states and a straighter loop, 2026-12-22
 

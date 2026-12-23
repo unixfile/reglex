@@ -1,10 +1,60 @@
 # Lexers as C
 
-reglex writes each lexer as C as well as Go. The C runs without Go: `crt/` holds the runtime, `reglex.h` and `rt.c`, which do what package `rt` does. That covers the state a matcher works in, chroma's loop of states, its delegation and emitters, and the instructions of a rule too large to write as code. Any language can call the lexers through the C ABI, and Clang can compile them to wasm.
+`reglex c` writes lexers as C that builds with a C compiler alone, without Go. Any language can call them through the C ABI, and Clang can compile them to wasm.
 
-Each rule becomes C in the shape of the Go that `doc/go.md` describes. Every instruction a run can come to has a label, a jump is a `goto`, and a run that fails takes the last branch off the stack and goes back to it through a `switch` on its instruction. Go's `goto` and C's are the same here, so the two backends share their analyses: the runs of characters, the first characters of each branch and the exact sets.
+## Writing
+
+```
+reglex c -C DIR OUT
+cc -std=c11 -O3 -c OUT/*.c
+```
+
+`reglex c` writes every XML file in `DIR` as `OUT/NAME.c`, where `NAME.xml` is the file and `NAME` is made a C name, eg `c_.c` for `c#.xml`. Beside them it writes `tables.c`, the token types and Unicode tables the runtime takes from the Go and chroma that reglex was built with, and `all.c`, the list of the lexers written, with their names and aliases, which `rx_find_lexer` searches. It copies the runtime, `reglex.h` and `rt.c`, so `OUT` builds with a C compiler and nothing of reglex. reglex does not compile: the compiler, its flags and the target, eg wasm, are the caller's.
+
+`--code-states=N` writes the automata of at most N states as C code, and the larger ones as rows of cells, which the runtime's loop follows. It trades build time for speed: `max` writes all as code, and the default is 1,250. 0 writes none as code and all as tables, which take half the room of rows and more time. All three forms note where the groups of a rule lie, so a rule needs its matcher in none of them. Where an automaton under the cap would have to leave rules to their matchers, reglex writes the larger one that follows them as rows. TestWriteC takes the same values in `REGLEX_CODE_STATES`.
+
+`--lang=NAME` writes only the lexer of that name, alias or XML file, and may be repeated. The lexers it delegates to or calls by a fixed name are written too, and theirs, eg CSS, HTML, JavaScript and Ruby for ERB. A call to a name no XML file has is reported on stderr, for the host to answer. A name that comes from the text, eg of a code block in Markdown, cannot be known: name the lexers such texts need, or the block is lexed as chroma lexes one of an unknown language.
+
+A file that does not translate is reported and the rest are written, as with `dump`. So is a file whose C name another file or the runtime already has, eg `rt.xml`; the first in order is written. All 320 take 13 s.
+
+## Calling
+
+With JSON written to `out`, this `main.c` prints each token of an ASCII text on stdin with its type:
+
+```c
+#include <stdio.h>
+#include "reglex.h"
+
+int main(void) {
+	static int32_t text[1 << 20];
+	int32_t n = 0;
+	for (int c; n < 1 << 20 && (c = getchar()) != EOF;)
+		text[n++] = c;
+
+	rx_run r = {0};
+	if (rx_tokens(&r, rx_find_lexer("json"), text, n, 0) != 0) {
+		fprintf(stderr, "%s\n", r.trouble);
+		return 1;
+	}
+	for (int32_t i = 0; i < r.out.n; i++) {
+		rx_token t = r.out.t[i];
+		printf("%d\t", t.type);
+		for (int32_t k = t.start; k < t.end; k++)
+			putchar(r.bufs[t.buf].text[k]);
+		putchar('\n');
+	}
+	rx_run_free(&r);
+}
+```
+
+```
+reglex c -C DIR --lang=JSON out
+cc -std=c11 -O2 -Iout main.c out/*.c
+```
 
 A token is a type, chroma's `TokenType` number, and a span of a buffer. Buffer 0 is the text `rx_tokens` was given. The runtime adds a buffer for each text it makes: one with a newline added for a lexer that ensures one, the Other text it gives a delegate, and the tokens of a host's lexer. A text is an array of code points, `int32_t`, so a span counts characters.
+
+A caller with UTF-8 decodes it first.
 
 A call to a lexer goes through `rx_run.resolve`, which gives a lexer of the library or a host's lexer by a number of its own. Without a resolver, `rx_find_lexer` finds a lexer of the library by its name or an alias, as it is or else in lower case, as chroma's registry does. It does not go on to match file names, as the registry does last. The host lexes its texts through `rx_run.hostlex`, eg chroma's lexers written in Go, such as HTTP.
 
@@ -20,24 +70,7 @@ A text holds at most 2^30 characters, `RX_MAX_TEXT`, so that every position fits
 
 A number in the text that is no code point, eg -1, is safe, but its tokens may differ with `RX_SIMD` and without. Memory that runs out ends the process through `abort`.
 
-## Writing
-
-```
-reglex c -C DIR OUT
-cc -std=c11 -O3 -c OUT/*.c
-```
-
-`reglex c` writes every XML file in `DIR` as `OUT/NAME.c`, where `NAME.xml` is the file and `NAME` is made a C name, eg `c_.c` for `c#.xml`. Beside them it writes `tables.c`, the token types and Unicode tables the runtime takes from the Go and chroma that reglex was built with, and `all.c`, the list of the lexers written, with their names and aliases, which `rx_find_lexer` searches. It copies the runtime, `reglex.h` and `rt.c`, so `OUT` builds with a C compiler and nothing of reglex. reglex does not compile: the compiler, its flags and the target, eg wasm, are the caller's.
-
-`--code-states=N` writes the automata of at most N states as C code, and the larger ones as rows of cells, which the runtime's loop follows. It trades build time for speed: `max` writes all as code, and the default is 1,250. 0 writes none as code and all as tables, which take half the room of rows and more time. All three forms note where the groups of a rule lie, so a rule needs its matcher in none of them. Where an automaton under the cap would have to leave rules to their matchers, reglex writes the larger one that follows them as rows. TestWriteC takes the same values in `REGLEX_CODE_STATES`.
-
-`--lang=NAME` writes only the lexer of that name, alias or XML file, and may be repeated. The lexers it delegates to or calls by a fixed name are written too, and theirs, eg CSS, HTML, JavaScript and Ruby for ERB. A call to a name no XML file has is reported on stderr, for the host to answer. A name that comes from the text, eg of a code block in Markdown, cannot be known: name the lexers such texts need, or the block is lexed as chroma lexes one of an unknown language.
-
-`-DRX_SIMD` no longer makes the lexers faster at the median, see "SIMD picked at run time" below. With it the runtime tests 16 characters at a time where a loop takes a run of ASCII characters, through the byte shuffle of SSSE3, a feature of x86 CPUs since 2006. It checks the CPU at run time and tests one character at a time where SSSE3 is missing, so one build runs on every x86 CPU. On other CPUs and compilers than gcc and Clang the flag changes nothing. The tokens are the same with it and without.
-
-A file that does not translate is reported and the rest are written, as with `dump`. So is a file whose C name another file or the runtime already has, eg `rt.xml`; the first in order is written. All 320 take 13 s.
-
-### Compilers and flags
+## Compilers and flags
 
 `-O3` takes a median 0.978 of the time of `-O2`, and no language gets slower. The tests build with `-O2`, as do the timings elsewhere in these docs.
 
@@ -82,7 +115,9 @@ BOLT, LLVM's tool that reorders a linked program by a recorded run, gains 3% on 
 | gcc -O2, profile | 0.955 | 0.918 | 1.008 | 283 s |
 | gcc -O3, profile | 0.955 | 0.907 | 1.013 | 509 s |
 
-### WebAssembly
+`-DRX_SIMD` no longer makes the lexers faster at the median, as [speed.md](speed.md) tells. With it the runtime tests 16 characters at a time where a loop takes a run of ASCII characters, through the byte shuffle of SSSE3, a feature of x86 CPUs since 2006. It checks the CPU at run time and tests one character at a time where SSSE3 is missing, so one build runs on every x86 CPU. On other CPUs and compilers than gcc and Clang the flag changes nothing. The tokens are the same with it and without.
+
+## WebAssembly
 
 Clang builds the C for wasm32 as it is. With Debian's `wasi-libc`, `lld` and `libclang-rt-dev-wasm32`:
 
@@ -95,6 +130,12 @@ The linker gives a program 64 KiB of stack by default. Nested calls need up to 1
 The wasm takes a median 1.46 times the native time in node 20 and 1.62 times in wasmtime 52, and gives the same tokens. This was timed at 47ff3aa on the 25 languages of [bench.md](bench.md), against clang 19 `-O2` for the machine itself, in three rounds with a median spread of 0.4%. In node the least is 1.21 for Bash and Nix and the most 2.27 for Java; in wasmtime 1.49 for Go and 1.99 for HTML and YAML. The time to compile the module is not in these figures: wasmtime takes 2 s for it ahead of time.
 
 The module holds 44 lexers in 40.1 MB, 4.5 MB with gzip. The native program is 43.4 MB. Clang takes 107 s to build it on 16 threads, against 47 s for the native one.
+
+## How the C is made
+
+`crt/` holds the runtime, `reglex.h` and `rt.c`, which do what package `rt` does for Go. That covers the state a matcher works in, chroma's loop of states, its delegation and emitters, and the instructions of a rule too large to write as code.
+
+Each rule becomes C in the shape of the Go that [go.md](go.md) describes. Every instruction a run can come to has a label, a jump is a `goto`, and a run that fails takes the last branch off the stack and goes back to it through a `switch` on its instruction. Go's `goto` and C's are the same here, so the two backends share their analyses: the runs of characters, the first characters of each branch and the exact sets.
 
 ## Checking
 
@@ -145,77 +186,6 @@ The four checks run on the C lexers with the tag `c`. No output differs from chr
 
 The checks ran again on 2026-12-19 on a Core Ultra 5 125H, after reglex stopped capturing groups that nothing reads. No output differed, and chroma gave up on 18 texts.
 
-The 25 left out are texts chroma gives up on under the load of a full run, as `doc/checks.md` describes. On two of them, a C match ran out of steps too: Fortran's string rule on a WebAssembly text and JSONata's `'(\\|\\'|[^'])*'` on a TLA+ text.
+The 25 left out are texts chroma gives up on under the load of a full run, as [checks.md](checks.md) describes. On two of them, a C match ran out of steps too: Fortran's string rule on a WebAssembly text and JSONata's `'(\\|\\'|[^'])*'` on a TLA+ text.
 
 On the 720 samples, one run after another on all 8 threads of a Core Ultra 5 125H, chroma takes 1.59 s, the instructions 0.78 s, the generated Go 0.54 s and the generated C 0.41 s. The 54 rules written as instructions run in the C runtime's VM, as they run in Go's.
-
-## Against the generated Go, 2026-12-22
-
-With the tags `gen` and `c`, `BenchmarkFiles` times the C lexers beside chroma and the generated Go in two ways. `c-cgo` is what a Go caller pays: the text goes to C as code points and the tokens come back as Go strings. `c` times the lexing in C alone, on text already in C, with the tokens left in C.
-
-At reglex eb02379 the C lexers lack the speed work the Go lexers got after e041898. On alpha1, pinned to its 8 performance threads, as medians of five runs on `testdata/bench`, `c` took a median 2.34 times the generated Go's time, from 1.18 for HTML to 8.25 for Markdown, and `c-cgo` 3.25 times. Markdown, CSS and Ruby took the longest, at 7.7 to 8.3 times.
-
-```
-REGLEX_GO=$PWD/lexers go test -count=1 -run TestWriteGo .
-REGLEX_C=$PWD/clexers go test -count=1 -run '^TestWriteC$' -timeout 1800s .
-REGLEX_BENCH=testdata/bench go test -tags 'gen c' -run '^$' -bench Files .
-```
-
-The four checks passed under the tag `c` at eb02379 in 1,507 s on alpha1, where TestWriteC built the C lexers in 80 s.
-
-## The speed work of the Go target in C, 2026-12-22
-
-From 325b58e to 8b8e3c3 the C lexers took the Go target's speed work step by step, except chunks. Each step was timed on alpha1 against the generated Go of 79e42fc: 10 rounds, each round timing every step's `c` side in turn, pinned to the 8 performance threads, once the load was below 1. The figures are medians of the C's time over the generated Go's on `testdata/bench`; the median spread of a language's 10 rounds was 4.4 to 6.5%.
-
-| Step | Commit | C over Go | Least | Most |
-|---|---|---|---|---|
-| Before, at 79e42fc | | 2.30 | 1.17 HTML | 8.24 Markdown |
-| Lists of rules by first character, runs of one character, emit kinds | 325b58e | 1.54 | 1.12 PHP | 7.40 CSS |
-| Plain loops, inline cuts, word tries | 6b8623f, automaton off | 1.14 | 0.86 XML | 4.48 Markdown |
-| The automaton | 6b8623f | 0.58 | 0.47 TOML | 1.25 Markdown |
-| Bygroups tokens as code | 8b8e3c3, automata as tables | 0.57 | 0.48 Bash | 1.29 Markdown |
-| Automata of at most 1,000 states as code | 8b8e3c3 | 0.46 | 0.37 TOML | 1.02 Markdown |
-
-The C now takes a median 0.46 times the generated Go's time, and less than it on every bench language but Markdown, where the two are level. The automaton gives the most: it halves the time of every language, and takes Python from 2.97 to 0.58 times Go and Ruby from 4.10 to 0.58. Bygroups tokens as code change only HTML, from 0.62 to 0.50; elsewhere they are within the spread.
-
-The automata as code cost in the build. gcc 12 with `-O2` took 38 min for `css.c` with automata of up to 6,000 states as code, Go's cap, against 10 s at 1,000, so the C keeps its own cap, 1,000 then and 1,250 since 2026-12-23, which `--code-states` sets. At 1,000 the C is 7.8 M lines, and TestWriteC writes and builds it on alpha1 in 230 s, against 82 s with the automata as tables.
-
-At 1,000, 71 of the 2,084 automata stay tables, in 48 lexers, among them CSS, SCSS and Stylus with four each. What they would gain as code is unmeasured.
-
-## SIMD, 2026-12-22
-
-`RX_SIMD` and its three parts, `RX_SIMD_RUN`, `RX_SIMD_TAKE` and `RX_SIMD_DFA`, were timed on alpha1 like the steps above: 10 rounds of six builds, against the generated Go. Every build passed the four checks under the tag c, the plain one and the one with `RX_SIMD` on in full; a build with one part alone runs a subset of that code.
-
-| Build | C over Go | Least | Most |
-|---|---|---|---|
-| 8b8e3c3 | 0.45 | 0.36 TOML | 1.04 Markdown |
-| Plain, without `RX_SIMD` | 0.46 | 0.33 TOML | 1.02 Markdown |
-| `RX_SIMD_RUN` | 0.47 | 0.34 TOML | 1.07 Lua |
-| `RX_SIMD_TAKE` | 0.46 | 0.34 TOML | 1.04 Markdown |
-| `RX_SIMD_DFA` | 0.42 | 0.28 TOML | 1.01 Markdown |
-| `RX_SIMD` | 0.42 | 0.29 TOML | 1.06 Markdown |
-
-The gain is the automaton's: its loop over a state's characters takes XML from 0.44 to 0.30 times Go and JSON from 0.42 to 0.32. A run of one character and a loop that need not give back gain nothing beyond the spread, since the runs they take on these texts are short.
-
-The part switches and the compile-time choice timed here are gone: `RX_SIMD` is the one switch and picks the scan at run time, as the next section tells.
-
-Lua took 1.00 times Go in the plain build against 0.43 at 8b8e3c3, where nothing in its code changed. It did not show outside the Go test binary: built alone on alpha1, the Lua lexer took 55.8 µs a run against 54.3. The plain build with `-falign-loops=32` took Lua back to 0.46. A change in where the code of a 9.4 M-line library lands can move a language that far, so one language's figure in one build is not evidence of a change in its code.
-
-## SIMD picked at run time, 2026-12-22
-
-gcc does not inline a function built for SSSE3 into code that is not, so the run-time choice costs a call per scan. It was timed on alpha1, on one performance thread of a Core Ultra 5 125H, in C alone with `perf stat`. The figures are cycles over the plain build's, medians over the languages; wall time agreed.
-
-| Text | SSSE3 at compile time | Picked at run time |
-|---|---|---|
-| The 25 files of `testdata/bench`, repeated, 10 rounds | 0.928 | 0.934 |
-| 4 MB of different files for each of ten texts, 3 rounds | 0.909 | 0.928 |
-
-On 4 MB, picked at run time, the least is 0.83 for JSON and the most 1.01 for one of two YAML texts. C takes 0.95, XML 0.87 and CSS 0.99.
-
-On the YAML file of `testdata/bench` SIMD is slower, 1.40 times plain. That comes from the repeats: the CPU's branch predictor learns a 12 kB file lexed thousands of times, so the plain build misses 209 of 99,826 branches a run and its branch on every character looks free. On 4 MB of YAML the plain build misses 98 branches per kB and SIMD 59.
-
-The same holds for every lexer timed on `testdata/bench`: its figures are for texts the CPU has learned, and a file read once takes longer.
-
-Since 2404862, on 2026-12-23, the plain scan looks up a byte per character, and `RX_SIMD` gains nothing over it at the median. On the 25 languages of [bench.md](bench.md), in three rounds with a spread of 0.5%, it takes 1.010 of the plain build's time. The least is 0.885 for Makefile and the most 1.170 for MySQL; XML takes 0.992 and JSON 1.102. It still mispredicts 35% fewer branches, but each scan costs a call and what follows waits for its result. The tables above are from before.
-
-An AVX2 scan, 32 characters at a time, is not written. From the lengths of the runs on `testdata/bench` it would save an estimated median 0.3% of cycles, and 3% at most.

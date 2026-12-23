@@ -1,8 +1,10 @@
-# Speed on 1 MB of different files
+# Speed
 
-`BenchmarkCorpus` times chroma, the generated Go and the C on at least 1 MB of different files per language, taken from the projects `testdata/corpus/SOURCES` lists. [speed.md](speed.md) and [c.md](c.md) hold the steps that made the lexers this fast.
+Over 25 languages the generated Go is a median 39 times faster than chroma v3.1.1 and the C 123 times.
 
-The timings in those two files come from `testdata/bench`, one file of 10 to 57 kB per language lexed thousands of times. The CPU's branch predictor learns such a file, so they show speeds a file read once does not reach. Here a round lexes hundreds of files before it comes back to the first.
+`BenchmarkCorpus` times chroma, the generated Go and the C on at least 1 MB of different files per language, taken from the projects `testdata/corpus/SOURCES` lists. [speed.md](speed.md) holds the steps that made the lexers this fast.
+
+Most timings in that file come from `testdata/bench`, one file of 10 to 57 kB per language lexed thousands of times. The CPU's branch predictor learns such a file, so they show speeds a file read once does not reach. Here a round lexes hundreds of files before it comes back to the first.
 
 The tables are for reglex 47ff3aa against chroma v3.1.1 on 2026-12-23, as medians of four rounds on a Core Ultra 5 125H, pinned to its 8 performance threads. ns/B is wall time per byte of text, and misses/kB the branches the CPU mispredicted per 1,000 bytes. The last columns say how many times faster than chroma each is.
 
@@ -88,3 +90,10 @@ REGLEX_CORPUS=DIR go test -tags 'gen c' -run '^$' -bench '^BenchmarkCorpus$' -ti
 It takes a language's files in the order of a hash of their paths, until it has `REGLEX_CORPUS_BYTES`, by default 1,000,000. 46 languages have that much; the rest take all they have. `-bench 'Corpus/lang=(Go|C)$'` picks languages. Without the tag `gen` or `c` that side is left out.
 
 The cycles and branch misses come from the CPU's counters through Linux's `perf_event_open`, in user space, over all threads of the process. They need `kernel.perf_event_paranoid` at 2 or less; without them the benchmark gives the time alone. On a CPU with cores of two kinds they count on the performance cores, so pin it to those with `taskset`.
+
+Two smaller benchmarks need no download. The first times the instructions against chroma on chroma's samples. The second times a directory of files, one per language, eg `testdata/bench`: 25 files from published projects, listed with their commits and licences in `testdata/bench/SOURCES`. With the tags `gen` and `c` it times the generated Go and the C too.
+
+```
+go test -run '^$' -bench Samples .
+REGLEX_BENCH=testdata/bench go test -run '^$' -bench Files .
+```

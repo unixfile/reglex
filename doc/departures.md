@@ -37,7 +37,7 @@ reglex  [a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*(?=(?:--\[\[[\w\W]*?\]\]|--\[=\[[\w\W]*?\
 
 chroma's star repeats `\s+`, so a run of blanks can be cut in any number of ways. reglex takes one blank a round. The body of a long comment may also end at any later close of its level, eg `]]`, so in chroma a run of long comments that no `(` follows takes exponential time: 25 take over 5 s.
 
-reglex writes out the levels from `[[` to `[===[`. Their bodies then read no group, so the VM's memory of failed splits, described in the README, tries each body once at each position. On 2026-12-18, on a Core i7-10510U, 8,000 comments of level 0 took 12 ms, and 8,000 rounds of levels 0, 1 and 3 took 54 ms. A level of four `=` or more still reads its group, so its body is tried once for each comment that opens it. 1,000 such comments run out of steps in about 30 ms, and the rule fails there.
+reglex writes out the levels from `[[` to `[===[`. Their bodies then read no group, so the VM's memory of failed splits, described in [design.md](design.md), tries each body once at each position. On 2026-12-18, on a Core i7-10510U, 8,000 comments of level 0 took 12 ms, and 8,000 rounds of levels 0, 1 and 3 took 54 ms. A level of four `=` or more still reads its group, so its body is tried once for each comment that opens it. 1,000 such comments run out of steps in about 30 ms, and the rule fails there.
 
 ## YAML
 

@@ -125,3 +125,14 @@ func TestIsTerminal(t *testing.T) {
 		t.Error("/dev/ptmx is not a terminal")
 	}
 }
+
+// TestReadmeHelp checks that the README shows the help as it is.
+func TestReadmeHelp(t *testing.T) {
+	b, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "```\n"+usage+"```\n") {
+		t.Error("README.md does not have the text of reglex -h")
+	}
+}

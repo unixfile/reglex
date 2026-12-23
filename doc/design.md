@@ -1,0 +1,50 @@
+# How reglex works
+
+A chroma lexer is a set of states, each a list of rules. At each position the lexer tries the rules of the state it is in, in order, and the first regex that matches gives the tokens and may change the state. reglex keeps that behaviour and replaces the regex engine.
+
+It works in three steps. Each regex becomes a list of simple instructions, each state gets an automaton that finds the right rule in one pass, and both are written as Go or C.
+
+## Instructions
+
+The form is Ken Thompson's, "Regular Expression Search Algorithm", 1968, in the spelling of Rob Pike's and Russ Cox's virtual machine. Four instructions are theirs: `char`, `split`, `jmp` and `match`. The others cover what chroma's regexes add:
+
+- `save` notes the position in a register, and `group` makes a group from a register to here
+- `look` runs a list without moving, for lookahead and lookbehind
+- `cut` runs a list and drops its untried branches, for atomic groups
+- `same` matches the text of an earlier group again
+- `at` checks a place, eg the start of a line or the edge of a word
+- `moved` ends a loop whose last round matched nothing
+
+A group that neither a backreference nor the rule's emitter reads is not captured.
+
+Around the rules stand `emit`, `call`, `push` and `pop`: give a group its token type, hand it to a lexer, and change the state. `reglex < FILE` prints all of this for one lexer, and [dump.md](dump.md) defines each line.
+
+A pattern means what regexp2, chroma's regex engine, matches. So reglex takes each pattern as regexp2 compiles it and asks regexp2 which characters a class holds, instead of reading the regex by rules of its own.
+
+## Failed splits
+
+A backtracking matcher can try the same text in exponentially many ways. A match that has taken 10,000 steps therefore starts to remember where it has failed.
+
+reglex marks each `split` from which the rest of the run reads no group or register before it sets it. From such a split the outcome depends on the position alone. A run that comes back to it at the same position fails at once, so each way is tried once at each position.
+
+Three of chroma's rules stay slow even so, and [departures.md](departures.md) gives the form reglex writes instead.
+
+## Automata
+
+Most rules need no backtracking. Each state gets an automaton that runs the instructions of all its rules at once, one character at a time. From a position it reads the text once and gives the first rule that matches and where the match ends.
+
+The automaton may allow more than a rule does, never less. Where it cannot decide exactly, eg at a backreference, it only names the rule. The rule's own matcher then runs, and if that fails, the later rules are tried in order. So the tokens are those of trying every rule in order.
+
+It also notes where the groups of most rules lie, and a rule that gives several tokens then needs no matcher. After a match that leaves the state as it was, it goes straight on to the next one.
+
+An automaton is written as code, with a label for each of its states that reads on. In C that holds up to 1,250 states, or `--code-states`, since C compilers take long over more; a larger one is written as tables. No automaton has more than 6,000 states: a lexer's state that would need more tries its rules in order.
+
+## The loop
+
+The loop of states is shared by all lexers: package `rt` in Go and `crt/` in C. It keeps the stack of states, asks the automaton, adds the tokens and hands text to other lexers, eg the CSS in an HTML page.
+
+Tokens are kept as spans, a type and two positions. The strings of chroma's tokens are made last, and only for a caller that wants them.
+
+In Go, a text of 4 MiB or more is cut into chunks that are lexed at the same time. [go.md](go.md) describes how they are joined.
+
+[speed.md](speed.md) tells what each of these gained.

@@ -1,4 +1,27 @@
-# Checks against chroma v3.1.1, 2026-12-18
+# Checks against chroma
+
+reglex's one test of correctness is that its tokens are chroma's. The tests compare the two on chroma's own samples, on texts made from the rules and on files of real projects.
+
+## Running them
+
+```
+go test -count=1 -v -timeout 1800s .
+```
+
+This checks the instructions, run by a small virtual machine. On 2026-12-18 it took 379 s on the 8 performance threads of a Core Ultra 5 125H. With `REGLEX_PARSED=1` the same tests run on lexers read back from their listings, which checks that a listing holds the whole lexer.
+
+To check the generated Go, write every lexer into `lexers/`, then run the tests with the tag `gen`. The files build only with that tag, so a plain `go build ./...` leaves them out:
+
+```
+mkdir -p lexers && REGLEX_GO=$PWD/lexers go test -count=1 -run '^TestWriteGo$' .
+go test -tags gen -count=1 -v -timeout 1800s .
+```
+
+[c.md](c.md) has the commands for the C. "Files of real projects" below has those for `TestCorpus`, which needs a download.
+
+One more test parses the command's help with docopt-ng, the maintained Python docopt parser, run through `uv`. It skips when `uv` is missing.
+
+## Result for chroma v3.1.1, 2026-12-18
 
 chroma v3.1.1 and regexp2 v2.10.1. All 320 XML files translate, 11,523 rules into 668,411 instructions, and no output differs from chroma.
 
@@ -16,6 +39,8 @@ The first three checks compare tokens after joining neighbours of one type and d
 73 languages have no sample in chroma, so for them the last three checks are the evidence. With `split` trying its second branch first, 532 of the 720 samples and 3,334 rules differ, so the checks do see an error.
 
 Run one at a time on the performance cores of a Core Ultra 5 125H, the 720 samples take 0.42 s in the instructions and 0.89 s in chroma.
+
+## What chroma v3 added
 
 v3 adds four things to the XML files, and reglex follows each:
 
