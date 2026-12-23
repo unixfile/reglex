@@ -4,39 +4,39 @@
 
 The timings in those two files come from `testdata/bench`, one file of 10 to 57 kB per language lexed thousands of times. The CPU's branch predictor learns such a file, so they show speeds a file read once does not reach. Here a round lexes hundreds of files before it comes back to the first.
 
-The tables are for reglex b1aa760 against chroma v3.1.1 on 2026-12-22, as medians of four rounds on a Core Ultra 5 125H, pinned to its 8 performance threads. ns/B is wall time per byte of text, and misses/kB the branches the CPU mispredicted per 1,000 bytes. The last columns say how many times faster than chroma each is.
+The tables are for reglex 47ff3aa against chroma v3.1.1 on 2026-12-23, as medians of four rounds on a Core Ultra 5 125H, pinned to its 8 performance threads. ns/B is wall time per byte of text, and misses/kB the branches the CPU mispredicted per 1,000 bytes. The last columns say how many times faster than chroma each is.
 
-| Language | kB | chroma, ns/B | Go | C | chroma, misses/kB | Go | C | chroma over Go | chroma over C |
-|---|---|---|---|---|---|---|---|---|---|
-| Bash | 1,001 | 207 | 6.07 | 2.15 | 2,042 | 174 | 113 | 34 | 96 |
-| C | 1,016 | 450 | 10.7 | 3.87 | 4,750 | 299 | 180 | 42 | 117 |
-| C# | 1,018 | 184 | 5.89 | 1.98 | 1,780 | 146 | 87.0 | 31 | 93 |
-| C++ | 1,002 | 611 | 10.8 | 3.71 | 5,670 | 303 | 185 | 56 | 165 |
-| CSS | 1,033 | 673 | 16.3 | 7.60 | 5,784 | 269 | 137 | 41 | 89 |
-| Docker | 288 | 232 | 15.8 | 6.95 | 2,636 | 373 | 167 | 15 | 33 |
-| Go | 1,017 | 388 | 9.30 | 2.65 | 3,866 | 244 | 127 | 42 | 146 |
-| HTML | 1,001 | 179 | 7.12 | 1.84 | 2,362 | 110 | 22.7 | 25 | 97 |
-| Java | 1,001 | 390 | 7.78 | 3.22 | 3,686 | 223 | 147 | 50 | 121 |
-| JavaScript | 1,006 | 414 | 14.3 | 4.80 | 4,072 | 361 | 209 | 29 | 86 |
-| JSON | 1,000 | 158 | 5.71 | 1.32 | 1,828 | 104 | 29.8 | 28 | 120 |
-| Kotlin | 1,004 | 273 | 7.32 | 2.61 | 2,770 | 206 | 127 | 37 | 105 |
-| Lua | 1,053 | 231 | 7.85 | 2.74 | 2,748 | 202 | 120 | 29 | 84 |
-| Makefile | 1,000 | 264 | 20.5 | 9.85 | 2,830 | 478 | 266 | 13 | 27 |
-| markdown | 1,001 | 853 | 8.93 | 4.43 | 7,412 | 257 | 170 | 95 | 193 |
-| MySQL | 1,014 | 401 | 10.2 | 2.80 | 3,684 | 240 | 111 | 39 | 143 |
-| Nix | 1,001 | 517 | 8.86 | 2.49 | 4,906 | 248 | 123 | 58 | 208 |
-| PHP | 1,021 | 188 | 6.52 | 2.33 | 2,032 | 183 | 109 | 29 | 81 |
-| Python | 1,056 | 779 | 8.72 | 3.17 | 7,006 | 267 | 159 | 89 | 246 |
-| Ruby | 1,002 | 857 | 8.87 | 3.13 | 6,133 | 271 | 166 | 97 | 274 |
-| Rust | 1,014 | 407 | 9.36 | 3.13 | 4,370 | 297 | 183 | 43 | 130 |
-| TOML | 955 | 210 | 10.1 | 2.06 | 2,220 | 248 | 76.2 | 21 | 102 |
-| TypeScript | 1,002 | 414 | 11.3 | 4.51 | 4,346 | 328 | 218 | 37 | 92 |
-| XML | 1,012 | 52.9 | 4.03 | 1.14 | 769 | 94.9 | 33.3 | 13 | 46 |
-| YAML | 1,008 | 136 | 9.15 | 2.74 | 1,363 | 268 | 118 | 15 | 50 |
+| Language | kB | chroma, ns/B | Go | Go, spans | C | chroma, misses/kB | Go | C | chroma over Go | chroma over C |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Bash | 1,001 | 202 | 5.40 | 3.22 | 2.05 | 2,067 | 160 | 117 | 37 | 99 |
+| C | 1,016 | 433 | 9.27 | 5.85 | 3.24 | 4,818 | 272 | 183 | 47 | 134 |
+| C# | 1,018 | 177 | 5.43 | 3.03 | 1.86 | 1,724 | 138 | 88.5 | 33 | 95 |
+| C++ | 1,002 | 584 | 10.1 | 5.93 | 3.29 | 5,770 | 287 | 188 | 58 | 178 |
+| CSS | 1,033 | 669 | 10.5 | 5.99 | 4.97 | 5,794 | 213 | 115 | 64 | 135 |
+| Docker | 288 | 225 | 10.0 | 6.59 | 3.12 | 2,646 | 265 | 127 | 23 | 72 |
+| Go | 1,017 | 371 | 7.22 | 3.50 | 2.04 | 3,747 | 202 | 123 | 51 | 182 |
+| HTML | 1,001 | 178 | 6.16 | 3.26 | 1.35 | 2,369 | 100 | 17.3 | 29 | 132 |
+| Java | 1,001 | 383 | 6.62 | 4.02 | 2.69 | 3,699 | 204 | 148 | 58 | 143 |
+| JavaScript | 1,006 | 398 | 11.7 | 7.15 | 4.26 | 4,002 | 324 | 211 | 34 | 93 |
+| JSON | 1,000 | 153 | 5.28 | 2.44 | 1.20 | 1,760 | 95.2 | 28.4 | 29 | 128 |
+| Kotlin | 1,004 | 265 | 6.79 | 3.69 | 2.49 | 2,722 | 195 | 131 | 39 | 106 |
+| Lua | 1,053 | 225 | 7.56 | 4.30 | 2.45 | 2,768 | 195 | 124 | 30 | 92 |
+| Makefile | 1,000 | 257 | 11.8 | 7.67 | 3.90 | 2,852 | 330 | 189 | 22 | 66 |
+| markdown | 1,001 | 818 | 7.05 | 5.73 | 3.86 | 7,454 | 216 | 167 | 116 | 212 |
+| MySQL | 1,014 | 392 | 9.22 | 4.38 | 2.48 | 3,688 | 225 | 115 | 43 | 158 |
+| Nix | 1,001 | 515 | 7.40 | 3.53 | 2.40 | 5,242 | 208 | 129 | 70 | 215 |
+| PHP | 1,021 | 181 | 5.41 | 2.90 | 1.83 | 2,046 | 169 | 115 | 34 | 99 |
+| Python | 1,056 | 756 | 8.22 | 4.46 | 2.91 | 6,994 | 255 | 164 | 92 | 260 |
+| Ruby | 1,002 | 826 | 8.03 | 4.57 | 2.98 | 6,147 | 255 | 176 | 103 | 277 |
+| Rust | 1,014 | 394 | 8.49 | 4.64 | 3.21 | 4,405 | 276 | 186 | 46 | 123 |
+| TOML | 955 | 201 | 8.00 | 3.17 | 1.92 | 2,190 | 195 | 76.5 | 25 | 104 |
+| TypeScript | 1,002 | 399 | 9.67 | 6.22 | 4.16 | 4,354 | 308 | 228 | 41 | 96 |
+| XML | 1,012 | 51.8 | 3.30 | 1.61 | 1.01 | 768 | 75.9 | 34.1 | 16 | 51 |
+| YAML | 1,008 | 134 | 5.69 | 3.33 | 2.02 | 1,276 | 189 | 114 | 24 | 66 |
 
-By wall time the generated Go is a median 36.8 times faster than chroma, from 12.9 times for Makefile to 96.6 for Ruby. The C is 101.6 times faster, from 26.8 for Makefile to 274 for Ruby. The median spread of a time's four rounds was 1.2% for chroma, 1.8% for Go and 2.7% for the C, so 100 lies within the spread of the C's median.
+By wall time the generated Go is a median 39.0 times faster than chroma, from 15.7 times for XML to 116 for markdown. The C is 123 times faster, from 51 for XML to 277 for Ruby. The median spread of a time's four rounds was 1.1% for chroma, 1.7% for Go and 2.3% for the C.
 
-The Go column is the tokens of `Tokenise`, collected. [speed.md](speed.md) gives the time of `Spans`, which holds the same tokens without strings: about half.
+The Go column is the tokens of `Tokenise`, collected. The next is `Spans`, which gives the same tokens as positions without strings. It takes a median 0.57 of the time of the tokens and is 64 times faster than chroma.
 
 Docker and TOML have less than 1 MB in the corpus, so they are timed on all there is.
 
@@ -46,35 +46,35 @@ chroma and the generated Go go from a source to a list of tokens, which Go's gar
 
 | Language | chroma, cycles/B | Go | C | chroma, no collector | Go | C | chroma over Go | chroma over C |
 |---|---|---|---|---|---|---|---|---|
-| Bash | 1,194 | 62.3 | 9.64 | 868 | 19.0 | 9.71 | 46 | 89 |
-| C | 2,556 | 102 | 17.2 | 1,908 | 36.2 | 17.6 | 53 | 108 |
-| C# | 1,216 | 60.8 | 8.86 | 759 | 19.2 | 9.01 | 40 | 84 |
-| C++ | 3,384 | 106 | 16.6 | 2,610 | 34.9 | 16.3 | 75 | 160 |
-| CSS | 3,658 | 134 | 34.0 | 2,884 | 57.0 | 34.1 | 51 | 85 |
-| Docker | 1,411 | 168 | 31.0 | 954 | 52.5 | 30.9 | 18 | 31 |
-| Go | 2,290 | 103 | 11.9 | 1,645 | 29.9 | 11.8 | 55 | 140 |
-| HTML | 1,333 | 74.2 | 8.24 | 724 | 23.6 | 8.32 | 31 | 87 |
-| Java | 2,165 | 74.2 | 14.4 | 1,678 | 27.5 | 14.6 | 61 | 115 |
-| JavaScript | 2,676 | 138 | 21.4 | 1,710 | 47.4 | 21.6 | 36 | 79 |
-| JSON | 1,152 | 66.3 | 5.89 | 633 | 17.6 | 6.05 | 36 | 105 |
-| Kotlin | 1,735 | 78.8 | 11.7 | 1,123 | 23.9 | 11.5 | 47 | 98 |
-| Lua | 1,575 | 80.5 | 12.2 | 935 | 26.5 | 12.6 | 35 | 74 |
-| Makefile | 1,612 | 194 | 43.9 | 1,092 | 74.6 | 44.4 | 15 | 25 |
-| markdown | 5,075 | 69.5 | 19.7 | 3,570 | 34.2 | 19.5 | 104 | 183 |
-| MySQL | 2,382 | 114 | 12.5 | 1,666 | 31.8 | 12.5 | 52 | 133 |
-| Nix | 3,412 | 106 | 11.1 | 2,109 | 26.5 | 11.2 | 80 | 189 |
-| PHP | 1,194 | 67.3 | 10.4 | 773 | 21.5 | 10.3 | 36 | 75 |
-| Python | 4,066 | 93.2 | 14.2 | 3,376 | 26.5 | 14.2 | 127 | 237 |
-| Ruby | 4,334 | 91.9 | 14.0 | 3,685 | 26.9 | 13.8 | 137 | 267 |
-| Rust | 2,427 | 101 | 14.0 | 1,688 | 28.4 | 14.1 | 59 | 120 |
-| TOML | 1,414 | 138 | 9.18 | 846 | 25.0 | 9.06 | 34 | 93 |
-| TypeScript | 2,459 | 102 | 20.1 | 1,726 | 39.8 | 20.1 | 43 | 86 |
-| XML | 402 | 49.0 | 5.11 | 212 | 11.6 | 5.23 | 18 | 41 |
-| YAML | 833 | 107 | 12.3 | 568 | 29.4 | 12.5 | 19 | 45 |
+| Bash | 1,166 | 51.5 | 9.07 | 842 | 18.1 | 9.08 | 47 | 93 |
+| C | 2,502 | 87.4 | 14.2 | 1,860 | 31.1 | 14.2 | 60 | 131 |
+| C# | 1,144 | 53.9 | 8.30 | 754 | 18.1 | 8.38 | 42 | 90 |
+| C++ | 3,278 | 99.5 | 14.5 | 2,545 | 31.9 | 14.5 | 80 | 176 |
+| CSS | 3,634 | 108 | 22.1 | 2,900 | 33.0 | 21.8 | 88 | 133 |
+| Docker | 1,381 | 95.4 | 13.9 | 930 | 34.7 | 14.1 | 27 | 66 |
+| Go | 2,102 | 79.2 | 9.02 | 1,603 | 22.1 | 9.08 | 72 | 177 |
+| HTML | 1,337 | 65.9 | 6.03 | 700 | 20.4 | 6.18 | 34 | 113 |
+| Java | 2,164 | 63.0 | 11.9 | 1,625 | 22.2 | 11.8 | 73 | 138 |
+| JavaScript | 2,534 | 112 | 18.9 | 1,662 | 40.1 | 19.1 | 41 | 87 |
+| JSON | 1,091 | 59.3 | 5.33 | 608 | 16.6 | 5.21 | 37 | 117 |
+| Kotlin | 1,658 | 69.8 | 11.0 | 1,079 | 22.0 | 10.9 | 49 | 99 |
+| Lua | 1,548 | 76.5 | 10.8 | 902 | 26.0 | 10.9 | 35 | 83 |
+| Makefile | 1,588 | 110 | 17.4 | 1,064 | 41.5 | 17.4 | 26 | 61 |
+| markdown | 4,935 | 48.4 | 17.2 | 3,452 | 28.2 | 17.3 | 122 | 200 |
+| MySQL | 2,345 | 105 | 10.9 | 1,638 | 28.5 | 10.8 | 57 | 152 |
+| Nix | 3,573 | 80.1 | 10.7 | 2,038 | 24.3 | 10.6 | 84 | 192 |
+| PHP | 1,172 | 55.2 | 8.14 | 753 | 17.8 | 8.29 | 42 | 91 |
+| Python | 3,956 | 84.8 | 12.8 | 3,295 | 25.9 | 12.6 | 127 | 261 |
+| Ruby | 4,198 | 79.8 | 13.2 | 3,540 | 25.6 | 13.1 | 138 | 270 |
+| Rust | 2,355 | 85.9 | 14.2 | 1,647 | 27.5 | 14.3 | 60 | 115 |
+| TOML | 1,362 | 98.7 | 8.54 | 815 | 23.2 | 8.40 | 35 | 97 |
+| TypeScript | 2,386 | 88.1 | 18.6 | 1,670 | 34.0 | 18.6 | 49 | 90 |
+| XML | 396 | 35.6 | 4.49 | 208 | 10.8 | 4.50 | 19 | 46 |
+| YAML | 771 | 55.6 | 8.90 | 557 | 19.4 | 8.94 | 29 | 62 |
 
-With the collector off the generated Go takes a median 45.7 times fewer cycles than chroma and the C 93.3 times fewer. With it on the ratios are 20.9 and 148.7, since the collector weighs on chroma and more on the generated Go: 101 cycles per byte against 27.5 without it, at the median.
+With the collector off the generated Go takes a median 49.1 times fewer cycles than chroma and the C 113 times fewer. With it on the ratios are 22.7 and 165, since the collector weighs on chroma and more on the generated Go: 79.8 cycles per byte against 25.7 without it, at the median. `Spans` takes 32.2 with it and 17.8 without.
 
-The wall time does not fall with the collector off: the generated Go takes 9.51 ns/B against 8.93. The median spread of the cycles' four rounds was 1.0% to 3.1%.
+The wall time does not fall with the collector off: the generated Go takes 8.37 ns/B against 7.56. The median spread of the cycles' four rounds was 1.1% to 2.5%.
 
 ## Running it
 

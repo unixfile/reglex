@@ -85,7 +85,7 @@ go test -tags c -count=1 -v -timeout 3600s .
 
 The first writes the same tree as `reglex c` to `clexers/`, which `.gitignore` keeps out of git, and builds it into `clexers/libreglex.a` with `CC`, by default `cc`, and with the flags in `REGLEX_CFLAGS` besides its own. The second runs the four checks on the C lexers through package `native`, the cgo glue, with chroma's lexers written in Go as the host's.
 
-The 320 lexers are 2,167,573 lines of C and 31 MB of code. gcc 12 builds them with `-O2` in 6 min 40 s on 8 threads of a Core Ultra 5 125H.
+The 320 lexers are 9,361,351 lines of C and 146 MB of code and tables, on 2026-12-23 at the default cap. gcc 14 took 5 min 55 s to build them with `-O2` on the 18 threads of a Core Ultra 5 125H, with the writing of the C included.
 
 ## Fuzzing
 
@@ -156,7 +156,7 @@ From 325b58e to 8b8e3c3 the C lexers took the Go target's speed work step by ste
 
 The C now takes a median 0.46 times the generated Go's time, and less than it on every bench language but Markdown, where the two are level. The automaton gives the most: it halves the time of every language, and takes Python from 2.97 to 0.58 times Go and Ruby from 4.10 to 0.58. Bygroups tokens as code change only HTML, from 0.62 to 0.50; elsewhere they are within the spread.
 
-The automata as code cost in the build. gcc 12 with `-O2` took 38 min for `css.c` with automata of up to 6,000 states as code, Go's cap, against 10 s at 1,000, so the C keeps its own cap, by default 1,000, which `--code-states` sets. At 1,000 the C is 7.8 M lines, and TestWriteC writes and builds it on alpha1 in 230 s, against 82 s with the automata as tables.
+The automata as code cost in the build. gcc 12 with `-O2` took 38 min for `css.c` with automata of up to 6,000 states as code, Go's cap, against 10 s at 1,000, so the C keeps its own cap, 1,000 then and 1,250 since 2026-12-23, which `--code-states` sets. At 1,000 the C is 7.8 M lines, and TestWriteC writes and builds it on alpha1 in 230 s, against 82 s with the automata as tables.
 
 At 1,000, 71 of the 2,084 automata stay tables, in 48 lexers, among them CSS, SCSS and Stylus with four each. What they would gain as code is unmeasured.
 
