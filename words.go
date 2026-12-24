@@ -44,7 +44,13 @@ func wordParts(p *prog) map[int]*wordPart {
 		if taken[pc] || p.code[pc].op != opSplit {
 			continue
 		}
-		w := wordPartAt(p, pc, into)
+		w := wordPartAt(p, pc, -1, into)
+		if w == nil {
+			// What follows the words may be a split too, eg of a loop.
+			if stop := endOfChoice(p, pc); stop >= 0 {
+				w = wordPartAt(p, pc, stop, into)
+			}
+		}
 		if w == nil {
 			continue
 		}
@@ -73,9 +79,20 @@ func successors(p *prog, pc int) []int {
 	return []int{pc + 1}
 }
 
+// endOfChoice gives where the ways of the choice that starts at the split
+// at pc come together, as the jump at the end of the first way says, or -1
+// where there is none.
+func endOfChoice(p *prog, pc int) int {
+	if last := p.code[pc].y - 1; last > pc && p.code[last].op == opJmp {
+		return p.code[last].x
+	}
+	return -1
+}
+
 // wordPartAt gives the word list that starts at the split at start, or
-// nil.
-func wordPartAt(p *prog, start int, into [][]int) *wordPart {
+// nil. The words end at stop, or, where it is -1, at the first instruction
+// that is no part of a word.
+func wordPartAt(p *prog, start, stop int, into [][]int) *wordPart {
 	w := &wordPart{start: start, exit: -1, inside: map[int]bool{}}
 	state := map[int]int{} // 1 while on the walk's path, 2 when done
 	ok := true
@@ -85,7 +102,7 @@ func wordPartAt(p *prog, start int, into [][]int) *wordPart {
 			return
 		}
 		in := &p.code[pc]
-		if body := fixedCut(p, pc); body != nil {
+		if body := fixedCut(p, pc); body != nil && pc != stop {
 			if state[pc] == 1 {
 				ok = false
 				return
@@ -101,7 +118,7 @@ func wordPartAt(p *prog, start int, into [][]int) *wordPart {
 			}
 			return
 		}
-		if in.op != opSplit && in.op != opJmp && (in.op != opChar || in.back) {
+		if pc == stop || in.op != opSplit && in.op != opJmp && (in.op != opChar || in.back) {
 			if w.exit >= 0 && w.exit != pc {
 				ok = false
 			}
