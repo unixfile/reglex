@@ -53,12 +53,32 @@ func names(t *testing.T, dir string) []string {
 	return out
 }
 
+// inputsOf sorts files as a command line's.
+func inputsOf(t *testing.T, files ...string) *inputs {
+	t.Helper()
+	in, code := readInputs(files)
+	if code != 0 {
+		t.Fatalf("errno %d", code)
+	}
+	return in
+}
+
+// inputsIn is inputsOf for every XML file in dir.
+func inputsIn(t *testing.T, dir string) *inputs {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(dir, "*.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return inputsOf(t, files...)
+}
+
 // TestCCommand checks that reglex c writes a directory that a C compiler
 // builds alone, and that its lexer runs.
 func TestCCommand(t *testing.T) {
 	dir := xmlDir(t, map[string]string{"abnf.xml": "abnf.xml", "abap.xml": "abap.xml"})
-	out := filepath.Join(t.TempDir(), "c")
-	if code := cAll(dir, out, cCodeStates); code != 0 {
+	out := t.TempDir()
+	if code := cAll(inputsIn(t, dir), out, cCodeStates); code != 0 {
 		t.Fatalf("errno %d", code)
 	}
 	want := []string{"abap.c", "abnf.c", "all.c", "reglex.h", "rt.c", "tables.c"}
@@ -117,7 +137,7 @@ int main(void) {
 func TestCCommandNames(t *testing.T) {
 	dir := xmlDir(t, map[string]string{"a_b.xml": "abnf.xml", "a-b.xml": "abnf.xml", "rt.xml": "abap.xml", "abap.xml": "abap.xml"})
 	out := t.TempDir()
-	if code := cAll(dir, out, cCodeStates); code != syscall.EEXIST {
+	if code := cAll(inputsIn(t, dir), out, cCodeStates); code != syscall.EEXIST {
 		t.Fatalf("errno %d, want EEXIST", code)
 	}
 	want := []string{"a_b.c", "abap.c", "all.c", "reglex.h", "rt.c", "tables.c"}
@@ -131,24 +151,16 @@ func TestCCommandNames(t *testing.T) {
 }
 
 // TestCCommandTrouble checks that a file that does not translate gives
-// EINVAL and the rest are written, and that a directory without XML files
-// gives ENOENT and writes nothing.
+// EINVAL and the rest are written.
 func TestCCommandTrouble(t *testing.T) {
 	dir := xmlDir(t, map[string]string{"bad.xml": "<lexer>", "abap.xml": "abap.xml"})
 	out := t.TempDir()
-	if code := cAll(dir, out, cCodeStates); code != syscall.EINVAL {
+	if code := cAll(inputsIn(t, dir), out, cCodeStates); code != syscall.EINVAL {
 		t.Fatalf("errno %d, want EINVAL", code)
 	}
 	want := []string{"abap.c", "all.c", "reglex.h", "rt.c", "tables.c"}
 	if got := names(t, out); !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
-	}
-	out = filepath.Join(t.TempDir(), "c")
-	if code := cAll(t.TempDir(), out, cCodeStates); code != syscall.ENOENT {
-		t.Fatalf("errno %d, want ENOENT", code)
-	}
-	if _, err := os.Stat(out); err == nil {
-		t.Error("an empty directory made OUT")
 	}
 }
 
@@ -163,8 +175,8 @@ func TestCCommandCodeStates(t *testing.T) {
 		{cCodeStates, 2, 0, 1},
 		{math.MaxInt, 3, 0, 0},
 	} {
-		out := filepath.Join(t.TempDir(), "c")
-		if code := cAll(dir, out, tc.states); code != 0 {
+		out := t.TempDir()
+		if code := cAll(inputsIn(t, dir), out, tc.states); code != 0 {
 			t.Fatalf("%d: errno %d", tc.states, code)
 		}
 		src, err := os.ReadFile(filepath.Join(out, "abap.c"))
@@ -189,51 +201,6 @@ func TestCCommandCodeStates(t *testing.T) {
 	}
 }
 
-// TestCCommandLangs checks that --lang writes the lexers named and those
-// they call, and nothing when a name is unknown. ERB delegates to HTML,
-// which calls CSS and JavaScript.
-func TestCCommandLangs(t *testing.T) {
-	files := map[string]string{"bad.xml": "<lexer>"}
-	for _, f := range []string{"abap", "abnf", "c#", "css", "erb", "html", "javascript", "json", "rpm_spec", "ruby"} {
-		files[f+".xml"] = f + ".xml"
-	}
-	dir := xmlDir(t, files)
-	runtime := []string{"all.c", "reglex.h", "rt.c", "tables.c"}
-	for _, tc := range []struct {
-		langs, want []string
-	}{
-		{[]string{"ABNF"}, []string{"abnf.c"}},
-		{[]string{"c#"}, []string{"c_.c"}},
-		{[]string{"csharp"}, []string{"c_.c"}},
-		{[]string{"json.xml", "abap", "ABAP"}, []string{"abap.c", "json.c"}},
-		{[]string{"ERB"}, []string{"css.c", "erb.c", "html.c", "javascript.c", "ruby.c"}},
-	} {
-		out := filepath.Join(t.TempDir(), "c")
-		if code := cAll(dir, out, 0, tc.langs...); code != 0 {
-			t.Errorf("%v: errno %d", tc.langs, code)
-			continue
-		}
-		want := slices.Sorted(slices.Values(append(slices.Clone(runtime), tc.want...)))
-		if got := names(t, out); !slices.Equal(got, want) {
-			t.Errorf("%v: got %v, want %v", tc.langs, got, want)
-		}
-		all, _ := os.ReadFile(filepath.Join(out, "all.c"))
-		if n := bytes.Count(all, []byte("\t&rx_lexer_")); n != len(tc.want) {
-			t.Errorf("%v: all.c lists %d lexers, want %d", tc.langs, n, len(tc.want))
-		}
-	}
-	out := filepath.Join(t.TempDir(), "c")
-	if code := cAll(dir, out, 0, "ABNF", "nonesuch"); code != syscall.ENOENT {
-		t.Errorf("an unknown name: errno %d, want ENOENT", code)
-	}
-	if _, err := os.Stat(out); err == nil {
-		t.Error("an unknown name made OUT")
-	}
-	if code := cAll(dir, out, 0, "bad"); code != syscall.EINVAL {
-		t.Errorf("a file that does not translate: errno %d, want EINVAL", code)
-	}
-}
-
 // TestCCallNames checks that the C alone, with no resolver, finds a lexer
 // that a call names by another case or an alias: HTML calls JavaScript by
 // "Javascript", and Markdown a code block's lexer by its text.
@@ -242,8 +209,8 @@ func TestCCallNames(t *testing.T) {
 	if err != nil {
 		t.Skip("no cc")
 	}
-	out := filepath.Join(t.TempDir(), "c")
-	if code := cAll(chromaXML(t), out, 0, "HTML", "Markdown", "JSON"); code != 0 {
+	out := t.TempDir()
+	if code := cAll(inputsOf(t, filepath.Join(chromaXML(t), "html.xml"), filepath.Join(chromaXML(t), "markdown.xml"), filepath.Join(chromaXML(t), "json.xml")), out, 0); code != 0 {
 		t.Fatalf("errno %d", code)
 	}
 	main := filepath.Join(t.TempDir(), "main.c")

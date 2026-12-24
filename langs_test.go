@@ -13,7 +13,7 @@ import (
 	"github.com/alecthomas/chroma/v3/lexers"
 )
 
-// TestLangNames checks that --lang's index and the C's table of names give
+// TestLangNames checks that the index of XML files and the C's table of names give
 // the lexer chroma's registry gives for every name and alias, and for them
 // in upper case, but those chroma gives a lexer written in Go.
 func TestLangNames(t *testing.T) {
@@ -68,7 +68,7 @@ func TestLangNames(t *testing.T) {
 				t.Errorf("%q: the C gives %s, chroma %s", name, got, want)
 			}
 			if f := strings.TrimSuffix(filepath.Base(x.called(name)), ".xml"); cIdent(f) != want {
-				t.Errorf("%q: --lang gives %s, chroma %s", name, cIdent(f), want)
+				t.Errorf("%q: the index gives %s, chroma %s", name, cIdent(f), want)
 			}
 		}
 	}

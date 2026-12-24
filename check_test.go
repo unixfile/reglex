@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -95,10 +94,22 @@ var load = sync.OnceValues(func() ([]*pair, []sample) {
 	files, _ := filepath.Glob(filepath.Join(dir, "embedded", "*.xml"))
 	imp := dirImporter(filepath.Join(dir, "embedded"))
 	if v := os.Getenv("REGLEX_LANGS"); v != "" {
-		var code syscall.Errno
-		if files, code = withCalls(files, strings.Split(v, ","), imp); code != 0 {
-			panic("REGLEX_LANGS: " + code.Error())
+		x, err := indexLangs(files)
+		if err != nil {
+			panic(err)
 		}
+		var named []string
+		for _, n := range strings.Split(v, ",") {
+			f := x.called(n)
+			if f == "" {
+				panic("REGLEX_LANGS: no lexer " + n)
+			}
+			if !slices.Contains(named, f) {
+				named = append(named, f)
+			}
+		}
+		files = withCalls(named, x, imp)
+		slices.Sort(files)
 	}
 	var pairs []*pair
 	byName := map[string]*pair{}

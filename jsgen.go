@@ -513,64 +513,30 @@ var jsFiles embed.FS
 // lexer's module may take.
 var jsReserved = map[string]bool{"reglex": true, "tables": true, "all": true}
 
-// jsAll writes every XML file in dir as a JavaScript module under out, with
-// the runtime and all.js, which imports them all. The rest is as in cAll.
-func jsAll(dir, out string, langs ...string) syscall.Errno {
-	imp := dirImporter(dir)
-	files, code := xmlFiles(dir)
-	var index *langIndex
-	if code == 0 {
-		var err error
-		if index, err = indexLangs(files); err != nil {
-			report(errnoOf(err), "%v", err)
-			return errnoOf(err)
-		}
-		if len(langs) > 0 {
-			files, code = withCalls(files, langs, imp)
-		}
-	}
-	if code == 0 {
-		code = makeDir(out)
-	}
-	if code != 0 {
-		return code
-	}
-	moduleOf := func(file string) string { return cName(strings.TrimSuffix(filepath.Base(file), ".xml")) }
-	var admitted []string
-	taken := map[string]string{}
-	for _, f := range files {
-		name := moduleOf(f)
-		switch other, ok := taken[name]; {
-		case jsReserved[name]:
-			report(syscall.EEXIST, "%s: %s.js is a runtime file", filepath.Base(f), name)
-			code = syscall.EEXIST
-		case ok:
-			report(syscall.EEXIST, "%s: %s.js is %s's too", filepath.Base(f), name, other)
-			code = syscall.EEXIST
-		default:
-			taken[name] = filepath.Base(f)
-			admitted = append(admitted, f)
-		}
-	}
+// jsAll writes the lexers of in as JavaScript modules under out, with the
+// runtime and all.js, which imports them all. The rest is as in cAll.
+func jsAll(in *inputs, out string) syscall.Errno {
+	moduleOf := func(file string) string { return cName(baseName(file)) }
+	files, code := admit(in.lexers, moduleOf, jsReserved)
 	var mu sync.Mutex
 	var written []string
-	if c := eachFile(admitted, func(file string) (syscall.Errno, error) {
-		l, errno, err := readLexerFile(file, imp)
+	if c := eachFile(files, func(file string) (syscall.Errno, error) {
+		l, errno, err := readLexerFile(file, in.imp)
 		if err != nil {
 			return errno, err
 		}
 		var calls []string
 		for _, n := range l.calls() {
-			f := index.called(n)
-			if f == "" || f == file {
+			f := in.index.called(n)
+			if f == file || !slices.Contains(files, f) {
 				continue
 			}
-			if m := moduleOf(f); taken[m] == filepath.Base(f) && !slices.Contains(calls, m) {
+			if m := moduleOf(f); !slices.Contains(calls, m) {
 				calls = append(calls, m)
 			}
 		}
 		name := moduleOf(file)
-		src := writeJS(l, strings.TrimSuffix(filepath.Base(file), ".xml"), calls)
+		src := writeJS(l, baseName(file), calls)
 		if err := os.WriteFile(filepath.Join(out, name+".js"), src, 0o644); err != nil {
 			return errnoOf(err), err
 		}

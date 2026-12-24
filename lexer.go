@@ -182,8 +182,14 @@ type importer func(name string) (map[string][]*rule, error)
 
 // dirImporter finds imported lexers among the XML files in dir.
 func dirImporter(dir string) importer {
+	return fileImporter(func() ([]string, error) { return filepath.Glob(filepath.Join(dir, "*.xml")) })
+}
+
+// fileImporter finds imported lexers among the files that list gives, which
+// it calls at the first import. A later file wins a name.
+func fileImporter(list func() ([]string, error)) importer {
 	index := sync.OnceValues(func() (map[string]string, error) {
-		files, err := filepath.Glob(filepath.Join(dir, "*.xml"))
+		files, err := list()
 		if err != nil {
 			return nil, err
 		}
@@ -196,10 +202,9 @@ func dirImporter(dir string) importer {
 			var head struct {
 				Name string `xml:"config>name"`
 			}
-			if err := xml.Unmarshal(b, &head); err != nil {
-				return nil, fmt.Errorf("%s: %w", f, err)
+			if xml.Unmarshal(b, &head) == nil {
+				out[head.Name] = f
 			}
-			out[head.Name] = f
 		}
 		return out, nil
 	})

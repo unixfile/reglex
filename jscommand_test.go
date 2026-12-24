@@ -31,8 +31,8 @@ func node(t *testing.T, dir, script string) string {
 // TestJSCommand checks that reglex js writes the lexers named and those
 // they call, and that one module alone brings all it needs.
 func TestJSCommand(t *testing.T) {
-	out := filepath.Join(t.TempDir(), "js")
-	if code := jsAll(chromaXML(t), out, "HTML"); code != 0 {
+	out := t.TempDir()
+	if code := jsAll(inputsOf(t, filepath.Join(chromaXML(t), "html.xml")), out); code != 0 {
 		t.Fatalf("errno %d", code)
 	}
 	want := []string{"all.js", "css.js", "html.js", "javascript.js", "reglex.js", "tables.js"}
@@ -57,8 +57,8 @@ console.log(find("HTML") === html, find("htm") === null, find("JS").name);
 // one name, or a runtime file's.
 func TestJSNames(t *testing.T) {
 	dir := xmlDir(t, map[string]string{"c#.xml": "abnf.xml", "c+.xml": "abnf.xml", "all.xml": "abnf.xml"})
-	out := filepath.Join(t.TempDir(), "js")
-	if code := jsAll(dir, out); code != syscall.EEXIST {
+	out := t.TempDir()
+	if code := jsAll(inputsIn(t, dir), out); code != syscall.EEXIST {
 		t.Errorf("errno %d, want %d", code, syscall.EEXIST)
 	}
 	if got, want := names(t, out), []string{"all.js", "c_.js", "reglex.js", "tables.js"}; !slices.Equal(got, want) {
@@ -79,8 +79,8 @@ func TestJSRules(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := xmlDir(t, map[string]string{"t.xml": `<lexer><config><name>T</name></config><rules><state name="root">` + c.xml + `</state></rules></lexer>`})
-			out := filepath.Join(t.TempDir(), "js")
-			if code := jsAll(dir, out); code != 0 {
+			out := t.TempDir()
+			if code := jsAll(inputsIn(t, dir), out); code != 0 {
 				t.Fatalf("errno %d", code)
 			}
 			os.WriteFile(filepath.Join(out, "package.json"), []byte(`{"type": "module"}`), 0o644)
@@ -98,8 +98,8 @@ try { console.log(JSON.stringify(l.tokens(`+jsString(c.text)+`))); } catch (e) {
 // a nested text stay, as in chroma.
 func TestJSLineEnds(t *testing.T) {
 	dir := xmlDir(t, map[string]string{"t.xml": `<lexer><config><name>T</name></config><rules><state name="root"><rule pattern="[^x]+"><token type="Text"/></rule></state></rules></lexer>`})
-	out := filepath.Join(t.TempDir(), "js")
-	if code := jsAll(dir, out); code != 0 {
+	out := t.TempDir()
+	if code := jsAll(inputsIn(t, dir), out); code != 0 {
 		t.Fatalf("errno %d", code)
 	}
 	if err := os.WriteFile(filepath.Join(out, "package.json"), []byte(`{"type": "module"}`), 0o644); err != nil {

@@ -5,17 +5,17 @@
 ## Writing
 
 ```
-reglex c -C DIR OUT
+reglex c OUT DIR/*.xml
 cc -std=c11 -O3 -c OUT/*.c
 ```
 
-`reglex c` writes every XML file in `DIR` as `OUT/NAME.c`, where `NAME.xml` is the file and `NAME` is made a C name, eg `c_.c` for `c#.xml`. Beside them it writes `tables.c`, the token types and Unicode tables the runtime takes from the Go and chroma that reglex was built with, and `all.c`, the list of the lexers written, with their names and aliases, which `rx_find_lexer` searches. It copies the runtime, `reglex.h` and `rt.c`, so `OUT` builds with a C compiler and nothing of reglex. reglex does not compile: the compiler, its flags and the target, eg wasm, are the caller's.
+`reglex c` writes each XML file as `OUT/NAME.c`, where `NAME.xml` is the file and `NAME` is made a C name, eg `c_.c` for `c#.xml`. Beside them it writes `tables.c`, the token types and Unicode tables the runtime takes from the Go and chroma that reglex was built with, and `all.c`, the list of the lexers written, with their names and aliases, which `rx_find_lexer` searches. It copies the runtime, `reglex.h` and `rt.c`, so `OUT` builds with a C compiler and nothing of reglex. reglex does not compile: the compiler, its flags and the target, eg wasm, are the caller's.
 
 `--code-states=N` writes the automata of at most N states as C code, and the larger ones as rows of cells, which the runtime's loop follows. It trades build time for speed: `max` writes all as code, and the default is 1,250. 0 writes none as code and all as tables, which take half the room of rows and more time. All three forms note where the groups of a rule lie, so a rule needs its matcher in none of them. Where an automaton under the cap would have to leave rules to their matchers, reglex writes the larger one that follows them as rows. TestWriteC takes the same values in `REGLEX_CODE_STATES`.
 
-`--lang=NAME` writes only the lexer of that name, alias or XML file, and may be repeated. The lexers it delegates to or calls by a fixed name are written too, and theirs, eg CSS, HTML, JavaScript and Ruby for ERB. A call to a name no XML file has is reported on stderr, for the host to answer. A name that comes from the text, eg of a code block in Markdown, cannot be known: name the lexers such texts need, or the block is lexed as chroma lexes one of an unknown language.
+The lexers that a file's lexer delegates to or calls by a fixed name are written too, and theirs, eg CSS, HTML, JavaScript and Ruby for `erb.xml`. reglex takes them from the XML files beside it and names them on stderr. Where files come from two directories, a file on the command line wins over one of its name elsewhere, and then the directory named first wins. A call to a name no XML file has is reported on stderr, for the host to answer. A name that comes from the text, eg of a code block in Markdown, cannot be known: give the files of the lexers such texts need, or the block is lexed as chroma lexes one of an unknown language.
 
-A file that does not translate is reported and the rest are written, as with `dump`. So is a file whose C name another file or the runtime already has, eg `rt.xml`; the first in order is written. All 320 take 13 s.
+A file that is missing, or is neither a lexer nor a theme, keeps everything from being written. A lexer that does not translate is reported and the rest are written. So is a file whose C name another file or the runtime already has, eg `rt.xml`; the first in order is written. All 320 take 13 s.
 
 ## Calling
 
@@ -48,7 +48,7 @@ int main(void) {
 ```
 
 ```
-reglex c -C DIR --lang=JSON out
+reglex c out DIR/json.xml
 cc -std=c11 -O2 -Iout main.c out/*.c
 ```
 
@@ -155,7 +155,7 @@ The 320 lexers are 9,361,351 lines of C and 146 MB of code and tables, on 2026-1
 `crt/fuzz.c` is a target for libFuzzer, Clang's fuzzer, which feeds a program mutated texts and keeps those that reach new code. The target lexes each text and checks that every token lies in its buffer, under the address and undefined-behaviour sanitizers. The first two bytes of a text pick the lexer, unless `REGLEX_FUZZ` names one.
 
 ```
-reglex c -C DIR --code-states=0 OUT
+reglex c --code-states=0 OUT DIR/*.xml
 clang -std=c11 -O1 -g1 -w -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined -IOUT crt/fuzz.c OUT/*.c -o fuzz
 mkdir corpus && ./fuzz -fork=8 -timeout=20 -max_len=4096 -max_total_time=1800 corpus
 ```

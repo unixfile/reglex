@@ -28,8 +28,8 @@ func TestCBounds(t *testing.T) {
 			if name == "sanitized" {
 				states = 0
 			}
-			out := filepath.Join(t.TempDir(), "c")
-			if code := cAll(dir, out, states); code != 0 {
+			out := t.TempDir()
+			if code := cAll(inputsIn(t, dir), out, states); code != 0 {
 				t.Fatalf("errno %d", code)
 			}
 			src, err := filepath.Glob(filepath.Join(out, "*.c"))

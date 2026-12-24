@@ -5,23 +5,22 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
-	"syscall"
+	"sync"
 )
 
-// langIndex finds the XML files of a directory by the names a lexer goes
-// by.
+// langIndex finds XML files by the names their lexers go by.
 type langIndex struct {
-	byName, byFile, byAlias map[string]string
+	byName, byAlias map[string]string
 }
 
-// indexLangs reads the names in every one of files. A file that is no XML
-// has the name of the file alone.
+// indexLangs reads the names in every one of files, where a later file wins
+// a name. It passes over a file that is no XML or names no lexer.
 func indexLangs(files []string) (*langIndex, error) {
-	x := &langIndex{map[string]string{}, map[string]string{}, map[string]string{}}
+	x := &langIndex{map[string]string{}, map[string]string{}}
 	for _, f := range files {
-		x.byFile[strings.TrimSuffix(filepath.Base(f), ".xml")] = f
 		b, err := os.ReadFile(f)
 		if err != nil {
 			return nil, err
@@ -30,7 +29,7 @@ func indexLangs(files []string) (*langIndex, error) {
 			Name    string   `xml:"config>name"`
 			Aliases []string `xml:"config>alias"`
 		}
-		if xml.Unmarshal(b, &head) != nil {
+		if xml.Unmarshal(b, &head) != nil || head.Name == "" {
 			continue
 		}
 		for _, n := range []string{head.Name, strings.ToLower(head.Name)} {
@@ -54,18 +53,6 @@ func (x *langIndex) called(name string) string {
 		}
 	}
 	return ""
-}
-
-// named gives the file a --lang names: by the lexer's name, the name of
-// its XML file, or as a call does.
-func (x *langIndex) named(name string) string {
-	if f := x.byName[name]; f != "" {
-		return f
-	}
-	if f := x.byFile[strings.TrimSuffix(name, ".xml")]; f != "" {
-		return f
-	}
-	return x.called(name)
 }
 
 // calls gives the lexers that l delegates to or calls by a fixed name, in
@@ -100,50 +87,43 @@ func (l *lexer) calls() []string {
 	return out
 }
 
-// withCalls gives the files of langs among files, with every file they
-// delegate to or call by a fixed name, in the order of files. It reports
-// a lang that names no file, and a call that no file answers, which is no
+// withCalls gives files and then every file of x that they delegate to or
+// call by a fixed name. It prints a call that no file answers, which is no
 // trouble, since a host may answer it.
-func withCalls(files, langs []string, imp importer) ([]string, syscall.Errno) {
-	x, err := indexLangs(files)
-	if err != nil {
-		report(errnoOf(err), "%v", err)
-		return nil, errnoOf(err)
+func withCalls(files []string, x *langIndex, imp importer) []string {
+	out := slices.Clone(files)
+	have := map[string]bool{}
+	for _, f := range files {
+		have[f] = true
 	}
-	var code syscall.Errno
-	want := map[string]bool{}
-	var queue []string
-	add := func(f string) {
-		if !want[f] {
-			want[f] = true
-			queue = append(queue, f)
+	for done := 0; done < len(out); {
+		round := out[done:]
+		calls := make([][]string, len(round))
+		var wg sync.WaitGroup
+		free := make(chan bool, runtime.NumCPU())
+		for i, f := range round {
+			free <- true
+			wg.Go(func() {
+				// Trouble is reported when the file is written.
+				if l, _, err := readLexerFile(f, imp); err == nil {
+					calls[i] = l.calls()
+				}
+				<-free
+			})
 		}
-	}
-	for _, n := range langs {
-		if f := x.named(n); f != "" {
-			add(f)
-			continue
-		}
-		report(syscall.ENOENT, "no lexer %q among the XML files", n)
-		code = syscall.ENOENT
-	}
-	if code != 0 {
-		return nil, code
-	}
-	for len(queue) > 0 {
-		f := queue[0]
-		queue = queue[1:]
-		l, _, err := readLexerFile(f, imp)
-		if err != nil {
-			continue // reported when it is written
-		}
-		for _, n := range l.calls() {
-			if g := x.called(n); g != "" {
-				add(g)
-			} else {
-				fmt.Fprintf(os.Stderr, "%s calls %q, which no XML file here gives\n", filepath.Base(f), n)
+		wg.Wait()
+		done = len(out)
+		for i, f := range round {
+			for _, n := range calls[i] {
+				g := x.called(n)
+				if g == "" {
+					fmt.Fprintf(os.Stderr, "%s calls %q, which no XML file here gives\n", filepath.Base(f), n)
+				} else if !have[g] {
+					have[g] = true
+					out = append(out, g)
+				}
 			}
 		}
 	}
-	return slices.DeleteFunc(slices.Clone(files), func(f string) bool { return !want[f] }), 0
+	return out
 }

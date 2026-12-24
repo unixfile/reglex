@@ -20,7 +20,7 @@ func TestGroupTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := writeGo(l, "lexers")
+	b, err := writeGo(l, "lexer")
 	if err != nil {
 		t.Fatal(err)
 	}

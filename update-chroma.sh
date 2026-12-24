@@ -58,7 +58,7 @@ dump() {
 	dir=$(go list -m -f '{{.Dir}}' "$mod/$major")/lexers/embedded
 	mkdir -p "$out/$side"
 	(cd "$dir" && printf '%s\n' *.xml) | LC_ALL=C sort >"$out/$side.names"
-	go run . dump -C "$dir" "$out/$side" || error 22 "an XML file of the $side chroma does not translate"
+	go run . dump "$out/$side" "$dir"/*.xml || error 22 "an XML file of the $side chroma does not translate"
 }
 
 # check runs the tests $3... with the tags $2 and reports the counts the

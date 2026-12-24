@@ -62,7 +62,7 @@ side() {
 write_js() {
 	local tree="$1" log="$2" xml=''
 	xml=$(cd "$tree" && go list -m -f '{{.Dir}}' github.com/alecthomas/chroma/v3)/lexers/embedded
-	(cd "$tree" && go build -o reglex . && ./reglex js -C "$xml" jslexers) >>"$log" 2>&1
+	(cd "$tree" && go build -o reglex . && ./reglex js jslexers "$xml"/*.xml) >>"$log" 2>&1
 }
 
 # names RESULT LOG: print the tests that ended in RESULT, on one line.

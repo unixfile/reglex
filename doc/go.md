@@ -1,6 +1,6 @@
 # Lexers as Go
 
-`reglex gen` writes one XML file's lexer as a Go file. The file registers an `rt.Lexer` under the lexer's name, and `rt.Registered` gives it back. `rt` is this module's runtime package: chroma's loop of states, its delegation and emitters, and the state a matcher works in. An `rt.Lexer` is a `chroma.Lexer`, so it takes chroma's options, styles and formatters.
+`reglex go OUT FILE...` writes each XML file `NAME.xml` as a Go package, `OUT/NAME/lexer.go`, where `NAME` is made a plain name, eg `c_` for `c#.xml`. The package's own name is `lexer`, so import it as `_`. It registers an `rt.Lexer` under the lexer's name, and `rt.Registered` gives it back. `rt` is this module's runtime package: chroma's loop of states, its delegation and emitters, and the state a matcher works in. An `rt.Lexer` is a `chroma.Lexer`, so it takes chroma's options, styles and formatters.
 
 ## Calling
 
@@ -19,7 +19,7 @@ A span is three 32-bit numbers: the type, and where the token starts and ends in
 
 ## More than one lexer
 
-Give each lexer a package of its own, since the generated files share names such as `_r0`.
+Each lexer has a package of its own, since the generated files share names such as `_r0`. The lexers that one calls by a fixed name are written with it, from the XML files beside it, and the program must import their packages too.
 
 A lexer that calls others, eg HTML for CSS and JavaScript, needs to be told where they are. Without that it panics at the first call with "no such lexer". This gives it the generated lexers the program holds, and chroma's own for the rest:
 
@@ -73,4 +73,4 @@ Each chunk notes a mark after each line start: its position, the tokens before i
 
 ## The tag gen
 
-The files that `TestWriteGo` writes into `lexers/` start with `//go:build gen`, so they build only with the tag `gen`. On 2026-12-20 gopls, run as a server for Claude Code, loaded all of `lexers/` and ran a computer with 15 GB out of memory. `reglex gen` writes no tag.
+The files that `TestWriteGo` writes into `lexers/` start with `//go:build gen`, so they build only with the tag `gen`. On 2026-12-20 gopls, run as a server for Claude Code, loaded all of `lexers/` and ran a computer with 15 GB out of memory. `reglex go` writes no tag.

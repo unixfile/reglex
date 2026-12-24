@@ -12,26 +12,24 @@ import (
 )
 
 func TestParseArgs(t *testing.T) {
+	one := []string{"a.xml"}
 	for _, tc := range []struct {
 		line string
 		want args
 	}{
-		{"", args{dir: ".", pkg: "lexers", codeStates: cCodeStates}},
-		{"-C x", args{dir: "x", pkg: "lexers", codeStates: cCodeStates}},
-		{"-Cx", args{dir: "x", pkg: "lexers", codeStates: cCodeStates}},
-		{"gen --package=p -C x", args{cmd: "gen", dir: "x", pkg: "p", codeStates: cCodeStates}},
-		{"gen --package p", args{cmd: "gen", dir: ".", pkg: "p", codeStates: cCodeStates}},
-		{"-C x gen", args{cmd: "gen", dir: "x", pkg: "lexers", codeStates: cCodeStates}},
-		{"dump out", args{cmd: "dump", dir: ".", pkg: "lexers", codeStates: cCodeStates, out: "out"}},
-		{"c -C x -- -out", args{cmd: "c", dir: "x", pkg: "lexers", codeStates: cCodeStates, out: "-out"}},
-		{"c --code-states=2500 out", args{cmd: "c", dir: ".", pkg: "lexers", codeStates: 2500, out: "out"}},
-		{"c --code-states 0 out", args{cmd: "c", dir: ".", pkg: "lexers", out: "out"}},
-		{"c --code-states=max out", args{cmd: "c", dir: ".", pkg: "lexers", codeStates: math.MaxInt, out: "out"}},
-		{"js -C x --lang=Go out", args{cmd: "js", dir: "x", pkg: "lexers", codeStates: cCodeStates, langs: []string{"Go"}, out: "out"}},
-		{"c --lang=Go --lang c# out", args{cmd: "c", dir: ".", pkg: "lexers", codeStates: cCodeStates, langs: []string{"Go", "c#"}, out: "out"}},
-		{"-h", args{dir: ".", pkg: "lexers", codeStates: cCodeStates, help: true}},
-		{"dump --help", args{dir: ".", pkg: "lexers", codeStates: cCodeStates, help: true}},
-		{"--version", args{dir: ".", pkg: "lexers", codeStates: cCodeStates, version: true}},
+		{"", args{dir: ".", codeStates: cCodeStates}},
+		{"-C x", args{dir: "x", codeStates: cCodeStates}},
+		{"-Cx", args{dir: "x", codeStates: cCodeStates}},
+		{"go out a.xml", args{cmd: "go", dir: ".", codeStates: cCodeStates, out: "out", files: one}},
+		{"dump out a.xml", args{cmd: "dump", dir: ".", codeStates: cCodeStates, out: "out", files: one}},
+		{"js out a.xml b.xml", args{cmd: "js", dir: ".", codeStates: cCodeStates, out: "out", files: []string{"a.xml", "b.xml"}}},
+		{"c -- -out -a.xml", args{cmd: "c", dir: ".", codeStates: cCodeStates, out: "-out", files: []string{"-a.xml"}}},
+		{"c --code-states=2500 out a.xml", args{cmd: "c", dir: ".", codeStates: 2500, out: "out", files: one}},
+		{"c --code-states 0 out a.xml", args{cmd: "c", dir: ".", out: "out", files: one}},
+		{"c out a.xml --code-states=max", args{cmd: "c", dir: ".", codeStates: math.MaxInt, out: "out", files: one}},
+		{"-h", args{dir: ".", codeStates: cCodeStates, help: true}},
+		{"dump --help", args{dir: ".", codeStates: cCodeStates, help: true}},
+		{"--version", args{dir: ".", codeStates: cCodeStates, version: true}},
 	} {
 		got, err := parseArgs(strings.Fields(tc.line))
 		if err != nil {
@@ -47,23 +45,16 @@ func TestParseArgsFails(t *testing.T) {
 		{"-x", "unknown flag: -x"},
 		{"-status", "unknown flag: -status"},
 		{"-C", "-C needs a value"},
-		{"gen --package", "--package needs a value"},
-		{"gen --package=", "--package needs a name"},
-		{"--package=p", "--package names the Go package, which only gen writes"},
 		{"dump", "no directory to write to"},
-		{"dump a b", "unknown argument: b"},
-		{"gen out", "unknown argument: out"},
-		{"lex", "unknown argument: lex"},
+		{"js out", "no XML file to write into out"},
+		{"lex", "unknown command: lex"},
+		{"js -C x out a.xml", "-C goes with a lexer on stdin; js finds lexers beside those named"},
 		{"c --code-states", "--code-states needs a value"},
-		{"c --code-states=-1 out", `--code-states takes a count of states or max, not "-1"`},
-		{"c --code-states=all out", `--code-states takes a count of states or max, not "all"`},
-		{"c --code-states= out", `--code-states takes a count of states or max, not ""`},
-		{"c --lang", "--lang needs a value"},
-		{"c --lang= out", "--lang needs a name"},
-		{"dump --lang=Go out", "--lang names a lexer for c or js, the only commands that take it"},
-		{"js", "no directory to write to"},
-		{"js --code-states=3 out", "--code-states caps the C, which only c writes"},
-		{"gen --code-states=10", "--code-states caps the C, which only c writes"},
+		{"c --code-states=-1 out a.xml", `--code-states takes a count of states or max, not "-1"`},
+		{"c --code-states=all out a.xml", `--code-states takes a count of states or max, not "all"`},
+		{"c --code-states= out a.xml", `--code-states takes a count of states or max, not ""`},
+		{"js --code-states=3 out a.xml", "--code-states caps the C, which only c writes"},
+		{"--code-states=3", "--code-states caps the C, which only c writes"},
 	} {
 		_, err := parseArgs(strings.Fields(tc.line))
 		if err == nil || err.Error() != tc.want {
@@ -85,7 +76,7 @@ func TestUsageIsDocopt(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(uv, "run", "--quiet", "--script", "testdata/docopt-check.py", path)
-	cmd.Stdin = strings.NewReader("\n-C x\ngen\ngen --package=p -C x\ngen --package p\ndump out\nc -C x -- -out\nc --code-states=max out\nc --code-states=10 -C x out\nc --lang=Go out\nc --lang=Go --lang=C -C x out\njs out\njs --lang=Go -C x out\n-h\n--help\n-V\n--version\n")
+	cmd.Stdin = strings.NewReader("\n-C x\ngo out a.xml\njs out a.xml b.xml\ndump out a.xml\nc out a.xml\nc -- -out a.xml\nc --code-states=max out a.xml b.xml\n-h\n--help\n-V\n--version\n")
 	out, err := cmd.CombinedOutput()
 	var ee *exec.ExitError
 	switch {

@@ -1,5 +1,5 @@
-// Reglex turns one of chroma's XML lexers, on stdin, into a list of
-// about a dozen instructions and prints it. See README.md.
+// Reglex turns chroma's XML lexers into Go, C or JavaScript, and its themes
+// into CSS. See README.md.
 package main
 
 import (
@@ -21,51 +21,53 @@ import (
 var atNames = []string{"line-start", "line-end", "text-start", "text-end", "last-line-end", "rule-start", "word-edge", "no-word-edge"}
 
 const usage = `Usage:
+  reglex (go | js | dump) [--] OUT FILE...
+  reglex c [--code-states=N] [--] OUT FILE...
   reglex [-C DIR] < FILE
-  reglex gen [-C DIR] [--package=NAME] < FILE
-  reglex dump [-C DIR] [--] OUT
-  reglex c [-C DIR] [--code-states=N] [--lang=NAME]... [--] OUT
-  reglex js [-C DIR] [--lang=NAME]... [--] OUT
   reglex -h | --help
   reglex -V | --version
 
-Reads one of chroma's XML lexer files on stdin and prints its
-instructions, or with gen, the lexer as Go. With dump, writes the
-instructions of every XML file in DIR to OUT/NAME.rlx, where NAME.xml is
-the XML file. With c, writes every XML file in DIR as C to OUT/NAME.c,
-with the runtime, so that OUT builds alone. With js, writes each as a
-JavaScript module, OUT/NAME.js, with the runtime. An import in an XML
-file names another lexer, which reglex finds in DIR.
+Turns chroma's XML files into code in the directory OUT. Each FILE is a
+lexer or a theme, in any order, eg "$xml"/*.xml.
+
+A lexer NAME.xml becomes:
+  go    the Go package OUT/NAME
+  c     OUT/NAME.c, with the runtime, so that OUT builds alone
+  js    the JavaScript module OUT/NAME.js, with the runtime
+  dump  OUT/NAME.rlx, a listing of its instructions
+
+The lexers it calls by name, eg CSS from HTML, are written too, from the
+XML files beside it. A theme NAME.xml becomes the style sheet OUT/NAME.css.
+
+Without a command, reads a lexer on stdin and prints its instructions.
 
 Options:
-  -C DIR           Find XML files in DIR [default: .].
-  --package=NAME   Name the Go package that gen writes [default: lexers].
   --code-states=N  Write automata of at most N states as C code, 0 none
                    and max all; the more, the longer the C takes to
                    build [default: 1250].
-  --lang=NAME      Write only this lexer, by its name, alias or XML file,
-                   and the lexers it calls by name; repeat for more.
+  -C DIR           Find the lexers that the one on stdin imports among the
+                   XML files in DIR [default: .].
   -h --help        Show this screen.
   -V --version     Show where and from which commit reglex was built.
 `
 
 // args is a command line, parsed.
 type args struct {
-	cmd, dir, pkg, out string
-	codeStates         int
-	langs              []string
-	help, version      bool
+	cmd, dir, out string
+	files         []string
+	codeStates    int
+	help, version bool
 }
 
-// toDir are the commands that write into a directory.
-var toDir = []string{"dump", "c", "js"}
+// commands are the commands, each of which writes into a directory.
+var commands = []string{"go", "c", "js", "dump"}
 
 // parseArgs parses a command line after the program's name, as usage
 // describes it, or gives the trouble.
 func parseArgs(argv []string) (args, error) {
-	a := args{dir: ".", pkg: "lexers", codeStates: cCodeStates}
+	a := args{dir: ".", codeStates: cCodeStates}
 	var words []string
-	pkgSet, statesSet := false, false
+	dirSet, statesSet := false, false
 	for i := 0; i < len(argv); i++ {
 		w := argv[i]
 		name, value, eq := strings.Cut(w, "=")
@@ -73,7 +75,7 @@ func parseArgs(argv []string) (args, error) {
 		case w == "--":
 			words = append(words, argv[i+1:]...)
 			i = len(argv)
-		case w == "-C" || name == "--package" || name == "--code-states" || name == "--lang":
+		case w == "-C" || name == "--code-states":
 			if !eq {
 				if i+1 == len(argv) {
 					return a, fmt.Errorf("%s needs a value", name)
@@ -81,25 +83,17 @@ func parseArgs(argv []string) (args, error) {
 				i++
 				value = argv[i]
 			}
-			switch name {
-			case "-C":
-				a.dir = value
-			case "--package":
-				a.pkg, pkgSet = value, true
-			case "--lang":
-				if value == "" {
-					return a, errors.New("--lang needs a name")
-				}
-				a.langs = append(a.langs, value)
-			default:
-				n, err := parseCodeStates(value)
-				if err != nil {
-					return a, err
-				}
-				a.codeStates, statesSet = n, true
+			if w == "-C" {
+				a.dir, dirSet = value, true
+				continue
 			}
+			n, err := parseCodeStates(value)
+			if err != nil {
+				return a, err
+			}
+			a.codeStates, statesSet = n, true
 		case strings.HasPrefix(w, "-C"):
-			a.dir = w[2:]
+			a.dir, dirSet = w[2:], true
 		case w == "-h" || w == "--help":
 			a.help = true
 		case w == "-V" || w == "--version":
@@ -113,28 +107,26 @@ func parseArgs(argv []string) (args, error) {
 	if a.help || a.version {
 		return a, nil
 	}
-	if len(words) > 0 && slices.Contains([]string{"gen", "dump", "c", "js"}, words[0]) {
-		a.cmd, words = words[0], words[1:]
-	}
-	if slices.Contains(toDir, a.cmd) {
-		if len(words) == 0 {
-			return a, errors.New("no directory to write to")
+	if len(words) > 0 {
+		if !slices.Contains(commands, words[0]) {
+			return a, fmt.Errorf("unknown command: %s", words[0])
 		}
-		a.out, words = words[0], words[1:]
+		a.cmd, words = words[0], words[1:]
+		switch len(words) {
+		case 0:
+			return a, errors.New("no directory to write to")
+		case 1:
+			return a, fmt.Errorf("no XML file to write into %s", words[0])
+		}
+		a.out, a.files = words[0], words[1:]
 	}
 	switch {
-	case len(words) > 0:
-		return a, fmt.Errorf("unknown argument: %s", words[0])
-	case pkgSet && a.cmd != "gen":
-		return a, errors.New("--package names the Go package, which only gen writes")
 	case statesSet && a.cmd != "c":
 		return a, errors.New("--code-states caps the C, which only c writes")
-	case a.langs != nil && a.cmd != "c" && a.cmd != "js":
-		return a, errors.New("--lang names a lexer for c or js, the only commands that take it")
+	case dirSet && a.cmd != "":
+		return a, fmt.Errorf("-C goes with a lexer on stdin; %s finds lexers beside those named", a.cmd)
 	case a.dir == "":
 		return a, errors.New("-C needs a directory")
-	case a.pkg == "":
-		return a, errors.New("--package needs a name")
 	}
 	return a, nil
 }
@@ -198,15 +190,8 @@ func main() {
 		fmt.Print(versionText())
 		return
 	}
-	if slices.Contains(toDir, a.cmd) {
-		all := dumpAll
-		switch a.cmd {
-		case "c":
-			all = func(dir, out string) syscall.Errno { return cAll(dir, out, a.codeStates, a.langs...) }
-		case "js":
-			all = func(dir, out string) syscall.Errno { return jsAll(dir, out, a.langs...) }
-		}
-		if code := all(a.dir, a.out); code != 0 {
+	if a.cmd != "" {
+		if code := writeAll(a); code != 0 {
 			os.Exit(int(code))
 		}
 		return
@@ -219,75 +204,93 @@ func main() {
 	if err != nil {
 		fatal(syscall.EINVAL, "%v", err)
 	}
-	if a.cmd == "gen" {
-		src, err := writeGo(l, a.pkg)
-		if err != nil {
-			fatal(syscall.EINVAL, "%v", err)
-		}
-		os.Stdout.Write(src)
-		return
-	}
 	if err := writeDump(os.Stdout, l); err != nil {
 		fatal(errnoOf(err), "%v", err)
 	}
 }
 
-// dumpAll writes the listing of every XML file in dir under out.
-func dumpAll(dir, out string) syscall.Errno {
-	files, code := xmlFiles(dir)
+// writeAll writes the files of a command line into its directory. A file
+// that is missing or of the wrong kind keeps all from being written; one
+// that does not translate is reported and the rest are written.
+func writeAll(a args) syscall.Errno {
+	in, code := readInputs(a.files)
 	if code == 0 {
-		code = makeDir(out)
+		code = makeDir(a.out)
 	}
 	if code != 0 {
 		return code
 	}
-	imp := dirImporter(dir)
-	return eachFile(files, func(file string) (syscall.Errno, error) {
-		return dumpOne(file, out, imp)
-	})
-}
-
-// cAll writes every XML file in dir as C under out, with the runtime,
-// its tables and the registry of the lexers written. Two files of one C
-// name, or of the name of a runtime file, are trouble, and the first in
-// order is written. Automata of at most codeStates states are written as
-// code. With langs, only their files are written and those they call.
-func cAll(dir, out string, codeStates int, langs ...string) syscall.Errno {
-	imp := dirImporter(dir)
-	files, code := xmlFiles(dir)
-	if code == 0 && len(langs) > 0 {
-		files, code = withCalls(files, langs, imp)
-	}
-	if code == 0 {
-		code = makeDir(out)
-	}
-	if code != 0 {
-		return code
-	}
-	var admitted []string
-	taken := map[string]string{}
-	for _, f := range files {
-		name := cName(strings.TrimSuffix(filepath.Base(f), ".xml"))
-		switch other, ok := taken[name]; {
-		case cReserved[name]:
-			report(syscall.EEXIST, "%s: C name %s is a runtime file's", filepath.Base(f), name)
-			code = syscall.EEXIST
-		case ok:
-			report(syscall.EEXIST, "%s: C name %s is %s's too", filepath.Base(f), name, other)
-			code = syscall.EEXIST
-		default:
-			taken[name] = filepath.Base(f)
-			admitted = append(admitted, f)
+	if len(in.lexers) > 0 {
+		switch a.cmd {
+		case "go":
+			code = goAll(in, a.out)
+		case "c":
+			code = cAll(in, a.out, a.codeStates)
+		case "js":
+			code = jsAll(in, a.out)
+		case "dump":
+			code = dumpAll(in, a.out)
 		}
 	}
-	var mu sync.Mutex
-	var written []cEntry
-	if c := eachFile(admitted, func(file string) (syscall.Errno, error) {
-		l, errno, err := readLexerFile(file, imp)
+	if c := cssAll(in.themes, a.out); c != 0 {
+		code = c
+	}
+	return code
+}
+
+// dumpAll writes the listing of every lexer of in under out.
+func dumpAll(in *inputs, out string) syscall.Errno {
+	files, code := admit(in.lexers, baseName, nil)
+	if c := eachFile(files, func(file string) (syscall.Errno, error) {
+		return dumpOne(file, out, in.imp)
+	}); c != 0 {
+		code = c
+	}
+	return code
+}
+
+// goAll writes every lexer of in as Go, each a package lexer in a
+// directory of its own under out, since the files share names.
+func goAll(in *inputs, out string) syscall.Errno {
+	dirOf := func(file string) string { return cName(baseName(file)) }
+	files, code := admit(in.lexers, dirOf, nil)
+	if c := eachFile(files, func(file string) (syscall.Errno, error) {
+		l, errno, err := readLexerFile(file, in.imp)
 		if err != nil {
 			return errno, err
 		}
-		e, err := writeCLexer(out, strings.TrimSuffix(filepath.Base(file), ".xml"), l, codeStates)
+		src, err := writeGo(l, "lexer")
+		if err != nil {
+			return syscall.EINVAL, err
+		}
+		dir := filepath.Join(out, dirOf(file))
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return errnoOf(err), err
+		}
+		if err := os.WriteFile(filepath.Join(dir, "lexer.go"), src, 0o644); err != nil {
+			return errnoOf(err), err
+		}
+		return 0, nil
+	}); c != 0 {
+		code = c
+	}
+	return code
+}
+
+// cAll writes every lexer of in as C under out, with the runtime, its
+// tables and the registry of the lexers written. Two files of one C name,
+// or of the name of a runtime file, are trouble, and the first in order is
+// written. Automata of at most codeStates states are written as code.
+func cAll(in *inputs, out string, codeStates int) syscall.Errno {
+	files, code := admit(in.lexers, func(f string) string { return cName(baseName(f)) }, cReserved)
+	var mu sync.Mutex
+	var written []cEntry
+	if c := eachFile(files, func(file string) (syscall.Errno, error) {
+		l, errno, err := readLexerFile(file, in.imp)
+		if err != nil {
+			return errno, err
+		}
+		e, err := writeCLexer(out, baseName(file), l, codeStates)
 		if err != nil {
 			return errnoOf(err), err
 		}
@@ -325,21 +328,6 @@ func isTerminal(f *os.File) bool {
 
 func report(errno syscall.Errno, format string, a ...any) {
 	fmt.Fprintf(os.Stderr, "E%d: %s\n", errno, fmt.Sprintf(format, a...))
-}
-
-// xmlFiles gives the XML files in dir, in order. It reports trouble and
-// gives its errno.
-func xmlFiles(dir string) ([]string, syscall.Errno) {
-	files, err := filepath.Glob(filepath.Join(dir, "*.xml"))
-	if err != nil {
-		report(syscall.EINVAL, "%v", err)
-		return nil, syscall.EINVAL
-	}
-	if len(files) == 0 {
-		report(syscall.ENOENT, "no XML files in %s", dir)
-		return nil, syscall.ENOENT
-	}
-	return files, 0
 }
 
 // makeDir makes the directory out, and reports trouble and gives its
@@ -402,7 +390,7 @@ func dumpOne(file, out string, imp importer) (syscall.Errno, error) {
 	if err != nil {
 		return errno, err
 	}
-	w, err := os.Create(filepath.Join(out, strings.TrimSuffix(filepath.Base(file), ".xml")+".rlx"))
+	w, err := os.Create(filepath.Join(out, baseName(file)+".rlx"))
 	if err != nil {
 		return errnoOf(err), err
 	}

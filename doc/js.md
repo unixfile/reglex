@@ -5,13 +5,13 @@
 ## Writing
 
 ```
-reglex js -C DIR OUT
-reglex js -C DIR --lang=TypeScript --lang=CSS OUT
+reglex js OUT DIR/*.xml
+reglex js OUT DIR/typescript.xml DIR/css.xml
 ```
 
-It writes every XML file in `DIR` as `OUT/NAME.js`, where `NAME.xml` is the file and `NAME` is made a plain name, eg `c_.js` for `c#.xml`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, and `all.js`, which imports every lexer written.
+It writes each XML file as `OUT/NAME.js`, where `NAME.xml` is the file and `NAME` is made a plain name, eg `c_.js` for `c#.xml`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, and `all.js`, which imports every lexer written.
 
-`--lang=NAME` writes only the lexer of that name, alias or XML file, and the lexers it calls by a fixed name, as for [the C](c.md).
+The lexers that one calls by a fixed name are written with it, from the XML files beside it, as for [the C](c.md).
 
 The files are ES modules and import each other by relative paths, so they need no build step. They hold no code made from the rules: a lexer is a string of numbers that the runtime reads at its first use. So they run where a page's security policy forbids `eval`.
 
@@ -41,7 +41,7 @@ A module's default export is its lexer. It has two methods:
 - `spans(text)` gives an `Int32Array` with three numbers for each token: its type, and where it starts and ends in `text`. The positions count UTF-16 units, as those of a JavaScript string and of `Range` do. A text may have any line ends. A newline that a lexer adds to a text without one is left out.
 - `tokens(text)` gives chroma's tokens, each a pair of type and value. The line ends are `\n`, and a newline that the lexer adds is there.
 
-A type is chroma's `TokenType` number. `NAMES` gives its name, eg `KeywordType`, and `CLASSES` the CSS class that chroma's HTML gives it, eg `kt`, so that style sheets made for chroma fit.
+A type is chroma's `TokenType` number. `NAMES` gives its name, eg `KeywordType`, and `CLASSES` the CSS class that chroma's HTML gives it, eg `kt`, so that style sheets made for chroma fit. [themes.md](themes.md) has chroma's own themes for custom highlights.
 
 `find(name)` gives the lexer of a name or an alias among the modules loaded, or null.
 
@@ -64,7 +64,7 @@ Each state's automaton becomes an array of 32-bit cells, one for each state of t
 With the tag `node`, every check of [checks.md](checks.md) compares the JavaScript with chroma. Node runs the modules in `jslexers/`, or in the directory `REGLEX_JS` names:
 
 ```
-go build && ./reglex js -C "$xml" jslexers
+go build && ./reglex js jslexers "$xml"/*.xml
 go test -tags node -count=1 -v -timeout 7200s .
 ```
 

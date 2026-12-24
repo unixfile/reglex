@@ -18,19 +18,22 @@ cd reglex
 go build
 ```
 
-chroma's XML files come with it, in Go's module cache:
+chroma's XML files come with it, in Go's module cache. The languages and the themes lie in two directories:
 
 ```
-xml=$(go list -m -f '{{.Dir}}' github.com/alecthomas/chroma/v3)/lexers/embedded
+chroma=$(go list -m -f '{{.Dir}}' github.com/alecthomas/chroma/v3)
+xml=$chroma/lexers/embedded
+styles=$chroma/styles
 ```
+
+Every command takes a directory to write to and then the files, so `"$xml"/*.xml` writes all languages.
 
 ## A lexer in Go
 
-Write the lexer into a package of its own in your module:
+Write the lexer into a directory of your module, where it becomes a package of its own, `lexers/json`:
 
 ```
-mkdir json
-reglex gen -C "$xml" --package=json < "$xml/json.xml" > json/json.go
+reglex go lexers "$xml/json.xml"
 ```
 
 The package registers the lexer under chroma's name for the language. It is a `chroma.Lexer`, so chroma's styles and formatters take it:
@@ -46,7 +49,7 @@ import (
 	"github.com/alecthomas/chroma/v3/styles"
 	"github.com/unixfile/reglex/rt"
 
-	_ "example.com/hl/json"
+	_ "example.com/hl/lexers/json"
 )
 
 func main() {
@@ -69,7 +72,7 @@ func main() {
 Write the lexer, those it calls and the runtime into one directory, and compile it with your program:
 
 ```
-reglex c -C "$xml" --lang=JSON out
+reglex c out "$xml/json.xml"
 cc -O2 -Iout main.c out/*.c
 ```
 
@@ -80,7 +83,7 @@ The directory needs only a C11 compiler. [doc/c.md](doc/c.md) has a `main.c` and
 Write the lexer, those it calls and the runtime into one directory, and import it from a page or from Node:
 
 ```
-reglex js -C "$xml" --lang=JSON out
+reglex js out "$xml/json.xml"
 ```
 
 ```js
@@ -94,36 +97,48 @@ for (let i = 0; i < spans.length; i += 3)
 
 The modules need no build step. [doc/js.md](doc/js.md) has the use in a page.
 
+## A theme
+
+chroma's 80 themes become style sheets, with any of the commands, in the same call as the lexers or alone:
+
+```
+reglex js out "$xml/json.xml" "$styles"/{github,dracula}.xml
+```
+
+[doc/themes.md](doc/themes.md) has their use.
+
 ## Help
 
 `reglex -h` prints:
 
 ```
 Usage:
+  reglex (go | js | dump) [--] OUT FILE...
+  reglex c [--code-states=N] [--] OUT FILE...
   reglex [-C DIR] < FILE
-  reglex gen [-C DIR] [--package=NAME] < FILE
-  reglex dump [-C DIR] [--] OUT
-  reglex c [-C DIR] [--code-states=N] [--lang=NAME]... [--] OUT
-  reglex js [-C DIR] [--lang=NAME]... [--] OUT
   reglex -h | --help
   reglex -V | --version
 
-Reads one of chroma's XML lexer files on stdin and prints its
-instructions, or with gen, the lexer as Go. With dump, writes the
-instructions of every XML file in DIR to OUT/NAME.rlx, where NAME.xml is
-the XML file. With c, writes every XML file in DIR as C to OUT/NAME.c,
-with the runtime, so that OUT builds alone. With js, writes each as a
-JavaScript module, OUT/NAME.js, with the runtime. An import in an XML
-file names another lexer, which reglex finds in DIR.
+Turns chroma's XML files into code in the directory OUT. Each FILE is a
+lexer or a theme, in any order, eg "$xml"/*.xml.
+
+A lexer NAME.xml becomes:
+  go    the Go package OUT/NAME
+  c     OUT/NAME.c, with the runtime, so that OUT builds alone
+  js    the JavaScript module OUT/NAME.js, with the runtime
+  dump  OUT/NAME.rlx, a listing of its instructions
+
+The lexers it calls by name, eg CSS from HTML, are written too, from the
+XML files beside it. A theme NAME.xml becomes the style sheet OUT/NAME.css.
+
+Without a command, reads a lexer on stdin and prints its instructions.
 
 Options:
-  -C DIR           Find XML files in DIR [default: .].
-  --package=NAME   Name the Go package that gen writes [default: lexers].
   --code-states=N  Write automata of at most N states as C code, 0 none
                    and max all; the more, the longer the C takes to
                    build [default: 1250].
-  --lang=NAME      Write only this lexer, by its name, alias or XML file,
-                   and the lexers it calls by name; repeat for more.
+  -C DIR           Find the lexers that the one on stdin imports among the
+                   XML files in DIR [default: .].
   -h --help        Show this screen.
   -V --version     Show where and from which commit reglex was built.
 ```
@@ -135,6 +150,7 @@ To use the lexers:
 - [doc/go.md](doc/go.md): the generated Go, how to call it and how large it is
 - [doc/c.md](doc/c.md): the generated C, how to call it, its bounds, compiler flags, WebAssembly and fuzzing
 - [doc/js.md](doc/js.md): the generated JavaScript, how to call it from a page, and the runtime
+- [doc/themes.md](doc/themes.md): chroma's themes as CSS, for elements and for custom highlights
 - [doc/dump.md](doc/dump.md): the listing of a lexer's instructions, for a runtime in another language
 
 To judge them:

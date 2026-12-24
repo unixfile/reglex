@@ -88,8 +88,8 @@ func TestCStack(t *testing.T) {
 </state>
 </rules></lexer>`})
 	for _, states := range []int{0, cCodeStates} {
-		out := filepath.Join(t.TempDir(), "c")
-		if code := cAll(dir, out, states); code != 0 {
+		out := t.TempDir()
+		if code := cAll(inputsIn(t, dir), out, states); code != 0 {
 			t.Fatalf("errno %d", code)
 		}
 		src, err := filepath.Glob(filepath.Join(out, "*.c"))
@@ -156,8 +156,8 @@ func runC(t *testing.T, xml, text string, states int) string {
 	if err != nil {
 		t.Skip("no cc")
 	}
-	out := filepath.Join(t.TempDir(), "c")
-	if code := cAll(xmlDir(t, map[string]string{"t.xml": xml}), out, states); code != 0 {
+	out := t.TempDir()
+	if code := cAll(inputsIn(t, xmlDir(t, map[string]string{"t.xml": xml})), out, states); code != 0 {
 		t.Fatalf("errno %d", code)
 	}
 	main := filepath.Join(t.TempDir(), "main.c")

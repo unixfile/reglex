@@ -36,7 +36,7 @@ write_c() {
 write_js() {
 	local xml=''
 	xml=$(go list -m -f '{{.Dir}}' github.com/alecthomas/chroma/v3)/lexers/embedded
-	./reglex js -C "$xml" jslexers
+	./reglex js jslexers "$xml"/*.xml
 }
 
 step format formatted

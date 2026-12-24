@@ -1,6 +1,6 @@
 # The listing
 
-`reglex < FILE` prints one lexer's instructions, and `reglex dump -C DIR OUT` writes every XML file in `DIR` to `OUT/NAME.rlx`. Both use the format below, the reglex listing, whose files end in `.rlx`. A program can read a lexer from it without reglex, so the listing can feed a runtime other than Go. `readDump` in `dump.go` reads it back into the program reglex built.
+`reglex < FILE` prints one lexer's instructions, and `reglex dump OUT FILE...` writes each XML file `NAME.xml` to `OUT/NAME.rlx`. Both use the format below, the reglex listing, whose files end in `.rlx`. A program can read a lexer from it without reglex, so the listing can feed a runtime other than Go. `readDump` in `dump.go` reads it back into the program reglex built.
 
 A change in chroma or in reglex shows as a `diff -r` of two dumps. All 320 lexers take 8 s and 31 MB; `.gitignore` keeps a directory `dump/` out of git.
 
