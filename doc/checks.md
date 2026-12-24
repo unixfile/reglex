@@ -41,32 +41,44 @@ One more test parses the help of the commands with docopt-ng, the maintained Pyt
 
 ## Result for chroma v3.1.1
 
-All 320 XML files translate, 11,523 rules into 668,424 instructions, and no output differs from chroma's. This is the record of reglex 4dcadaa against chroma v3.1.1 and regexp2 v2.10.1, on 2026-12-23 on a Core Ultra 5 125H, with Go 1.27.1 and gcc 14.2.
+All 320 XML files translate, 11,523 rules into 668,424 instructions, and no output differs from chroma's. This is the record of reglex 767365c against chroma v3.1.1 and regexp2 v2.10.1, on 2026-12-24 on a Core Ultra 5 125H, with Go 1.27.1 and gcc 14.2.
 
 | Check | Side | Comparisons | Text | Differ | Left out |
 |---|---|---|---|---|---|
 | each language on its own samples | instructions | 720 | 1 MB | 0 | 0 |
 | each language on its own samples | Go | 720 | 1 MB | 0 | 0 |
 | each language on its own samples | C | 720 | 1 MB | 0 | 0 |
+| each language on its own samples | JavaScript | 720 | 1 MB | 0 | 0 |
 | each language on every language's samples | instructions | 233,280 | 250 MB | 0 | 26 |
-| each language on every language's samples | Go | 233,280 | 250 MB | 0 | 19 |
-| each language on every language's samples | C | 233,280 | 250 MB | 0 | 26 |
+| each language on every language's samples | Go | 233,280 | 250 MB | 0 | 20 |
+| each language on every language's samples | C | 233,280 | 250 MB | 0 | 27 |
+| each language on every language's samples | JavaScript | 233,280 | 250 MB | 0 | 26 |
 | each language on texts generated from its own rules | instructions | 48,000 | 8 MB | 0 | 0 |
 | each language on texts generated from its own rules | Go | 48,000 | 8 MB | 0 | 0 |
 | each language on texts generated from its own rules | C | 48,000 | 8 MB | 0 | 0 |
+| each language on texts generated from its own rules | JavaScript | 48,000 | 8 MB | 0 | 0 |
 | each rule at each position of a text, with the groups it captures | instructions | 8,580,157 |  | 0 | 0 |
 | each rule at each position of a text, with the groups it captures | Go | 8,580,157 |  | 0 | 0 |
 | each rule at each position of a text, with the groups it captures | C | 8,580,157 |  | 0 | 0 |
+| each rule at each position of a text, with the groups it captures | JavaScript | 8,580,157 |  | 0 | 0 |
 | files of real projects, at most 40 of a language | instructions | 4,066 | 22 MB | 0 | 0 |
 | files of real projects, at most 40 of a language | Go | 4,066 | 22 MB | 0 | 0 |
 | files of real projects, at most 40 of a language | C | 4,066 | 22 MB | 0 | 0 |
+| files of real projects, at most 40 of a language | JavaScript | 4,066 | 22 MB | 0 | 0 |
 | files of real projects, at most 600 of a language | instructions | 29,770 | 171 MB | 0 | 0 |
 | files of real projects, at most 600 of a language | Go | 29,770 | 171 MB | 0 | 0 |
 | files of real projects, at most 600 of a language | C | 29,770 | 171 MB | 0 | 0 |
+| files of real projects, at most 600 of a language | JavaScript | 29,770 | 171 MB | 0 | 0 |
+| texts made from the transitions of the automata | instructions | 57,882,935 | 588 MB | 0 | 0 |
+| texts made from the transitions of the automata | Go | 57,882,935 | 588 MB | 0 | 0 |
+| texts made from the transitions of the automata | C | 57,882,935 | 588 MB | 0 | 0 |
+| texts made from the transitions of the automata | JavaScript | 57,882,935 | 588 MB | 0 | 0 |
 
 The files of real projects reach 266 of the 320 languages, among them 68 of the 73 without a chroma sample.
 
-The script ran the three sides at the same time, in 18 minutes with the build. Under that load chroma gave up on some more texts than the 18 below. The record names each text left out. The suite skipped the check of the help with docopt-ng, as `uv` was missing there.
+The texts made from the automata take 28,942,342 of their 29,173,825 transitions, 99.2%.
+
+The script ran the four sides at the same time, in 54 minutes with the build. Under that load chroma gave up on some more texts than the 18 below. The record names each text left out. The suite skipped the check of the help with docopt-ng, as `uv` was missing there.
 
 The checks compare tokens after joining neighbours of one type and dropping empty ones. reglex gives a run of characters, which chroma gives one token at a time, as one token, so its own tokens are fewer. The check of each rule at each position compares the groups the rule captures.
 
