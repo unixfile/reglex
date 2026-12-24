@@ -39,7 +39,7 @@ static inline int rx_in_span(const rx_span *s, int32_t c) { return (uint32_t)c <
    saves the count and the test for the end at three of them. A test of
    four at once without branches was slower: what follows would wait for
    its result, which the CPU else predicts. */
-static inline int32_t rx_span_end(const rx_span *s, const int32_t *t, int32_t pos, int32_t n) {
+static inline int64_t rx_span_end(const rx_span *s, const int32_t *t, int64_t pos, int64_t n) {
 	for (; n - pos >= 4; pos += 4) {
 		if (!rx_in_span(s, t[pos]))
 			return pos;
@@ -216,7 +216,7 @@ typedef struct rx_hit {
 	int64_t pos;
 } rx_hit;
 
-static inline rx_hit rx_hit_of(int32_t rule, int32_t end, int32_t pos) {
+static inline rx_hit rx_hit_of(int32_t rule, int64_t end, int64_t pos) {
 	rx_hit h = {(uint64_t)(uint32_t)end << 32 | (uint32_t)rule, pos};
 	return h;
 }
@@ -232,8 +232,9 @@ typedef struct rx_sink {
 } rx_sink;
 
 /* An automaton written as code: it gives what rx_dfa_run_end gives, and
-   what rx_dfa_run gives when named is NULL. */
-typedef rx_hit (*rx_dfafn)(const struct rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g);
+   what rx_dfa_run gives when named is NULL. Its positions have 64 bits, so
+   that one needs no sign extension to index t. */
+typedef rx_hit (*rx_dfafn)(const struct rx_dfa *d, const int32_t *t, int64_t n, int64_t pos, const rx_sink *g);
 
 /* Where an automaton in tables notes the edges of groups in slots, e, this
    gives the tokens of rule w's match from at to end, where w has any, and
@@ -285,10 +286,10 @@ int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos);
 
 /* rx_dfa_run_end gives the rule win settles on from pos, as rx_dfa_run
    does, and the end of its match when the automaton follows it. */
-rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g);
+rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int64_t n, int64_t pos, const rx_sink *g);
 
 /* rx_dfa_run_groups is rx_dfa_run_end for an automaton with give. */
-rx_hit rx_dfa_run_groups(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g);
+rx_hit rx_dfa_run_groups(const rx_dfa *d, const int32_t *t, int64_t n, int64_t pos, const rx_sink *g);
 
 /* What a match of a rule does where that is simple: a token of type when
    token is set, those of the lexer its emitter calls when whole is, and a

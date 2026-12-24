@@ -1245,7 +1245,7 @@ func (g *cgen) writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cS
 	for _, st := range stays {
 		if g := st.group; g != nil {
 			for k := range g.slots {
-				slots += fmt.Sprintf("\tint32_t e%d = 0;\n\t(void)e%d;\n", g.base+k, g.base+k)
+				slots += fmt.Sprintf("\tint64_t e%d = 0;\n\t(void)e%d;\n", g.base+k, g.base+k)
 				if g.needs[0]>>k&1 != 0 {
 					reset += fmt.Sprintf("\te%d = -1;\n", g.base+k)
 				}
@@ -1374,10 +1374,10 @@ func (g *cgen) writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cS
 	if again {
 		b.WriteString("morec:\n\tif (pos < g->end) {\n" + reset + "\t\tgoto again;\n\t}\n\treturn rx_hit_of(-1, -1, pos);\n")
 	}
-	fmt.Fprintf(w, "static rx_hit %s(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g) {\n\tuint16_t c;\n\tint32_t from, end, at;\n\t(void)c, (void)from, (void)end, (void)g;\n%s", name, slots)
+	fmt.Fprintf(w, "static rx_hit %s(const rx_dfa *d, const int32_t *t, int64_t n, int64_t pos, const rx_sink *g) {\n\tuint16_t c;\n\tint64_t from, end, at;\n\t(void)c, (void)from, (void)end, (void)g;\n%s", name, slots)
 	if runs {
 		// The run rule whose token was the last one given, and its end.
-		w.WriteString("\tint32_t run = -1, last = -1;\n")
+		w.WriteString("\tint64_t run = -1, last = -1;\n")
 	}
 	if more {
 		w.WriteString("begin:\n")

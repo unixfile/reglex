@@ -674,11 +674,11 @@ INLINED rx_hit run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos
 	}
 }
 
-rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g) {
+rx_hit rx_dfa_run_end(const rx_dfa *d, const int32_t *t, int64_t n, int64_t pos, const rx_sink *g) {
 	return d->rows ? run_end(d, t, n, pos, g, 0, 1) : run_end(d, t, n, pos, g, 0, 0);
 }
 
-rx_hit rx_dfa_run_groups(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g) {
+rx_hit rx_dfa_run_groups(const rx_dfa *d, const int32_t *t, int64_t n, int64_t pos, const rx_sink *g) {
 	return d->rows ? run_end(d, t, n, pos, g, 1, 1) : run_end(d, t, n, pos, g, 1, 0);
 }
 
