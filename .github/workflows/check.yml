@@ -1,0 +1,20 @@
+# Runs the checks of ci/check.sh in the image of ci/Dockerfile, when started
+# by hand. act runs this file locally: act workflow_dispatch
+name: Check
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check
+        run: docker build --progress=plain --target test -f ci/Dockerfile .
+        env:
+          DOCKER_BUILDKIT: 1

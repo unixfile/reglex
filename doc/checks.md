@@ -39,6 +39,18 @@ On 2026-12-23 it found that reglex compared lower case where regexp2 folds case,
 
 One more test parses the help of the commands with docopt-ng, the maintained Python docopt parser, run through `uv`. It skips when `uv` is missing.
 
+## The pipeline
+
+[ci/check.sh](../ci/check.sh) is a small check for each change. It compares all lexers with chroma on chroma's samples, as instructions and as JavaScript, and those of 25 common languages as C, built by gcc and by clang. It leaves out `TestCross`, `TestRules` and `TestDepartures`, the slow tests, and the generated Go. `bench/check.sh` runs those.
+
+The workflow `.github/workflows/check.yml` runs it in the image of `ci/Dockerfile`, when started by hand. Any machine with docker runs the same:
+
+```
+docker build --progress=plain --target test -f ci/Dockerfile .
+```
+
+`REGLEX_LANGS` limits the tests to some languages and those they call, by chroma's names with commas between them, eg `REGLEX_LANGS=Go,JSON go test -run '^TestSamples$' .`
+
 ## Result for chroma v3.1.1
 
 All 320 XML files translate, 11,523 rules into 668,424 instructions, and no output differs from chroma's. This is the record of reglex 767365c against chroma v3.1.1 and regexp2 v2.10.1, on 2026-12-24 on a Core Ultra 5 125H, with Go 1.27.1 and gcc 14.2.

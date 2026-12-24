@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -81,6 +82,9 @@ type sample struct{ file, text string }
 // has run.
 var embeddedXML func(file string) string
 
+// load reads chroma's lexers and samples: all of them, or those of the
+// names in REGLEX_LANGS, with commas between them, and those they call by a
+// fixed name. A call to one left out goes to chroma's.
 var load = sync.OnceValues(func() ([]*pair, []sample) {
 	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/alecthomas/chroma/v3").Output()
 	if err != nil {
@@ -90,6 +94,12 @@ var load = sync.OnceValues(func() ([]*pair, []sample) {
 	embeddedXML = func(file string) string { return filepath.Join(dir, "embedded", file+".xml") }
 	files, _ := filepath.Glob(filepath.Join(dir, "embedded", "*.xml"))
 	imp := dirImporter(filepath.Join(dir, "embedded"))
+	if v := os.Getenv("REGLEX_LANGS"); v != "" {
+		var code syscall.Errno
+		if files, code = withCalls(files, strings.Split(v, ","), imp); code != 0 {
+			panic("REGLEX_LANGS: " + code.Error())
+		}
+	}
 	var pairs []*pair
 	byName := map[string]*pair{}
 	for _, f := range files {
