@@ -6,7 +6,7 @@ The languages come from [chroma](https://github.com/alecthomas/chroma), a syntax
 
 The code gives the same tokens in far less time. Over 25 common languages the generated Go is a median 39 times faster than chroma v3.1.1 and the C 126 times, as [doc/bench.md](doc/bench.md) shows. That helps a Go program that spends too long in chroma's lexers, and a program in another language can call the C. The JavaScript colours code in a browser.
 
-The tokens are chroma's, except that empty ones are left out and a run of one-character tokens of one type comes as one. All 320 XML files translate, and no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. The few languages chroma writes in Go, eg HTTP, are not translated.
+The tokens are chroma's, except that empty ones are left out and a run of one-character tokens of one type comes as one. All 320 XML files translate, and no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. Three languages that chroma writes in Go are missing: Haxe, HTTP and Raku. [doc/departures.md](doc/departures.md) lists every difference from chroma.
 
 ## Install
 
@@ -141,7 +141,7 @@ To judge them:
 
 - [doc/checks.md](doc/checks.md): how the tokens are compared with chroma's, how to run the checks, their result and what they left out
 - [doc/bench.md](doc/bench.md): chroma, the Go and the C timed on 1 MB of files per language, and how to repeat it or compare two commits
-- [doc/departures.md](doc/departures.md): the five rules reglex writes differently from chroma, and why
+- [doc/departures.md](doc/departures.md): where reglex departs from chroma: the languages it lacks, the form of its tokens and the five rules it writes differently, and why
 
 To work on reglex:
 

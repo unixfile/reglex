@@ -56,7 +56,9 @@ A token is a type, chroma's `TokenType` number, and a span of a buffer. Buffer 0
 
 A caller with UTF-8 decodes it first.
 
-A call to a lexer goes through `rx_run.resolve`, which gives a lexer of the library or a host's lexer by a number of its own. Without a resolver, `rx_find_lexer` finds a lexer of the library by its name or an alias, as it is or else in lower case, as chroma's registry does. It does not go on to match file names, as the registry does last. The host lexes its texts through `rx_run.hostlex`, eg chroma's lexers written in Go, such as HTTP.
+A call to a lexer goes through `rx_run.resolve`, which gives a lexer of the library or a host's lexer by a number of its own. Without a resolver, `rx_find_lexer` finds a lexer of the library by its name or an alias, as it is or else in lower case, as chroma's registry does. It does not go on to match file names, as the registry does last. The host lexes its texts through `rx_run.hostlex`, eg chroma's lexers written in Go.
+
+Three languages of chroma are missing: Haxe, HTTP and Raku, which chroma writes in Go. `rx_find_lexer` gives `NULL` for them, and a Markdown block of one is lexed as one of an unknown language, unless `resolve` and `hostlex` supply a lexer. [departures.md](departures.md) lists every difference from chroma.
 
 Where chroma panics, eg on a call to a lexer that does not exist, `rx_tokens` returns -1 and sets `rx_run.trouble`. `rx_run_free` clears it, so one `rx_run` can lex text after text.
 

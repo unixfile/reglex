@@ -49,7 +49,9 @@ A type is chroma's `TokenType` number. `NAMES` gives its name, eg `KeywordType`,
 
 A module imports the lexers it calls by a fixed name, eg HTML those of CSS and JavaScript, so one import brings them all. A name that comes from the text, eg of a code block in Markdown, is looked up among the modules loaded. Import those that such texts need, or the block is lexed as chroma lexes one of an unknown language.
 
-The few lexers that chroma writes in Go, eg HTTP, are not there. `resolve(f)` sets a function to use in place of `find`: it gets a name and gives a lexer, null, or a function of a text that gives pairs of type and value.
+Three languages of chroma are missing: Haxe, HTTP and Raku, which chroma writes in Go. A block of one in Markdown is lexed as one of an unknown language, unless `resolve` supplies a lexer. [departures.md](departures.md) lists every difference from chroma.
+
+`resolve(f)` sets a function to use in place of `find`: it gets a name and gives a lexer, null, or a function of a text that gives pairs of type and value.
 
 Where chroma panics, eg on a call by a fixed name to a lexer that does not exist, the methods throw an `Error`. They throw one too where calls go more than 1,024 deep, as in [the C](c.md).
 

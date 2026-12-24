@@ -83,7 +83,7 @@ v3 adds four things to the XML files, and reglex follows each:
 
 v3's loop ends on every text. A match of nothing that leaves the state as it was gives one character as an error, and so do 1,000 rounds at one position. A pop of more states than the stack holds empties it. reglex does the same.
 
-A lexer that chroma writes in Go, eg Haxe, HTTP or Raku, is not translated. A call to one goes to chroma. Plan 9 rc has both: its XML file is translated and compared, but chroma's registry gives its Go lexer.
+The lexers that chroma writes in Go, Haxe, HTTP and Raku, are not translated. In the checks a call to one goes to chroma. Plan 9 rc has both: its XML file is translated and compared with chroma's lexer of that file, but chroma's registry gives its Go lexer. [departures.md](departures.md) says what a program gets.
 
 ## Left out
 
