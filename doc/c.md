@@ -172,3 +172,7 @@ The same day the fuzzers ran 35 minutes with calls found by alias, after 17 and 
 The first build has 2,254,860 edges, so the fuzzer reached 5% of them: most lexers saw a few thousand texts. A longer run may find more.
 
 On 2026-12-23 the same two builds, made from 47ff3aa, went on from the corpora of the day before for 80 minutes. The first lexed 2,622,618 texts and the second 5,558,876. No input crashed, ran out of memory or took over 20 s.
+
+In the night after, a build of all 320 lexers, from the C as of 9f3dbf2, went on from the first corpus for 13.5 hours, with 6 processes on a Core Ultra 5 125H, and lexed 23,740,804 texts. No input crashed or ran out of memory. Five took over 20 s, all in the first 65 minutes, when other work shared the machine. In a trial, one of the slow texts, with valid characters, took 0.26 ms in plain C with the normal limit on steps. This target sets a low limit, so a match gives up at each position, and the sanitizers slow it down further.
+
+That build lacks the folding of case that 35ff385 gave the C.

@@ -4,7 +4,7 @@ reglex's one test of correctness is that its tokens are chroma's. The tests comp
 
 ## Running them
 
-[bench/check.sh](../bench/check.sh) runs every check on a commit, from a clone of the repository: on the instructions, the generated Go and the C, with chroma's samples and with files of real projects. It needs Go, git, a C compiler and 7.5 GB for the files, which it fetches into `CORPUS`.
+[bench/check.sh](../bench/check.sh) runs every check on a commit, from a clone of the repository: on the instructions, the generated Go, the C and the JavaScript, with chroma's samples, with files of real projects and with texts made from the automata. It needs Go, git, node, a C compiler and 7.5 GB for the files, which it fetches into `CORPUS`.
 
 ```
 bench/check.sh CORPUS OUT
@@ -34,6 +34,8 @@ go test -tags gen -count=1 -v -timeout 1800s .
 `TestEdges` runs with `REGLEX_EDGES=1`. It makes texts from the automata instead of drawing them at random from the rules. Each transition of an automaton, a state and a class of characters, gets two texts that take it, one that goes on to a match and one that goes on at random. A text starts in the lexer's state the automaton belongs to, for reglex and for chroma. Rules get random texts too, kept where an instruction holds or fails as it did in no text before.
 
 `TestFuzz` runs for the time `REGLEX_FUZZ_TIME` gives, eg `8h`. It changes texts at random, keeps those that reach a transition, a way of an instruction or a pair of rules that none did before, and compares every one with chroma on each side the build has. `REGLEX_FUZZ_DIR` names a directory for the texts it keeps, from which the next run goes on.
+
+On 2026-12-23 it found that reglex compared lower case where regexp2 folds case, when a rule matches a group's text again. That took some 36 million texts, and 35ff385 fixes it. The fixed lexers, as instructions, Go and C, then ran on 621,979,863 texts in 12 hours on 10 threads of a Core Ultra 5 125H. No output differed. The texts kept by then took 20,687,732 of the 29,173,825 transitions.
 
 One more test parses the help of the commands with docopt-ng, the maintained Python docopt parser, run through `uv`. It skips when `uv` is missing.
 
