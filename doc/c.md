@@ -177,4 +177,4 @@ On 2026-12-23 the same two builds, made from 47ff3aa, went on from the corpora o
 
 In the night after, a build of all 320 lexers, from the C as of 9f3dbf2, went on from the first corpus for 13.5 hours, with 6 processes on a Core Ultra 5 125H, and lexed 23,740,804 texts. No input crashed or ran out of memory. Five took over 20 s, all in the first 65 minutes, when other work shared the machine. In a trial, one of the slow texts, with valid characters, took 0.26 ms in plain C with the normal limit on steps. This target sets a low limit, so a match gives up at each position, and the sanitizers slow it down further.
 
-That build lacks the folding of case that 35ff385 gave the C.
+That build lacks the folding of case that 35ff385 gave the C. On 2026-12-24 a build of 767365c lexed the 88,134 texts kept so far, then fuzzed on from them for 30 minutes with 12 processes, another 1,307,831 texts. No input crashed, ran out of memory or took over 60 s, the limit of that run.
