@@ -310,6 +310,135 @@ const rx_lexer *rx_find_lexer(const char *name) {
 	return l ? l : find_name(name, n, 1);
 }
 
+/* rune_of gives the character that starts the n bytes at s, n > 0, and its
+   length in len. A byte that is not UTF-8 is U+FFFD, as in Go. */
+static int32_t rune_of(const char *s, size_t n, size_t *len) {
+	const unsigned char *b = (const unsigned char *)s;
+	static const int32_t least[] = {0, 0, 0x80, 0x800, 0x10000};
+	size_t k = b[0] < 0x80 ? 1 : b[0] >> 5 == 6 ? 2 : b[0] >> 4 == 14 ? 3 : b[0] >> 3 == 30 ? 4 : 0;
+	*len = 1;
+	if (k == 1)
+		return b[0];
+	if (k == 0 || k > n)
+		return 0xFFFD;
+	int32_t r = b[0] & (0x7F >> k);
+	for (size_t i = 1; i < k; i++) {
+		if (b[i] >> 6 != 2)
+			return 0xFFFD;
+		r = r << 6 | (b[i] & 0x3F);
+	}
+	if (r < least[k] || r > 0x10FFFF || (r >= 0xD800 && r < 0xE000))
+		return 0xFFFD;
+	*len = k;
+	return r;
+}
+
+/* class_end reads one end of a range in a class of the pattern at *g. */
+static int32_t class_end(const char **g) {
+	size_t len = 0;
+	if (**g == '\\' && (*g)[1])
+		(*g)++;
+	if (!**g)
+		return -1;
+	int32_t r = rune_of(*g, strlen(*g), &len);
+	*g += len;
+	return r;
+}
+
+/* glob_one matches the first element of the pattern at *g, which is not a
+   star, with the start of the n bytes at s, n > 0. It gives the bytes it
+   took, 0 for no match, and moves *g past the element on a match. */
+static size_t glob_one(const char **g, const char *s, size_t n) {
+	const char *p = *g;
+	size_t len = 1;
+	if (*p == '?') {
+		rune_of(s, n, &len);
+		p++;
+	} else if (*p == '[') {
+		int32_t r = rune_of(s, n, &len);
+		int in = 0, not = *++p == '^';
+		if (not)
+			p++;
+		do {
+			int32_t lo = class_end(&p), hi = lo;
+			if (*p == '-') {
+				p++;
+				hi = class_end(&p);
+			}
+			if (!*p)
+				return 0;
+			in |= lo <= r && r <= hi;
+		} while (*p != ']');
+		p++;
+		if (in == not)
+			return 0;
+	} else {
+		if (*p == '\\')
+			p++;
+		if (!*p || *p != *s)
+			return 0;
+		p++;
+	}
+	*g = p;
+	return len;
+}
+
+/* glob_match tells whether the pattern g, in the form of Go's
+   filepath.Match, matches all of the n bytes at s, which hold no slash. */
+static int glob_match(const char *g, const char *s, size_t n) {
+	const char *star = NULL;
+	size_t i = 0, from = 0;
+	while (i < n) {
+		size_t len = 0;
+		if (*g == '*') {
+			star = ++g;
+			from = i;
+		} else if (*g && (len = glob_one(&g, s + i, n - i)) > 0) {
+			i += len;
+		} else if (star) {
+			g = star;
+			i = ++from;
+		} else {
+			return 0;
+		}
+	}
+	while (*g == '*')
+		g++;
+	return !*g;
+}
+
+const rx_lexer *rx_match_filename(const char *filename) {
+	/* The suffixes chroma's registry passes over. */
+	static const char *const passed[] = {"~", ".bak", ".old", ".orig", ".dpkg-dist", ".dpkg-old", ".ucf-dist",
+		".ucf-new", ".ucf-old", ".rpmnew", ".rpmorig", ".rpmsave", ".in"};
+	enum { NPASSED = sizeof passed / sizeof *passed };
+	size_t n = strlen(filename), sizes[NPASSED + 1];
+	int nsizes = 0;
+	while (n > 0 && filename[n - 1] == '/')
+		n--;
+	if (n == 0) {
+		if (*filename)
+			return NULL;
+		filename = ".";
+		n = 1;
+	}
+	const char *s = filename + n;
+	while (s > filename && s[-1] != '/')
+		s--;
+	n -= (size_t)(s - filename);
+	sizes[nsizes++] = n;
+	for (int k = 0; k < NPASSED; k++) {
+		size_t cut = strlen(passed[k]);
+		if (cut <= n && memcmp(s + n - cut, passed[k], cut) == 0)
+			sizes[nsizes++] = n - cut;
+	}
+	for (int32_t i = 0; i < rx_nglobs; i++)
+		for (int k = 0; k < nsizes; k++)
+			if (glob_match(rx_globs[i].name, s, sizes[k]))
+				return rx_globs[i].lexer;
+	return NULL;
+}
+
 /* The loop of states. */
 
 typedef struct view {

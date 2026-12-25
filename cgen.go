@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"embed"
 	"fmt"
 	"maps"
@@ -1564,10 +1565,31 @@ func writeCTables() []byte {
 }
 
 // cEntry is a lexer written as C: its C identifier, its XML file's name
-// and the names it goes by.
+// and when it is the one to use.
 type cEntry struct {
-	ident, file, name string
-	aliases           []string
+	ident, file string
+	config
+}
+
+// cGlobs gives the patterns of file names of the lexers written, the best
+// first: those of filenames before those of aliasFilenames, then the higher
+// priority, and then the XML file that comes first, the order in which
+// chroma registers them.
+func cGlobs(written []cEntry) (globs []string, idents []string) {
+	written = slices.SortedStableFunc(slices.Values(written), func(a, b cEntry) int {
+		return cmp.Or(cmp.Compare(b.priority, a.priority), strings.Compare(a.file+".xml", b.file+".xml"))
+	})
+	for _, of := range []func(config) []string{
+		func(c config) []string { return c.filenames },
+		func(c config) []string { return c.aliasFilenames },
+	} {
+		for _, e := range written {
+			for _, g := range of(e.config) {
+				globs, idents = append(globs, g), append(idents, e.ident)
+			}
+		}
+	}
+	return globs, idents
 }
 
 // writeCRegistry gives the C of rx_lexers, the lexers written in the order
@@ -1575,7 +1597,8 @@ type cEntry struct {
 // rx_find_lexer searches, as they are and in lower case, sorted by bytes.
 // Where two lexers have a name, the registry of chroma, which this
 // follows, puts a lexer's name before another's alias, and the last file
-// before the others.
+// before the others. rx_globs holds the patterns that rx_match_filename
+// searches, in the order of cGlobs.
 func writeCRegistry(written []cEntry) []byte {
 	written = slices.SortedFunc(slices.Values(written), func(a, b cEntry) int { return strings.Compare(a.file, b.file) })
 	names := map[string]string{}
@@ -1605,7 +1628,13 @@ func writeCRegistry(written []cEntry) []byte {
 	for _, n := range slices.Sorted(maps.Keys(names)) {
 		fmt.Fprintf(&b, "\t{%s, &%s},\n", cString(n), names[n])
 	}
-	fmt.Fprintf(&b, "};\nconst int32_t rx_nnames = %d;\n", len(names))
+	fmt.Fprintf(&b, "};\nconst int32_t rx_nnames = %d;\n\nconst rx_name rx_globs[] = {\n", len(names))
+	globs, of := cGlobs(written)
+	for i, g := range globs {
+		fmt.Fprintf(&b, "\t{%s, &%s},\n", cString(g), of[i])
+	}
+	// ISO C has no empty array.
+	fmt.Fprintf(&b, "\t{0, 0},\n};\nconst int32_t rx_nglobs = %d;\n", len(globs))
 	return b.Bytes()
 }
 
@@ -1625,7 +1654,7 @@ func writeCLexer(out, file string, l *lexer, codeStates int) (cEntry, error) {
 	if err != nil {
 		return cEntry{}, err
 	}
-	return cEntry{id, file, l.name, l.aliases}, os.WriteFile(filepath.Join(out, cName(file)+".c"), src, 0o644)
+	return cEntry{id, file, l.config}, os.WriteFile(filepath.Join(out, cName(file)+".c"), src, 0o644)
 }
 
 // writeCRuntime writes into out what the lexers written need besides

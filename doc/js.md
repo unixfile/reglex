@@ -9,7 +9,7 @@ reglex js OUT DIR/*.xml
 reglex js OUT DIR/typescript.xml DIR/css.xml
 ```
 
-It writes each XML file as `OUT/NAME.js`, where `NAME.xml` is the file and `NAME` is made a plain name, eg `c_.js` for `c#.xml`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, and `all.js`, which imports every lexer written and exports `find`, `setResolver`, `NAMES` and `CLASSES`. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
+It writes each XML file as `OUT/NAME.js`, where `NAME.xml` is the file and `NAME` is made a plain name, eg `c_.js` for `c#.xml`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, and `all.js`, which imports every lexer written and exports `find`, `matchFilename`, `setResolver`, `NAMES` and `CLASSES`. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
 
 The lexers that one calls by a fixed name are written with it, from the XML files beside it, as for [the C](c.md).
 
@@ -44,6 +44,8 @@ A module's default export is its lexer. It has two methods:
 A type is chroma's `TokenType` number. `NAMES` gives its name, eg `KeywordType`, and `CLASSES` the CSS class that chroma's HTML gives it, eg `kt`, so that style sheets made for chroma fit. [themes.md](themes.md) has chroma's own themes for custom highlights.
 
 `find(name)` gives the lexer of a name or an alias among the modules loaded, or null.
+
+`matchFilename("src/main.go")` gives the lexer for a file by its name, or null. It follows chroma's `lexers.Match`, as in [the C](c.md). It too looks among the modules loaded, so import `all.js` for the answer over every language.
 
 ## A page to try them
 

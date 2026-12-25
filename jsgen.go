@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -470,8 +471,15 @@ func writeJS(l *lexer, file string, calls []string) []byte {
 	for _, c := range calls {
 		fmt.Fprintf(&out, "import %s;\n", jsString("./"+c+".js"))
 	}
-	fmt.Fprintf(&out, "export default lexer(%s, %s, %s, %s,\n\"%s%s\");\n", jsString(file), jsString(l.name), jsStrings(l.aliases), jsStrings(body.strings), head.b.String(), body.b.String())
+	fmt.Fprintf(&out, "export default lexer(%s, %s,\n\"%s%s\");\n", jsConfig(file, l.config), jsStrings(body.strings), head.b.String(), body.b.String())
 	return out.Bytes()
+}
+
+// jsConfig gives the first arguments of the runtime's lexer: the name of the
+// XML file and when its lexer is the one to use.
+func jsConfig(file string, c config) string {
+	return fmt.Sprintf("%s, %s, %s, {filenames: %s, aliasFilenames: %s, priority: %s}", jsString(file), jsString(c.name), jsStrings(c.aliases),
+		jsStrings(c.filenames), jsStrings(c.aliasFilenames), strconv.FormatFloat(float64(c.priority), 'g', -1, 32))
 }
 
 // writeJSTables gives tables.js: what the runtime takes from Go and chroma,
@@ -562,7 +570,7 @@ func writeJSRuntime(out string, written []string) error {
 	for _, m := range written {
 		fmt.Fprintf(&all, "import %s;\n", jsString("./"+m+".js"))
 	}
-	all.WriteString("export { find, setResolver, NAMES, CLASSES } from \"./reglex.js\";\n")
+	all.WriteString("export { find, matchFilename, setResolver, NAMES, CLASSES } from \"./reglex.js\";\n")
 	src, err := fs.ReadFile(jsFiles, "js/reglex.js")
 	return errors.Join(err,
 		os.WriteFile(filepath.Join(out, "reglex.js"), src, 0o644),

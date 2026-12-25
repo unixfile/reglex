@@ -18,10 +18,20 @@ import (
 	"github.com/unixfile/reglex/rt"
 )
 
+// config is what an XML file says of when its lexer is the one to use: its
+// names, and patterns of file names, the second list for where no lexer has
+// a match in its first. Of two lexers whose patterns match, the one of the
+// higher priority is taken.
+type config struct {
+	name                      string
+	aliases                   []string
+	filenames, aliasFilenames []string
+	priority                  float32
+}
+
 // lexer is one of chroma's XML files with its rules compiled.
 type lexer struct {
-	name     string
-	aliases  []string
+	config
 	delegate string // the lexer that lexes this one's Other tokens
 	ensureNL bool
 	states   map[string][]*rule
@@ -92,6 +102,16 @@ func (e *element) kid(name string) *element {
 		}
 	}
 	return &element{}
+}
+
+// texts gives the text of each kid of a name.
+func (e *element) texts(name string) (out []string) {
+	for i := range e.Kids {
+		if e.Kids[i].XMLName.Local == name {
+			out = append(out, e.Kids[i].Text)
+		}
+	}
+	return out
 }
 
 func (e *element) flag(name string) bool {
@@ -269,6 +289,27 @@ func readStates(r io.Reader, imp importer) (*element, map[string][]*rule, error)
 	return root.kid("config"), raw, nil
 }
 
+// readConfig reads the names, patterns and priority of a config element. A
+// pattern that filepath.Match refuses is an error, as in chroma.
+func readConfig(e *element) (config, error) {
+	c := config{name: e.kid("name").Text, aliases: e.texts("alias"), filenames: e.texts("filename"), aliasFilenames: e.texts("alias_filename"), priority: 1}
+	for _, glob := range slices.Concat(c.filenames, c.aliasFilenames) {
+		if _, err := filepath.Match(glob, ""); err != nil {
+			return c, fmt.Errorf("%q is not a pattern of file names", glob)
+		}
+	}
+	if s := strings.TrimSpace(e.kid("priority").Text); s != "" {
+		v, err := strconv.ParseFloat(s, 32)
+		if err != nil {
+			return c, fmt.Errorf("priority %q is not a number", s)
+		}
+		if v != 0 {
+			c.priority = float32(v)
+		}
+	}
+	return c, nil
+}
+
 // readLexer translates one of chroma's XML lexer files.
 func readLexer(r io.Reader, imp importer) (*lexer, error) {
 	conf, raw, err := readStates(r, imp)
@@ -288,15 +329,12 @@ func readLexer(r io.Reader, imp importer) (*lexer, error) {
 	if flags != "" {
 		flags = "(?" + flags + ")"
 	}
-	var aliases []string
-	for i := range conf.Kids {
-		if k := &conf.Kids[i]; k.XMLName.Local == "alias" {
-			aliases = append(aliases, k.Text)
-		}
+	c, err := readConfig(conf)
+	if err != nil {
+		return nil, err
 	}
 	l := &lexer{
-		name:     conf.kid("name").Text,
-		aliases:  aliases,
+		config:   c,
 		delegate: strings.TrimSpace(conf.kid("delegate").Text),
 		ensureNL: conf.flag("ensure_nl"),
 	}

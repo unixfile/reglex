@@ -9,7 +9,7 @@ reglex c OUT DIR/*.xml
 cc -std=c11 -O3 -c OUT/*.c
 ```
 
-`reglex c` writes each XML file as `OUT/NAME.c`, where `NAME.xml` is the file and `NAME` is made a C name, eg `c_.c` for `c#.xml`. Beside them it writes `tables.c`, the token types and Unicode tables the runtime takes from the Go and chroma that reglex was built with, and `all.c`, the list of the lexers written, with their names and aliases, which `rx_find_lexer` searches. It copies the runtime, `reglex.h` and `rt.c`, so `OUT` builds with a C compiler and nothing of reglex. reglex does not compile: the compiler, its flags and the target, eg wasm, are the caller's. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
+`reglex c` writes each XML file as `OUT/NAME.c`, where `NAME.xml` is the file and `NAME` is made a C name, eg `c_.c` for `c#.xml`. Beside them it writes `tables.c`, the token types and Unicode tables the runtime takes from the Go and chroma that reglex was built with, and `all.c`, the list of the lexers written, with the names, aliases and patterns of file names that `rx_find_lexer` and `rx_match_filename` search. It copies the runtime, `reglex.h` and `rt.c`, so `OUT` builds with a C compiler and nothing of reglex. reglex does not compile: the compiler, its flags and the target, eg wasm, are the caller's. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
 
 `--code-states=N` writes the automata of at most N states as C code, and the larger ones as rows of cells, which the runtime's loop follows. It trades build time for speed: `max` writes all as code, and the default is 1,250. 0 writes none as code and all as tables, which take half the room of rows and more time. All three forms note where the groups of a rule lie, so a rule needs its matcher in none of them. Where an automaton under the cap would have to leave rules to their matchers, reglex writes the larger one that follows them as rows. TestWriteC takes the same values in `REGLEX_CODE_STATES`.
 
@@ -56,7 +56,9 @@ A token is a type, chroma's `TokenType` number, and a span of a buffer. Buffer 0
 
 A caller with UTF-8 decodes it first.
 
-A call to a lexer goes through `rx_run.resolve`, which gives a lexer of the library or a host's lexer by a number of its own. Without a resolver, `rx_find_lexer` finds a lexer of the library by its name or an alias, as it is or else in lower case, as chroma's registry does. It does not go on to match file names, as the registry does last. The host lexes its texts through `rx_run.hostlex`, eg chroma's lexers written in Go.
+A call to a lexer goes through `rx_run.resolve`, which gives a lexer of the library or a host's lexer by a number of its own. Without a resolver, `rx_find_lexer` finds a lexer of the library by its name or an alias, as it is or else in lower case, as chroma's registry does. It does not go on to match file names, as the registry does last: `rx_match_filename` does that. The host lexes its texts through `rx_run.hostlex`, eg chroma's lexers written in Go.
+
+`rx_match_filename("src/main.go")` gives the lexer for a file by its name, or `NULL`. It follows chroma's `lexers.Match`: it takes the name after the last `/`, passes over the suffix of a backup, eg `.orig`, and where several lexers match, eg on `*.h`, takes the one of the higher priority. The name is UTF-8. It never reads the file, and it knows only the lexers written to `OUT`, so with fewer of them a name can give another lexer than chroma does.
 
 Three languages of chroma are missing: Haxe, HTTP and Raku, which chroma writes in Go. `rx_find_lexer` gives `NULL` for them, and a Markdown block of one is lexed as one of an unknown language, unless `resolve` and `hostlex` supply a lexer. [departures.md](departures.md) lists every difference from chroma.
 

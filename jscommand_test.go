@@ -40,7 +40,7 @@ func TestJSCommand(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 	os.WriteFile(filepath.Join(out, "package.json"), []byte(`{"type": "module"}`), 0o644)
-	if got := node(t, out, `import * as all from "./all.js"; console.log(Object.keys(all).join(" "));`); got != "CLASSES NAMES find setResolver\n" {
+	if got := node(t, out, `import * as all from "./all.js"; console.log(Object.keys(all).join(" "));`); got != "CLASSES NAMES find matchFilename setResolver\n" {
 		t.Errorf("all.js exports %s", got)
 	}
 	got := node(t, out, `import html from "./html.js";

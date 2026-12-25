@@ -451,6 +451,15 @@ extern const int32_t rx_nnames;
    lower case, or NULL. */
 const rx_lexer *rx_find_lexer(const char *name);
 
+/* Patterns of file names, the best first; the last entry is empty. */
+extern const rx_name rx_globs[];
+extern const int32_t rx_nglobs;
+
+/* rx_match_filename gives the lexer for a file by its name, in UTF-8, or
+   NULL. It takes the name after the last /, tries it as it is and without a
+   suffix of a backup such as .orig, and reads no file. */
+const rx_lexer *rx_match_filename(const char *filename);
+
 /* Tables reglex writes from Go's: token types, \w and case folds. */
 extern const int32_t rx_type_error, rx_type_other, rx_type_ignore;
 extern const int32_t rx_word_ranges[];

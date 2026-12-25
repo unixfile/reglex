@@ -507,7 +507,7 @@ function callee(name) {
 	return resolver ? resolver(name) : find(name);
 }
 
-function register(lexer, file) {
+function register(lexer, file, globs) {
 	// A lexer's name comes before another's alias, and then the last file,
 	// whatever the order the modules load in.
 	const put = (name, own) => {
@@ -518,6 +518,84 @@ function register(lexer, file) {
 	};
 	for (const a of lexer.aliases) put(a, false);
 	put(lexer.name, true);
+	files.push({ lexer, file: file + ".xml", ...globs });
+	sorted = false;
+}
+
+// The lexers loaded with their patterns of file names, and whether they are
+// in order: the higher priority first, then the XML file that comes first,
+// the order in which chroma registers them.
+const files = [];
+let sorted = true;
+
+// The suffixes chroma's registry passes over.
+const PASSED = ["~", ".bak", ".old", ".orig", ".dpkg-dist", ".dpkg-old", ".ucf-dist", ".ucf-new", ".ucf-old", ".rpmnew", ".rpmorig", ".rpmsave", ".in"];
+
+// matchFilename gives the lexer for a file by its name among the modules
+// loaded, or null. It takes the name after the last slash, and tries it as
+// it is and without a suffix of a backup such as .orig.
+export function matchFilename(filename) {
+	if (!sorted) files.sort((a, b) => b.priority - a.priority || (a.file < b.file ? -1 : 1));
+	sorted = true;
+	const base = filename === "" ? "." : filename.replace(/\/+$/, "").replace(/^.*\//s, "");
+	if (base === "") return null;
+	const tries = [base, ...PASSED.filter((s) => base.endsWith(s)).map((s) => base.slice(0, -s.length))].map((s) => Array.from(s));
+	for (const list of ["filenames", "aliasFilenames"])
+		for (const f of files)
+			if (f[list].some((g) => tries.some((s) => globMatch(Array.from(g), s)))) return f.lexer;
+	return null;
+}
+
+// globMatch tells whether the pattern g, in the form of Go's filepath.Match,
+// matches all of s, which holds no slash. Both are arrays of characters.
+function globMatch(g, s) {
+	let i = 0, at = 0, star = -1, from = 0;
+	while (i < s.length) {
+		let next = -1;
+		if (g[at] === "*") {
+			star = ++at;
+			from = i;
+			continue;
+		}
+		if (at < g.length) next = globOne(g, at, s[i]);
+		if (next >= 0) {
+			at = next;
+			i++;
+		} else if (star >= 0) {
+			at = star;
+			i = ++from;
+		} else return false;
+	}
+	while (g[at] === "*") at++;
+	return at === g.length;
+}
+
+// globOne gives where the pattern g goes on after its element at at, which
+// is not a star, when that matches the character c, and else -1.
+function globOne(g, at, c) {
+	if (g[at] === "?") return at + 1;
+	if (g[at] !== "[") {
+		if (g[at] === "\\") at++;
+		return g[at] === c ? at + 1 : -1;
+	}
+	const not = g[++at] === "^";
+	if (not) at++;
+	const end = () => {
+		if (g[at] === "\\") at++;
+		return g[at++].codePointAt(0);
+	};
+	const r = c.codePointAt(0);
+	let any = false;
+	do {
+		const lo = end();
+		let hi = lo;
+		if (g[at] === "-") {
+			at++;
+			hi = end();
+		}
+		if (lo <= r && r <= hi) any = true;
+	} while (g[at] !== "]");
+	return any === not ? -1 : at + 1;
 }
 
 // call lexes the text t, at base, as another lexer.
@@ -1050,10 +1128,11 @@ function readAutomaton(d) {
 }
 
 // lexer makes the lexer of a module that reglex wrote and registers it.
-// file is the name of its XML file.
-export function lexer(file, name, aliases, strings, data) {
+// file is the name of its XML file, and globs its patterns of file names and
+// its priority.
+export function lexer(file, name, aliases, globs, strings, data) {
 	const l = new Lexer(name, aliases, strings, data);
-	register(l, file);
+	register(l, file, globs);
 	return l;
 }
 

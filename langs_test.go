@@ -29,11 +29,13 @@ func TestLangNames(t *testing.T) {
 	var written []cEntry
 	ident := map[string]string{}
 	for _, p := range pairs {
-		written = append(written, cEntry{cIdent(p.file), p.file, p.mine.name, p.mine.aliases})
+		written = append(written, cEntry{cIdent(p.file), p.file, p.mine.config})
 		ident[p.mine.name] = cIdent(p.file)
 	}
 	table := map[string]string{}
-	for _, line := range strings.Split(string(writeCRegistry(written)), "\n") {
+	_, rows, _ := strings.Cut(string(writeCRegistry(written)), "rx_names[] = {\n")
+	rows, _, _ = strings.Cut(rows, "\n};")
+	for _, line := range strings.Split(rows, "\n") {
 		if name, id, ok := strings.Cut(line, "\", &"); ok && strings.HasPrefix(name, "\t{\"") {
 			name, err := strconv.Unquote(name[2:] + `"`)
 			if err != nil {
