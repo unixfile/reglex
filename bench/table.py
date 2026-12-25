@@ -151,62 +151,63 @@ def made(r):
 
 def times(r):
     made(r)
-    misses = r.has("new", "on", "c", "misses/kB")
-    head = ["Language", "kB", "chroma, ns/B", "Go", "Go, spans", "C"]
+    if r.has("new", "on", "c", "cycles/B"):
+        speeds(r, "cycles/B", "on", True)
+    speeds(r, "ns/B", "on", not r.has("new", "on", "c", "cycles/B"))
+    if r.has("new", "off", "c", "cycles/B"):
+        print("Without the garbage collector:\n")
+        speeds(r, "cycles/B", "off", False)
+        speeds(r, "ns/B", "off", False, rows=False)
+
+
+def speeds(r, unit, collector, first, rows=True):
+    """The table of a unit and what it comes to over the languages. The
+    first table has the sizes and the branch misses too."""
+    misses = first and r.has("new", collector, "c", "misses/kB")
+    over = {s: r.over(s, unit, collector) for s in SIDES}
+    head = ["Language"] + (["kB"] if first else []) + [f"chroma, {unit}"] + list(SIDES.values())
+    head += [f"chroma over {n}" for s, n in SIDES.items() if s != "spans"]
     if misses:
         head += ["chroma, misses/kB", "Go", "C"]
-    rows = []
-    go, c = r.over("gen"), r.over("c")
+    lines = []
     for x in r.langs():
         ((size, _),) = r.texts[x]
-        row = [x, f"{size / 1000:,.0f}"] + [num(r.median(x, s)) for s in ("chroma", "gen", "spans", "c")]
+        row = [x] + ([f"{size / 1000:,.0f}"] if first else [])
+        row += [num(r.median(x, s, unit, collector=collector)) for s in ("chroma", *SIDES)]
+        row += [f"{over[s][x]:.0f}" for s in SIDES if s != "spans"]
         if misses:
-            row += [num(r.median(x, s, "misses/kB")) for s in ("chroma", "gen", "c")]
-        rows.append(row + [f"{go[x]:.0f}", f"{c[x]:.0f}"])
-    table(head + ["chroma over Go", "chroma over C"], rows)
-    for side, name in SIDES.items():
-        median, least, most = spans_of(r.over(side))
-        print(f"{name}: a median {median:.1f} times faster than chroma, from {least} to {most}")
-    print(f"Go, spans over Go: a median {statistics.median(r.median(x, 'spans') / r.median(x, 'gen') for x in r.langs()):.2f} of the time")
-    print("Median spread of a time's rounds: " + ", ".join(
-        f"{100 * r.spread(s):.1f}% for {n}" for s, n in {"chroma": "chroma", **SIDES}.items()) + "\n")
-    if r.has("new", "off", "c", "cycles/B"):
-        collector(r)
-
-
-def collector(r):
-    unit = "cycles/B"
-    go, c = r.over("gen", unit, "off"), r.over("c", unit, "off")
-    rows = []
-    for x in r.langs():
-        rows.append([x] + [num(r.median(x, s, unit, collector=g)) for g in ("on", "off") for s in ("chroma", "gen", "c")]
-                    + [f"{go[x]:.0f}", f"{c[x]:.0f}"])
-    table(["Language", "chroma, cycles/B", "Go", "C", "chroma, no collector", "Go", "C", "chroma over Go", "chroma over C"], rows)
-    mid = statistics.median
-    for g in ("on", "off"):
-        print(f"Collector {g}: a median " + ", ".join(
-            f"{mid(r.over(s, unit, g).values()):.1f} times fewer cycles than chroma for {n}" for s, n in SIDES.items()))
-        print(f"Collector {g}: a median " + ", ".join(
-            f"{mid(r.median(x, s, unit, collector=g) for x in r.langs()):.1f} cycles/B and "
-            f"{num(mid(r.median(x, s, collector=g) for x in r.langs()))} ns/B for {n}"
-            for s, n in {"chroma": "chroma", **SIDES}.items()))
-        print(f"Collector {g}: median spread of the cycles " + ", ".join(
-            f"{100 * r.spread(s, unit, collector=g):.1f}% for {n}" for s, n in {"chroma": "chroma", **SIDES}.items()))
-    print()
+            row += [num(r.median(x, s, "misses/kB", collector=collector)) for s in ("chroma", "gen", "c")]
+        lines.append(row)
+    if rows:
+        table(head, lines)
+    what = "times fewer cycles than" if unit == "cycles/B" else "times faster than"
+    for s, name in SIDES.items():
+        median, least, most = spans_of(over[s])
+        mid = statistics.median(r.median(x, s, unit, collector=collector) for x in r.langs())
+        print(f"{name}: a median {median:.1f} {what} chroma, from {least} to {most}; {num(mid)} {unit} at the median")
+    print(f"Go, spans over Go: a median {statistics.median(r.median(x, 'spans', unit, collector=collector) / r.median(x, 'gen', unit, collector=collector) for x in r.langs()):.2f}")
+    print("Median spread of the rounds: " + ", ".join(
+        f"{100 * r.spread(s, unit, collector=collector):.1f}% for {n}" for s, n in {"chroma": "chroma", **SIDES}.items()) + "\n")
 
 
 def steps(r):
-    """The time of the new build over the base's."""
+    """The new build over the base: its cycles where they were counted, and
+    its wall time."""
     made(r)
     sides = [s for s in SIDES if r.has("base", "on", s)]
-    over = {s: {x: r.median(x, s) / r.median(x, s, build="base") for x in r.langs()} for s in sides}
-    table(["Language"] + [SIDES[s] for s in sides], [[x] + [f"{over[s][x]:.3f}" for s in sides] for x in r.langs()])
+    counted = all(r.has(b, "on", s, "cycles/B") for b in ("new", "base") for s in sides)
+    units = {"cycles/B": "cycles"} if counted else {}
+    units["ns/B"] = "wall time"
+    over = {(u, s): {x: r.median(x, s, u) / r.median(x, s, u, build="base") for x in r.langs()} for u in units for s in sides}
+    table(["Language"] + [f"{SIDES[s]}, {n}" for n in units.values() for s in sides],
+          [[x] + [f"{over[u, s][x]:.3f}" for u in units for s in sides] for x in r.langs()])
     print(f"{r.fields['commit'][:7]} over {r.fields['base'][:7]}:")
-    for s in sides:
-        v = over[s]
-        least, most = min(v, key=v.get), max(v, key=v.get)
-        print(f"{SIDES[s]}: a median {statistics.median(v.values()):.3f} of the time, from {v[least]:.3f} for {least} "
-              f"to {v[most]:.3f} for {most}, median spread {100 * r.spread(s):.1f}%")
+    for u, n in units.items():
+        for s in sides:
+            v = over[u, s]
+            least, most = min(v, key=v.get), max(v, key=v.get)
+            print(f"{SIDES[s]}: a median {statistics.median(v.values()):.3f} of the {n}, from {v[least]:.3f} for {least} "
+                  f"to {v[most]:.3f} for {most}, median spread {100 * r.spread(s, u):.1f}%")
 
 
 def checks(r):

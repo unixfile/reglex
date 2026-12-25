@@ -4,7 +4,7 @@ reglex makes fast lexers for syntax highlighting, in Go, C or JavaScript, for 32
 
 The languages come from [chroma](https://github.com/alecthomas/chroma), a syntax highlighter written in Go and used by eg the site generator Hugo. chroma describes most of its languages in XML files, many of them converted from the Python highlighter [Pygments](https://pygments.org), as rules made of regular expressions, and runs those through a regex engine each time it lexes a text. reglex reads the same files once and writes each language as code of its own.
 
-The code gives the same tokens in far less time. Over 25 common languages the generated Go is a median 39 times faster than chroma v3.1.1 and the C 125 times, as [doc/bench.md](doc/bench.md) shows. A program in another language can call the C, and the JavaScript colours code in a browser.
+The code gives the same tokens for far less work. Over 25 common languages the generated Go takes a median 23 times fewer CPU cycles than chroma v3.1.1 and the C 164, as [doc/bench.md](doc/bench.md) shows. A program in another language can call the C, and the JavaScript colours code in a browser.
 
 The tokens are chroma's, except that empty ones are left out and a run of one-character tokens of one type comes as one. All 320 XML files translate, and no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. Three languages that chroma writes in Go are missing: Haxe, HTTP and Raku. [doc/departures.md](doc/departures.md) lists every difference from chroma.
 

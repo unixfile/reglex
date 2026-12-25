@@ -12,8 +12,8 @@ Usage:
   compare.sh -V | --version
 
 Times the commits OLD and NEW of reglex in turns with bench/run.sh, which
-describes the options, CORPUS and OUT, and prints the time of NEW over that
-of OLD per language. An OLD from before BenchmarkCorpus has its generated
+describes the options, CORPUS and OUT, and prints the cycles and the time of
+NEW over those of OLD per language. An OLD from before BenchmarkCorpus has its generated
 Go timed alone.
 
 Options:

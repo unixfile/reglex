@@ -180,6 +180,22 @@ func TestBenchTable(t *testing.T) {
 	}
 }
 
+// TestCompareLeadsWithCycles checks that a step between two commits is shown
+// by its cycles, and by its time alone where they were not counted.
+func TestCompareLeadsWithCycles(t *testing.T) {
+	round := benchRecord[strings.Index(benchRecord, "BenchmarkCorpus"):strings.Index(benchRecord, "seconds:")]
+	r := strings.Replace(benchRecord, "rounds: 1\n", "rounds: 1\nbase: abcdef0123\n", 1)
+	r = strings.Replace(r, "seconds:", "build: base\n"+strings.ReplaceAll(round, "10.0 cycles/B", "20.0 cycles/B")+"seconds:", 1)
+	out, code := tablePy(t, r)
+	if cycles, wall := strings.Index(out, "C: a median 0.500 of the cycles"), strings.Index(out, "C: a median 1.000 of the wall time"); code != 0 || cycles < 0 || wall < cycles {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+	out, code = tablePy(t, strings.NewReplacer("10.0 cycles/B", "", "20.0 cycles/B", "").Replace(r))
+	if code != 0 || strings.Contains(out, "cycles") || !strings.Contains(out, "C: a median 1.000 of the wall time") {
+		t.Errorf("without cycles: exit %d\n%s", code, out)
+	}
+}
+
 // TestDocTables checks that the docs show the tables bench/table.py makes
 // of the recorded results.
 func TestDocTables(t *testing.T) {
