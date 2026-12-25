@@ -135,12 +135,12 @@ main() {
 	left=$wait
 	corpus=$(absolute "$1")
 	out=$(absolute "$2")
-	rev=$(commit "$rev")
-	short=$(printf '%.7s' "$rev")
-	asked="$rev $corpus${all:+ --all-langs}"
 	if [ -e "$out" ] && [ ! -e "$out/asked" ]; then
 		error 17 "$2 exists"
 	fi
+	rev=$(commit "$rev")
+	short=$(printf '%.7s' "$rev")
+	asked="$rev $corpus${all:+ --all-langs}"
 	mkdir -p -- "$out"
 	exec 9>"$out/lock"
 	flock -n 9 || error 114 "a run still works in $out"

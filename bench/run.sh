@@ -193,6 +193,7 @@ main() {
 	if [ -z "$resume" ] && [ -e "$out" ]; then
 		error 17 "$2 exists"
 	fi
+	[ -z "$resume" ] || require_stopped "$out"
 	rev=$(commit "$rev")
 	[ -z "$base" ] || base=$(commit "$base")
 	[ -n "$names" ] || names=$(printf '%s\n' "$langs" | tr ' ' '\n')

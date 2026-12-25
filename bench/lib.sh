@@ -94,11 +94,16 @@ module() {
 	awk -v m="$2" '$1 == m { print $2 }' "$1/go.mod"
 }
 
+# require_stopped OUT: fail unless OUT holds a run that stopped after its
+# build.
+require_stopped() {
+	[ -e "$1/build/ready" ] || error 2 "no stopped run in $1"
+}
+
 # go_on REV COMMAND: check that the run in the record's directory stopped
 # and was COMMAND on the commit REV, and take its start from the record.
 go_on() {
 	local rev="$1" command="$2" old=''
-	[ -e "${record%/*}/build/ready" ] || error 2 "no stopped run in ${record%/*}"
 	old=$(sed -n 's/^result: //p' "$record")
 	[ -z "$old" ] || error 2 "the run in ${record%/*} ended: $old"
 	old=$(sed -n 's/^command: //p' "$record")
