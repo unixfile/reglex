@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -117,14 +118,33 @@ func TestCompareSum(t *testing.T) {
 // corpusBytes gives the texts of files that hold at least the given number
 // of bytes, or all there are, and their size.
 func corpusBytes(t testing.TB, dir string, files []corpusFile, least int) (texts []sample, size int) {
-	texts, _ = corpusTexts(t, dir, files, func(s []sample) bool {
-		size = 0
+	sizeOf := func(s []sample) (n int) {
 		for _, x := range s {
-			size += len(x.text)
+			n += len(x.text)
 		}
-		return size >= least
-	})
-	return texts, size
+		return n
+	}
+	texts, _ = corpusTexts(t, dir, files, func(s []sample) bool { return sizeOf(s) >= least })
+	return texts, sizeOf(texts)
+}
+
+// TestCorpusBytes checks that the size takes in the last file, whether the
+// files run out or are enough.
+func TestCorpusBytes(t *testing.T) {
+	dir := t.TempDir()
+	var files []corpusFile
+	for _, text := range []string{"one", "three", "seven77"} {
+		path := filepath.Join(dir, text)
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, corpusFile{path: path})
+	}
+	for _, c := range []struct{ least, texts, size int }{{1, 1, 3}, {4, 2, 8}, {15, 3, 15}, {100, 3, 15}} {
+		if texts, size := corpusBytes(t, dir, files, c.least); len(texts) != c.texts || size != c.size {
+			t.Errorf("at least %d: %d texts of %d bytes, want %d of %d", c.least, len(texts), size, c.texts, c.size)
+		}
+	}
 }
 
 // TestCorpusSums checks the files in REGLEX_CORPUS that BenchmarkCorpus and

@@ -75,8 +75,10 @@ exit "${code:-0}"
 `
 
 // fakeTable stands in for table.py: it exits with the code in $FAKE/table
-// when it compares.
+// when it compares, and makes no tables when $FAKE/broken exists.
 const fakeTable = `import os, sys
+if os.path.exists(os.environ["FAKE"] + "/broken") and len(sys.argv) == 1:
+    sys.exit(22)
 print("a table")
 f = os.environ["FAKE"] + "/table"
 sys.exit(int(open(f).read()) if len(sys.argv) > 1 and os.path.exists(f) else 0)
@@ -215,6 +217,9 @@ func TestAll(t *testing.T) {
 		}},
 		{"another speed", map[string]string{"table": "34"}, []call{{"", 34, "the speed: differs", []string{check, bench}}}},
 		{"no comparison", map[string]string{"table": "22"}, []call{{"", 34, "not comparable", []string{check, bench}}}},
+		{"no tables", map[string]string{"broken": ""}, []call{
+			{"--all-langs", 0, "counts: same, the speed: same", []string{check, bench, langs}},
+		}},
 		{"every language", nil, []call{{"--all-langs", 0, "", []string{check, bench, langs}}}},
 		{"failed checks", map[string]string{"check.sh": "5"}, []call{
 			{"", 5, "the checks: failed: x", []string{check}},

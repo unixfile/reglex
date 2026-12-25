@@ -71,15 +71,20 @@ part() {
 	done
 }
 
+# tables NAME TITLE: add the tables of OUT/NAME to the report, or why there
+# are none.
+tables() {
+	printf '# %s\n\n' "$2" >>"$out/report.part"
+	python3 -I "$bench/table.py" <"$out/$1/record.txt" >>"$out/report.part" 2>&1 || errmsg 5 "no tables of $out/$1, see the report"
+	printf '\n' >>"$out/report.part"
+}
+
 # compare NAME FILE: add the tables of OUT/NAME to the report, and how it
 # compares with FILE of bench/results. It prints that in a few words.
 compare() {
 	local name="$1" file="$bench/results/$2" status=0
-	{
-		printf '# %s\n\n' "$name"
-		python3 -I "$bench/table.py" <"$out/$name/record.txt"
-	} >>"$out/report.part"
-	printf '\n# %s against the published record\n\n' "$name" >>"$out/report.part"
+	tables "$name" "$name"
+	printf '# %s against the published record\n\n' "$name" >>"$out/report.part"
 	python3 -I "$bench/table.py" --against="$file" <"$out/$name/record.txt" >>"$out/report.part" 2>&1 || status=$?
 	printf '\n' >>"$out/report.part"
 	case $status in
@@ -160,10 +165,7 @@ main() {
 	checks=$(compare checks checks.txt)
 	speed=$(compare bench bench.txt)
 	if [ -n "$all" ]; then
-		{
-			printf '# every language, one round, not judged\n\n'
-			python3 -I "$bench/table.py" <"$out/langs/record.txt"
-		} >>"$out/report.part"
+		tables langs 'every language, one round, not judged'
 	fi
 	mv -- "$out/report.part" "$out/report.txt"
 	[ "$checks $speed" = 'same same' ] || code=34
