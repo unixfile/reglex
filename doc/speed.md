@@ -508,9 +508,51 @@ Building with gcc's profile feedback took 0.937, from 0.894 for HTML to 0.972 fo
 Three more trials of 2026-12-22 were timed on the C on top of the steps up to 0672754:
 
 - A match that pushes a fixed state or pops one jumped straight into the next state's automaton, without a return to the loop. It took 1.008 of the time, from 0.989 for JSON to 1.150 for XML, where the branch misses doubled.
-- Positions of 64 bits, which save a sign extension at each character, took 1.020, from 0.991 to 1.060 for Python, with 1.013 times the instructions.
+- Positions of 64 bits, which save a sign extension at each character, took 1.020, from 0.991 to 1.060 for Python, with 1.013 times the instructions. On the code of 2026-12-25 they gain, see [below](#positions-of-64-bits).
 - A test for a space before the `switch` of a state that begins a match, on the guess that a space is common there, took 0.993, from 0.959 for Lua to 1.034 for HTML. That was in nine rounds with a median spread of 1.2%. The branch misses stayed the same.
 
 In another trial of that day, the C moved on with `pos += pos < n`, which stays in place at the end of the text. Every state settles there, so a plain `pos++` gives the same. It saved 0.9% of the instructions and took 1.009 times the time, from 0.976 to 1.047 for MySQL, at a spread of 0.9%.
 
 In a trial of 2026-12-23 on the way to 2404862, a scan over a run of characters that tests four at once and finds the end among them without a branch took 1.182 of the time, from 1.078 for Markdown to 1.412 for XML, though 12% fewer branches were mispredicted. What follows the scan waits for its result, where the CPU else goes on with a guess that is mostly right.
+
+## The C in rounds, 2026-12-25
+
+Each change of this section was tried alone against the code before it, on eight of the 25 languages: Go, JSON, TypeScript, C++, Markdown, TOML, CSS and Python. It was kept if their median fell by 1% or more and none rose by over 2%, or if it rescued a language outside the 25. What was kept was then compared with chroma by `bench/check.sh` and timed on all 25.
+
+### Positions of 64 bits
+
+The automata written as C held positions in `int32_t` and indexed the text with them, so the compiler extended the sign at many reads. e7ba27d holds them in `int64_t` inside an automaton and in the scan over a run. Tokens and the interface keep their 32 bits.
+
+`bench/compare.sh` timed this against 49e36a6 on the 25 languages in four rounds, with gcc 14.2 on a Core Ultra 5 125H. The C took a median 0.988 of the time, from 0.931 for Python to 1.016 for Docker, and 0.990 of the cycles. The median spread of a language's rounds was 2.5%. Only Python, YAML with 0.949 and Bash with 0.959 gained clearly more than that. The eight languages took 0.982 of the time.
+
+Nine languages outside the 25 gained less, a median 0.997 of the time: Astro, Elixir, GDScript, Haskell, Julia, Perl, Racket, SCSS and Swift. Swift took 0.945 and GDScript the most, 1.023.
+
+A trial of 2026-12-22 on 0672754 had found the same change slower, 1.020. Since then the automata add tokens, note groups and scan runs themselves. That may be why it gains now; it was not looked into.
+
+### Word lists before a loop or a choice
+
+A rule of more than 2,000 instructions has its word lists written as tries, see [above](#word-lists). The search for a list gave up where a loop or a choice follows the words, since the split that starts it counted as a part of the list. OpenEdge ABL's rule of reserved words ends in `\s*($|(?=[^\w\-]))`, so its 34,508 instructions ran one by one.
+
+In b7bc0f1 the search tries again where that fails, and ends the list where the jumps of its words meet. This makes tries of lists in ArangoDB AQL, COBOL, Janet, LilyPond and OpenEdge ABL. The code of the other 315 lexers in C stays the same, that of the 25 languages among them.
+
+`bench/compare.sh` timed this against e7ba27d in four rounds, with a median spread of 1.6% for the C and 1.2% for Go. The corpus has no files in ArangoDB AQL.
+
+| Language | C | Go | Go, spans |
+|---|---|---|---|
+| OpenEdge ABL | 0.019 | 0.024 | 0.021 |
+| LilyPond | 0.730 | 0.769 | 0.752 |
+| Janet | 1.004 | 0.987 | 0.983 |
+| COBOL | 1.009 | 0.969 | 0.991 |
+
+OpenEdge ABL went from 2,749 cycles a byte to 51 in the C, on the 51 kB the corpus has of it. LilyPond has 19 kB there. The change gains nothing on the 25 languages and was kept for these two.
+
+### Tried and not kept in these rounds
+
+A rule is passed over where the next character cannot start it. The search for the characters that can start it stops after 256 instructions, so a rule with a long word list is always tried. In trials of 2026-12-25 on 49e36a6 with the two changes above, that search went through whole rules of any length and through atomic groups. The table has the cycles over those of the C with 64-bit positions alone.
+
+| Attempt, the C's cycles | Median of the eight | Least | Most | OpenEdge ABL |
+|---|---|---|---|---|
+| The word lists alone | 0.999 | 0.997 TOML | 1.001 CSS | 0.018 |
+| With the characters of whole rules | 0.998 | 0.992 Python | 1.009 Go | 0.016 |
+
+The same search at each split of a rule, timed against 49e36a6 with the word lists but not the 64 bits, took 0.997 at the median and 1.019 for Go, with 1.036 of Go's instructions. Neither form gains 1%, and OpenEdge ABL has most of its gain from the lists, so both were dropped.

@@ -51,7 +51,9 @@ Three things make the code shorter or faster without changing what it matches:
 
 Each state also gets an automaton, described in [design.md](design.md), written as tables of numbers. An automaton of at most 6,000 states is also written as one Go function, with a label for each state that reads on and a `switch` on the class of the next character that goes to the next state's label; the loop runs that function in place of the tables. All 2,084 automata are written so; at 2,500 states, 2,042 were.
 
-A rule of more than 2,000 instructions is written as its instructions, which `rt` runs as the VM does. Go's compiler took 63 s and 13 GB for Racket's largest rule, 34,514 instructions written as code. 54 rules are past the bound, nearly all long lists of words, eg keywords and built-in names.
+A rule of more than 2,000 instructions is too large to write as it is. Go's compiler took 63 s and 13 GB for Racket's largest rule, 34,514 instructions written as code. 55 rules are past the bound, nearly all long lists of words, eg keywords and built-in names.
+
+The word lists of such a rule become tries. A list may be followed by a loop or a choice, eg `\s*` or `(?:$|\s)`. If at most 2,000 instructions are left, the rule is written as code. Otherwise it is written as its instructions, which `rt` runs as the VM does. That holds for three rules, one each in ABAP, Gnuplot and Racket.
 
 ## Size and build time
 
