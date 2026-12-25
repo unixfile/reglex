@@ -144,6 +144,10 @@ func parseCodeStates(v string) (int, error) {
 	return n, nil
 }
 
+// pushed is no in a release built with --force from a commit that origin
+// lacks; release.sh sets it.
+var pushed string
+
 // versionText gives where and from which commit reglex was built, in
 // keyval.
 func versionText() string {
@@ -161,7 +165,11 @@ func versionText() string {
 			}
 		}
 	}
-	return "url=" + url + "\nrev=" + rev + "\nversion=" + version + "\n"
+	text := "url=" + url + "\nrev=" + rev + "\nversion=" + version + "\n"
+	if pushed != "" {
+		text += "pushed=" + pushed + "\n"
+	}
+	return text
 }
 
 func fatal(code syscall.Errno, format string, a ...any) {

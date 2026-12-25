@@ -10,18 +10,19 @@ import (
 	"testing"
 )
 
-// TestBenchUsageIsDocopt checks the help of the scripts in bench as
-// TestUsageIsDocopt does reglex's.
+// TestBenchUsageIsDocopt checks the help of the scripts in bench and of
+// release.sh as TestUsageIsDocopt does reglex's.
 func TestBenchUsageIsDocopt(t *testing.T) {
 	uv, err := exec.LookPath("uv")
 	if err != nil {
 		t.Skip("uv is not installed")
 	}
 	for script, lines := range map[string]string{
-		"run.sh":     "corpus out\n--rounds=1 --lang=C --lang=C++ --collector-off -- corpus out\n--rev HEAD --base=a --busy=5 --cpus=0-7 corpus out\n-h\n-V\n",
-		"compare.sh": "old new corpus out\n--rounds 1 --lang=C --collector-off old new corpus out\n-h\n-V\n",
-		"check.sh":   "corpus out\n--rev=HEAD -- corpus out\n-h\n-V\n",
-		"table.py":   "\n--against=old\n-h\n-V\n",
+		"run.sh":        "corpus out\n--rounds=1 --lang=C --lang=C++ --collector-off -- corpus out\n--rev HEAD --base=a --busy=5 --cpus=0-7 corpus out\n-h\n-V\n",
+		"compare.sh":    "old new corpus out\n--rounds 1 --lang=C --collector-off old new corpus out\n-h\n-V\n",
+		"check.sh":      "corpus out\n--rev=HEAD -- corpus out\n-h\n-V\n",
+		"table.py":      "\n--against=old\n-h\n-V\n",
+		"../release.sh": "\n-f\n--force linux/amd64 linux/arm64\n-h\n-V\n",
 	} {
 		help, err := exec.Command("bench/"+script, "-h").Output()
 		if err != nil {
