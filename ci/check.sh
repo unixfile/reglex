@@ -33,12 +33,6 @@ write_c() {
 	CC=$1 REGLEX_LANGS=$langs REGLEX_C=$PWD/clexers go test -count=1 -run '^TestWriteC$' .
 }
 
-write_js() {
-	local xml=''
-	xml=$(go list -m -f '{{.Dir}}' github.com/alecthomas/chroma/v3)/lexers/embedded
-	./reglex js jslexers "$xml"/*.xml
-}
-
 step format formatted
 step vet go vet . ./rt
 step build go build -o reglex .
@@ -47,5 +41,5 @@ for cc in gcc clang; do
 	step "write C, $cc" write_c "$cc"
 	step "check C, $cc" env CC="$cc" REGLEX_LANGS="$langs" go test -tags c -count=1 -run '^TestSamples$' .
 done
-step 'write JavaScript' write_js
+step 'write JavaScript' ./reglex js --all jslexers
 step 'check JavaScript' go test -tags node -count=1 -run '^(TestSamples|TestJS.*)$' .

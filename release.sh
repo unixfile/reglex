@@ -1,5 +1,5 @@
 #!/bin/sh
-# release.sh: pack reglex and chroma's XML files into a tarball per platform.
+# release.sh: pack reglex into a tarball per platform.
 # doc/release.md describes it.
 set -eu
 
@@ -18,9 +18,9 @@ Usage:
 
 Writes release/reglex-VERSION-OS-ARCH.tar.gz for each PLATFORM, eg
 linux/amd64, by default Linux, macOS and Windows, each on amd64 and arm64.
-A tarball holds reglex, chroma's lexers and themes as XML, and the licenses
-of reglex, chroma, Pygments, regexp2 and Go. It refuses a tree with uncommitted
-changes and a commit that origin lacks.
+A tarball holds reglex and the licenses of reglex, chroma, Pygments, regexp2
+and Go. It refuses a tree with uncommitted changes and a commit that origin
+lacks.
 
 Options:
   -f --force    Build all the same, and mark the version -dirty or add
@@ -60,7 +60,7 @@ pack() {
 	name=reglex-$version-$os-$arch.tar
 	stage=$tmp/$os-$arch
 	[ "$os" != windows ] || exe=.exe
-	mkdir -p -- "$stage/reglex/lexers" "$stage/reglex/styles" "$stage/reglex/licenses"
+	mkdir -p -- "$stage/reglex/licenses"
 	(cd -- "$source" && CGO_ENABLED=0 GOOS=$os GOARCH=$arch \
 		go build -trimpath -buildvcs=true -ldflags="$flags" -o "$stage/reglex/reglex$exe" .) ||
 		error 5 "reglex does not build for $platform"
@@ -73,8 +73,6 @@ pack() {
 	cp -- "$regex/LICENSE" "$stage/reglex/licenses/regexp2"
 	cp -- "$regex/ATTRIB" "$stage/reglex/licenses/regexp2-attrib"
 	cp -- "$goroot/LICENSE" "$stage/reglex/licenses/go"
-	cp -- "$module"/lexers/embedded/*.xml "$stage/reglex/lexers/"
-	cp -- "$module"/styles/*.xml "$stage/reglex/styles/"
 	tar --sort=name --mtime="@$(git log -1 --format=%ct)" --owner=0 --group=0 --numeric-owner \
 		--mode='u=rwX,go=rX' -C "$stage" -cf "release/$name.part" reglex
 	gzip -9n <"release/$name.part" >"release/$name.gz.part"

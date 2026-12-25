@@ -1,10 +1,15 @@
 # Lexers as Go
 
-`reglex go OUT FILE...` writes each XML file `NAME.xml` as a Go package, `OUT/NAME/lexer.go`, where `NAME` is made a plain name, eg `c_` for `c#.xml`. The package's own name is `lexer`, so import it as `_`. It registers an `rt.Lexer` under the lexer's name, and `rt.Registered` gives it back. `rt` is this module's runtime package: chroma's loop of states, its delegation and emitters, and the state a matcher works in. An `rt.Lexer` is a `chroma.Lexer`, so it takes chroma's options, styles and formatters. `LICENSE.reglex` in `OUT` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
+`reglex go OUT NAME...` writes each lexer as a Go package, `OUT/NAME/lexer.go`, where `NAME` is made a plain name, eg `c_` for `c#`. The package's own name is `lexer`, so import it as `_`. It registers an `rt.Lexer` under the lexer's name, and `rt.Registered` gives it back. `rt` is this module's runtime package: chroma's loop of states, its delegation and emitters, and the state a matcher works in. An `rt.Lexer` is a `chroma.Lexer`, so it takes chroma's options, styles and formatters. `LICENSE.reglex` in `OUT` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
 
-With `json.xml` written to `lexers` in the module `example.com/hl`, this program colours JSON from stdin:
+This makes a module with a program that colours JSON from stdin:
 
-```go
+```sh
+mkdir hl && cd hl
+go mod init example.com/hl
+reglex go lexers json
+
+cat >main.go <<'EOF'
 package main
 
 import (
@@ -29,6 +34,10 @@ func main() {
 	}
 	formatters.Get("terminal256").Format(os.Stdout, styles.Get("monokai"), tokens)
 }
+EOF
+
+go mod tidy
+echo '{"a": 1}' | go run .
 ```
 
 ## Calling
@@ -48,7 +57,7 @@ A span is three 32-bit numbers: the type, and where the token starts and ends in
 
 ## More than one lexer
 
-Each lexer has a package of its own, since the generated files share names such as `_r0`. The lexers that one calls by a fixed name are written with it, from the XML files beside it, and the program must import their packages too.
+Each lexer has a package of its own, since the generated files share names such as `_r0`. The lexers that one calls by a fixed name are written with it, and the program must import their packages too.
 
 A lexer that calls others, eg HTML for CSS and JavaScript, needs to be told where they are. Without that it panics at the first call with "no such lexer". This gives it the generated lexers the program holds, and chroma's own for the rest:
 

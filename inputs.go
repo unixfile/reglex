@@ -16,20 +16,27 @@ import (
 type inputs struct {
 	lexers []string // with those they call
 	themes []string
-	index  *langIndex // of the lexers and the XML files beside them
+	index  *langIndex // of the lexers, the XML files beside them and chroma's
 	imp    importer
 }
 
-// readInputs sorts files into lexers and themes by their root element. It
-// adds the lexers that those named delegate to or call by a fixed name,
-// from the XML files beside them. A file it cannot sort is trouble, which
-// it reports with its errno.
-func readInputs(files []string) (*inputs, syscall.Errno) {
+// readInputs finds what the arguments name, as findInput does, and sorts it
+// into lexers and themes by the root element. With all it adds every lexer
+// of chroma's, but for one that a file named has the name of. It adds the
+// lexers that those delegate to or call by a fixed name, from the XML files
+// beside them, or else chroma's. An argument it cannot place is trouble,
+// which it reports with its errno.
+func readInputs(names []string, all bool) (*inputs, syscall.Errno) {
 	in := &inputs{}
 	var code syscall.Errno
 	seen := map[string]bool{}
-	for _, f := range files {
-		f = filepath.Clean(f)
+	for _, name := range names {
+		f, trouble := findInput(name)
+		if trouble != "" {
+			report(syscall.ENOENT, "%s", trouble)
+			code = syscall.ENOENT
+			continue
+		}
 		if seen[f] {
 			continue
 		}
@@ -49,24 +56,44 @@ func readInputs(files []string) (*inputs, syscall.Errno) {
 			code = syscall.EINVAL
 		}
 	}
-	if code != 0 || len(in.lexers) == 0 {
+	if code != 0 || len(in.lexers) == 0 && !all {
 		return in, code
 	}
-	all, err := withSiblings(in.lexers)
+	// chroma's lexers, but for those that a file on disk replaces.
+	var chromas []string
+	replaced := map[string]bool{}
+	for _, f := range in.lexers {
+		if !isBuiltin(f) {
+			replaced[filepath.Base(f)] = true
+		}
+	}
+	for _, f := range builtins("lexers") {
+		if replaced[filepath.Base(f)] {
+			continue
+		}
+		chromas = append(chromas, f)
+		if all && !seen[f] {
+			in.lexers = append(in.lexers, f)
+		}
+	}
+	beside, err := withSiblings(in.lexers)
 	if err == nil {
-		in.index, err = indexLangs(all)
+		in.index, err = indexLangs(beside)
+	}
+	if err == nil {
+		in.index.next, err = indexLangs(chromas)
 	}
 	if err != nil {
 		report(errnoOf(err), "%v", err)
 		return in, errnoOf(err)
 	}
-	in.imp = fileImporter(func() ([]string, error) { return all, nil })
+	in.imp = fileImporter(func() ([]string, error) { return append(chromas, beside...), nil })
 	named := in.lexers
 	in.lexers = withCalls(named, in.index, in.imp)
 	if added := in.lexers[len(named):]; len(added) > 0 {
 		var names []string
 		for _, f := range added {
-			names = append(names, filepath.Base(f))
+			names = append(names, baseName(f))
 		}
 		fmt.Fprintf(os.Stderr, "also written, since the lexers named call them: %s\n", strings.Join(names, ", "))
 	}
@@ -76,7 +103,7 @@ func readInputs(files []string) (*inputs, syscall.Errno) {
 // rootElement gives the name of the root element of an XML file, or "".
 // Its error is one of reading the file.
 func rootElement(file string) (string, error) {
-	r, err := os.Open(file)
+	r, err := openInput(file)
 	if err != nil {
 		return "", err
 	}
@@ -97,7 +124,7 @@ func rootElement(file string) (string, error) {
 	}
 }
 
-// withSiblings gives files and the XML files beside them, for indexLangs,
+// withSiblings gives the files on disk and the XML files beside them, for indexLangs,
 // where a later file wins a name: the directory of the first file comes
 // last. A file of the name of one of files is left out, so that a lexer
 // named wins over another directory's.
@@ -106,12 +133,15 @@ func withSiblings(files []string) ([]string, error) {
 	byDir := map[string][]string{}
 	taken := map[string]bool{}
 	for _, f := range files {
+		taken[filepath.Base(f)] = true
+		if isBuiltin(f) {
+			continue
+		}
 		d := filepath.Dir(f)
 		if _, ok := byDir[d]; !ok {
 			dirs = append(dirs, d)
 		}
 		byDir[d] = append(byDir[d], f)
-		taken[filepath.Base(f)] = true
 	}
 	slices.Reverse(dirs)
 	var out []string

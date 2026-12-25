@@ -4,24 +4,29 @@
 
 ## Writing
 
-```
-reglex c OUT DIR/*.xml
+```sh
+reglex c --all OUT
 cc -std=c11 -O3 -c OUT/*.c
 ```
 
-`reglex c` writes each XML file as `OUT/NAME.c`, where `NAME.xml` is the file and `NAME` is made a C name, eg `c_.c` for `c#.xml`. Beside them it writes `tables.c`, the token types and Unicode tables the runtime takes from the Go and chroma that reglex was built with, and `all.c`, the list of the lexers written, with the names, aliases and patterns of file names that `rx_find_lexer` and `rx_match_filename` search. It copies the runtime, `reglex.h` and `rt.c`, so `OUT` builds with a C compiler and nothing of reglex. reglex does not compile: the compiler, its flags and the target, eg wasm, are the caller's. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
+`reglex c` writes each lexer as `OUT/NAME.c`, where `NAME` is made a C name, eg `c_.c` for `c#`. Beside them it writes `tables.c`, the token types and Unicode tables the runtime takes from the Go and chroma that reglex was built with, and `all.c`, the list of the lexers written, with the names, aliases and patterns of file names that `rx_find_lexer` and `rx_match_filename` search. It copies the runtime, `reglex.h` and `rt.c`, so `OUT` builds with a C compiler and nothing of reglex. reglex does not compile: the compiler, its flags and the target, eg wasm, are the caller's. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
 
 `--code-states=N` writes the automata of at most N states as C code, and the larger ones as rows of cells, which the runtime's loop follows. It trades build time for speed: `max` writes all as code, and the default is 1,250. 0 writes none as code and all as tables, which take half the room of rows and more time. All three forms note where the groups of a rule lie, so a rule needs its matcher in none of them. Where an automaton under the cap would have to leave rules to their matchers, reglex writes the larger one that follows them as rows. TestWriteC takes the same values in `REGLEX_CODE_STATES`.
 
-The lexers that a file's lexer delegates to or calls by a fixed name are written too, and theirs, eg CSS, HTML, JavaScript and Ruby for `erb.xml`. reglex takes them from the XML files beside it and names them on stderr. Where files come from two directories, a file on the command line wins over one of its name elsewhere, and then the directory named first wins. A call to a name no XML file has is reported on stderr, for the host to answer. A name that comes from the text, eg of a code block in Markdown, cannot be known: give the files of the lexers such texts need, or the block is lexed as chroma lexes one of an unknown language.
+The lexers that one delegates to or calls by a fixed name are written too, and theirs, eg CSS, HTML, JavaScript and Ruby for ERB. reglex names them on stderr. A call to a name that no lexer has is reported there too, for the host to answer. A name that comes from the text, eg of a code block in Markdown, cannot be known: name the lexers such texts need, or the block is lexed as chroma lexes one of an unknown language.
 
-A file that is missing, or is neither a lexer nor a theme, keeps everything from being written. A lexer that does not translate is reported and the rest are written. So is a file whose C name another file or the runtime already has, eg `rt.xml`; the first in order is written. All 320 take 13 s.
+A lexer of your own is an XML file in chroma's form, eg `mine.xml`. The lexers it calls come from the XML files beside it, or else from chroma's. Where files come from two directories, a file on the command line wins over one of its name elsewhere, and then the directory named first wins. With `--all`, a file takes the place of chroma's lexer of its name, so `reglex c --all OUT json.xml` writes chroma's lexers with a JSON of your own.
+
+A name that chroma lacks, or a file that is missing or is neither a lexer nor a theme, keeps everything from being written. A lexer that does not translate is reported and the rest are written. So is a file whose C name another file or the runtime already has, eg `rt.xml`; the first in order is written. All 320 take 13 s.
 
 ## Calling
 
-With JSON written to `out`, this `main.c` prints each token of an ASCII text on stdin with its type:
+This prints each token of an ASCII text with its type:
 
-```c
+```sh
+reglex c out json
+
+cat >main.c <<'EOF'
 #include <stdio.h>
 #include "reglex.h"
 
@@ -45,11 +50,10 @@ int main(void) {
 	}
 	rx_run_free(&r);
 }
-```
+EOF
 
-```
-reglex c out DIR/json.xml
 cc -std=c11 -O2 -Iout main.c out/*.c
+echo '{"a": 1}' | ./a.out
 ```
 
 A token is a type, chroma's `TokenType` number, and a span of a buffer. Buffer 0 is the text `rx_tokens` was given. The runtime adds a buffer for each text it makes: one with a newline added for a lexer that ensures one, the Other text it gives a delegate, and the tokens of a host's lexer. A text is an array of code points, `int32_t`, so a span counts characters.
@@ -125,7 +129,7 @@ The C has no scan for one kind of CPU. One with SSSE3, behind the switch `RX_SIM
 
 Clang builds the C for wasm32 as it is. With Debian's `wasi-libc`, `lld` and `libclang-rt-dev-wasm32`:
 
-```
+```sh
 clang --target=wasm32-wasi -O2 -IOUT main.c OUT/*.c -Wl,-z,stack-size=8388608 -o main.wasm
 ```
 
@@ -143,7 +147,7 @@ Each rule becomes C in the shape of the Go that [go.md](go.md) describes. Every 
 
 ## Checking
 
-```
+```sh
 REGLEX_C=$PWD/clexers go test -count=1 -run '^TestWriteC$' -timeout 1800s .
 go test -tags c -count=1 -v -timeout 3600s .
 ```
@@ -156,8 +160,8 @@ The 320 lexers are 9,361,351 lines of C and 146 MB of code and tables, on 2026-1
 
 `crt/fuzz.c` is a target for libFuzzer, Clang's fuzzer, which feeds a program mutated texts and keeps those that reach new code. The target lexes each text and checks that every token lies in its buffer, under the address and undefined-behaviour sanitizers. The first two bytes of a text pick the lexer, unless `REGLEX_FUZZ` names one.
 
-```
-reglex c --code-states=0 OUT DIR/*.xml
+```sh
+reglex c --all --code-states=0 OUT
 clang -std=c11 -O1 -g1 -w -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined -IOUT crt/fuzz.c OUT/*.c -o fuzz
 mkdir corpus && ./fuzz -fork=8 -timeout=20 -max_len=4096 -max_total_time=1800 corpus
 ```

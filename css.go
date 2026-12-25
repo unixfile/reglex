@@ -15,7 +15,7 @@ import (
 func cssAll(files []string, out string) syscall.Errno {
 	files, code := admit(files, baseName, nil)
 	if c := eachFile(files, func(file string) (syscall.Errno, error) {
-		r, err := os.Open(file)
+		r, err := openInput(file)
 		if err != nil {
 			return errnoOf(err), err
 		}

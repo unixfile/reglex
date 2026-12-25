@@ -14,7 +14,7 @@ Usage:
   update-chroma.sh -V | --version
 
 Takes reglex to chroma VERSION, eg v3.1.1, by default the latest stable
-release: updates go.mod and go.sum, compares the instructions of every
+release: updates go.mod, go.sum and the XML files in chroma/, compares the instructions of every
 lexer before and after, checks the departures and runs the four checks on
 the instructions, the generated Go and the C. It writes update/report.txt
 and stops at the first failure. It commits nothing.
@@ -51,14 +51,24 @@ latest() {
 	printf '%s\n' "$tags" | sed -nE 's|.*refs/tags/(v[0-9]+\.[0-9]+\.[0-9]+)$|\1|p' | sort -V | tail -n 1
 }
 
-# dump writes the instructions of every lexer of the chroma in go.mod to
-# $out/$1, and the names of its XML files to $out/$1.names.
+# renew FROM TO: make the XML files in TO those of FROM.
+renew() {
+	local from="$1" to="$2" f=
+	for f in "${to:?}"/*.xml; do
+		[ -e "$from/${f##*/}" ] || rm -- "$f"
+	done
+	for f in "$from"/*.xml; do
+		cat <"$f" >"$to/${f##*/}" # the module cache's files are read-only
+	done
+}
+
+# dump writes the instructions of every lexer in chroma/ to $out/$1, and
+# the names of the XML files to $out/$1.names.
 dump() {
-	local side="$1" dir=
-	dir=$(go list -m -f '{{.Dir}}' "$mod/$major")/lexers/embedded
+	local side="$1"
 	mkdir -p "$out/$side"
-	(cd "$dir" && printf '%s\n' *.xml) | LC_ALL=C sort >"$out/$side.names"
-	go run . dump "$out/$side" "$dir"/*.xml || error 22 "an XML file of the $side chroma does not translate"
+	(cd chroma/lexers && printf '%s\n' *.xml) | LC_ALL=C sort >"$out/$side.names"
+	go run . dump --all "$out/$side" || error 22 "an XML file of the $side chroma does not translate"
 }
 
 # check runs the tests $3... with the tags $2 and reports the counts the
@@ -87,7 +97,7 @@ compare() {
 }
 
 main() {
-	local suites=yes version='' old='' cmd=''
+	local suites=yes version='' old='' module='' cmd=''
 	while [ $# -gt 0 ]; do
 		case $1 in
 		-h | --help)
@@ -137,6 +147,9 @@ main() {
 	# lexers/all git does not hold. The builds below find a real gap.
 	go mod tidy -e 2>"$out/tidy.log"
 	say "regexp2 $(go list -m -f '{{.Version}}' github.com/dlclark/regexp2/v2)"
+	module=$(go list -m -f '{{.Dir}}' "$mod/$major")
+	renew "$module/lexers/embedded" chroma/lexers
+	renew "$module/styles" chroma/styles
 	dump new
 	compare
 	check departures '' -run '^TestDepartures$'

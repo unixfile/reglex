@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -215,7 +214,7 @@ func fileImporter(list func() ([]string, error)) importer {
 		}
 		out := map[string]string{}
 		for _, f := range files {
-			b, err := os.ReadFile(f)
+			b, err := readInput(f)
 			if err != nil {
 				return nil, err
 			}
@@ -238,7 +237,7 @@ func fileImporter(list func() ([]string, error)) importer {
 		if !ok {
 			return nil, fmt.Errorf("no lexer %q to import", name)
 		}
-		r, err := os.Open(f)
+		r, err := openInput(f)
 		if err != nil {
 			return nil, err
 		}

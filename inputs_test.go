@@ -76,13 +76,13 @@ func TestWriteAll(t *testing.T) {
 		for i := range files {
 			files[i] = filepath.Join(dir, files[i])
 		}
-		return out, writeAll(args{cmd: cmd, out: out, files: files})
+		return out, writeAll(args{cmd: cmd, out: out, names: files})
 	}
 	for _, tc := range []struct {
 		cmd, files string
 		want       string
 	}{
-		{"go", "go.xml c#.xml theme.xml", "LICENSE.reglex c_ go theme.css"},
+		{"go", "go.xml c#.xml theme.xml", "LICENSE.reglex c_ go go_template theme.css"},
 		{"dump", "abnf.xml c#.xml theme.xml", "LICENSE.reglex abnf.rlx c#.rlx theme.css"},
 		{"js", "abnf.xml theme.xml", "LICENSE.reglex abnf.js all.js reglex.js tables.js theme.css"},
 		{"c", "theme.xml", "LICENSE.reglex theme.css"},
@@ -115,7 +115,7 @@ func TestWriteAll(t *testing.T) {
 	}
 	// A glob without OUT before it must not harm its first file.
 	first := filepath.Join(dir, "abnf.xml")
-	if code := writeAll(args{cmd: "js", out: first, files: []string{filepath.Join(dir, "go.xml")}}); code != syscall.ENOTDIR {
+	if code := writeAll(args{cmd: "js", out: first, names: []string{filepath.Join(dir, "go.xml")}}); code != syscall.ENOTDIR {
 		t.Errorf("OUT a file: errno %d, want ENOTDIR", code)
 	}
 }

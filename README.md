@@ -10,42 +10,32 @@ The tokens are chroma's, except that empty ones are left out and a run of one-ch
 
 ## Install
 
-reglex needs Go 1.26 or later.
-
-```
-git clone https://github.com/unixfile/reglex
-cd reglex
-go build
+```sh
+go install github.com/unixfile/reglex@latest
 ```
 
-chroma's XML files come with it, in Go's module cache. The lexers and the themes lie in two directories:
+This needs [Go](https://go.dev/dl/) 1.26 or later and puts the command, which holds chroma's lexers and themes, in `~/go/bin`.
 
-```
-chroma=$(go list -m -f '{{.Dir}}' github.com/alecthomas/chroma/v3)
-xml=$chroma/lexers/embedded
-styles=$chroma/styles
-```
-
-Every command takes a directory to write to and then the files, so `"$xml"/*.xml` writes all 320 lexers.
+The examples below are for a shell. A command names what to write, eg `go`, then a directory and then the lexers. [chroma/lexers](chroma/lexers) has their names, and `--all` writes all 320.
 
 ## A lexer in Go
 
-Write the lexer into a directory of your module, where it becomes a package of its own, `lexers/json`:
+In a module of your own, this writes the package `lexers/json`:
 
+```sh
+reglex go lexers json
 ```
-reglex go lexers "$xml/json.xml"
-```
 
-The package registers the lexer under chroma's name for the language. It is a `chroma.Lexer`, so chroma's styles and formatters take it.
+The package registers a `chroma.Lexer` under chroma's name for the language, so chroma's styles and formatters take it.
 
-[doc/go.md](doc/go.md) has a `main.go` and covers lexers that call others, eg ERB, which needs HTML and Ruby, and a faster call that gives positions instead of strings.
+[doc/go.md](doc/go.md) has a program, lexers that call others, eg ERB, which needs HTML and Ruby, and a faster call that gives positions instead of strings.
 
 ## A lexer in C
 
-Write the lexer, those it calls and the runtime into one directory, and compile it with your program:
+This writes the lexer, those it calls and the runtime into one directory, and compiles them with a program of yours, `main.c`:
 
-```
-reglex c out "$xml/json.xml"
+```sh
+reglex c out json
 cc -O2 -Iout main.c out/*.c
 ```
 
@@ -53,29 +43,31 @@ The directory needs only a C11 compiler. [doc/c.md](doc/c.md) has a `main.c` and
 
 ## A lexer in JavaScript
 
-Write it the same way, and import it from a page or from Node:
+This prints the type and the text of each token, with Node:
 
-```
-reglex js out "$xml/json.xml"
-```
+```sh
+reglex js out json
 
-```js
+cat >main.mjs <<'EOF'
 import json from "./out/json.js";
 
 const text = '{"a": 1}';
 const spans = json.spans(text);
 for (let i = 0; i < spans.length; i += 3)
 	console.log(spans[i], text.slice(spans[i + 1], spans[i + 2]));
+EOF
+
+node main.mjs
 ```
 
 [doc/js.md](doc/js.md) has the use in a page and a demo.
 
 ## A theme
 
-chroma's 80 themes become style sheets, with any of the commands, beside lexers or alone:
+Any of the commands writes chroma's 80 [themes](chroma/styles) as style sheets, beside lexers or alone:
 
-```
-reglex js out "$xml/json.xml" "$styles"/{github,dracula}.xml
+```sh
+reglex js out json styles/github styles/dracula
 ```
 
 [doc/themes.md](doc/themes.md) has their use.
@@ -86,28 +78,31 @@ reglex js out "$xml/json.xml" "$styles"/{github,dracula}.xml
 
 ```
 Usage:
-  reglex (go | js | dump) [--] OUT FILE...
-  reglex c [--code-states=N] [--] OUT FILE...
+  reglex (go | js | dump) [--all] [--] OUT [NAME...]
+  reglex c [--all] [--code-states=N] [--] OUT [NAME...]
   reglex [-C DIR] < FILE
   reglex -h | --help
   reglex -V | --version
 
-Turns chroma's XML files into code in the directory OUT. Each FILE is a
-lexer or a theme, in any order, eg "$xml"/*.xml.
+Writes chroma's lexers and themes as code into the directory OUT. NAME is
+a lexer, eg json, or a theme, eg styles/github. A NAME that ends in .xml
+is a file of your own in chroma's form. Give a NAME, --all or both.
 
-A lexer NAME.xml becomes:
+A lexer becomes:
   go    the Go package OUT/NAME
   c     OUT/NAME.c, with the runtime, so that OUT builds alone
   js    the JavaScript module OUT/NAME.js, with the runtime
   dump  OUT/NAME.rlx, a listing of its instructions
 
-The lexers it calls by name, eg CSS from HTML, are written too, from the
-XML files beside it. A theme NAME.xml becomes the style sheet OUT/NAME.css.
-OUT/LICENSE.reglex holds the licenses to pass on with the code.
+The lexers it calls by name, eg CSS from HTML, are written too. A theme
+becomes the style sheet OUT/NAME.css. OUT/LICENSE.reglex holds the
+licenses to pass on with the code.
 
 Without a command, reads a lexer on stdin and prints its instructions.
 
 Options:
+  --all            Write every lexer of chroma's; a file of your own takes
+                   the place of the one of its name.
   --code-states=N  Write automata of at most N states as C code, 0 none
                    and max all; the more, the longer the C takes to
                    build [default: 1250].
@@ -138,13 +133,13 @@ To work on reglex:
 - [doc/design.md](doc/design.md): how a regex becomes instructions, an automaton and code
 - [doc/speed.md](doc/speed.md): the log of speed work, with what was tried and dropped
 - [doc/update.md](doc/update.md): how to take reglex to a new chroma release
-- [doc/release.md](doc/release.md): how to pack reglex with chroma's XML files
+- [doc/release.md](doc/release.md): how to pack reglex for a release
 
 ## What it builds on
 
-- [Pygments](https://pygments.org), by Georg Brandl and many contributors. The model of lexers as states and rules, the token types and many of the lexers and themes come from there.
-- [chroma](https://github.com/alecthomas/chroma), by Alec Thomas. It brought Pygments to Go, turned the lexers into XML and added more. reglex reads those files and is checked against chroma's output.
-- [regexp2](https://github.com/dlclark/regexp2), by Doug Clark, a port of .NET's regex engine to Go. chroma matches with it, and reglex reads each pattern with its parser.
+- [Pygments](https://pygments.org), by Georg Brandl and many contributors. The model of states and rules, the token types and many lexers and themes come from there.
+- [chroma](https://github.com/alecthomas/chroma), by Alec Thomas. It brought Pygments to Go, turned the lexers into XML and added more.
+- [regexp2](https://github.com/dlclark/regexp2), by Doug Clark, chroma's regex engine, a port of .NET's. reglex reads each pattern with its parser.
 
 ## License
 

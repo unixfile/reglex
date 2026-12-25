@@ -21,28 +21,31 @@ import (
 var atNames = []string{"line-start", "line-end", "text-start", "text-end", "last-line-end", "rule-start", "word-edge", "no-word-edge"}
 
 const usage = `Usage:
-  reglex (go | js | dump) [--] OUT FILE...
-  reglex c [--code-states=N] [--] OUT FILE...
+  reglex (go | js | dump) [--all] [--] OUT [NAME...]
+  reglex c [--all] [--code-states=N] [--] OUT [NAME...]
   reglex [-C DIR] < FILE
   reglex -h | --help
   reglex -V | --version
 
-Turns chroma's XML files into code in the directory OUT. Each FILE is a
-lexer or a theme, in any order, eg "$xml"/*.xml.
+Writes chroma's lexers and themes as code into the directory OUT. NAME is
+a lexer, eg json, or a theme, eg styles/github. A NAME that ends in .xml
+is a file of your own in chroma's form. Give a NAME, --all or both.
 
-A lexer NAME.xml becomes:
+A lexer becomes:
   go    the Go package OUT/NAME
   c     OUT/NAME.c, with the runtime, so that OUT builds alone
   js    the JavaScript module OUT/NAME.js, with the runtime
   dump  OUT/NAME.rlx, a listing of its instructions
 
-The lexers it calls by name, eg CSS from HTML, are written too, from the
-XML files beside it. A theme NAME.xml becomes the style sheet OUT/NAME.css.
-OUT/LICENSE.reglex holds the licenses to pass on with the code.
+The lexers it calls by name, eg CSS from HTML, are written too. A theme
+becomes the style sheet OUT/NAME.css. OUT/LICENSE.reglex holds the
+licenses to pass on with the code.
 
 Without a command, reads a lexer on stdin and prints its instructions.
 
 Options:
+  --all            Write every lexer of chroma's; a file of your own takes
+                   the place of the one of its name.
   --code-states=N  Write automata of at most N states as C code, 0 none
                    and max all; the more, the longer the C takes to
                    build [default: 1250].
@@ -55,7 +58,8 @@ Options:
 // args is a command line, parsed.
 type args struct {
 	cmd, dir, out string
-	files         []string
+	names         []string
+	all           bool
 	codeStates    int
 	help, version bool
 }
@@ -95,6 +99,8 @@ func parseArgs(argv []string) (args, error) {
 			a.codeStates, statesSet = n, true
 		case strings.HasPrefix(w, "-C"):
 			a.dir, dirSet = w[2:], true
+		case w == "--all":
+			a.all = true
 		case w == "-h" || w == "--help":
 			a.help = true
 		case w == "-V" || w == "--version":
@@ -113,15 +119,17 @@ func parseArgs(argv []string) (args, error) {
 			return a, fmt.Errorf("unknown command: %s", words[0])
 		}
 		a.cmd, words = words[0], words[1:]
-		switch len(words) {
-		case 0:
+		switch {
+		case len(words) == 0:
 			return a, errors.New("no directory to write to")
-		case 1:
-			return a, fmt.Errorf("no XML file to write into %s", words[0])
+		case len(words) == 1 && !a.all:
+			return a, fmt.Errorf("no lexer or theme to write into %s", words[0])
 		}
-		a.out, a.files = words[0], words[1:]
+		a.out, a.names = words[0], words[1:]
 	}
 	switch {
+	case a.all && a.cmd == "":
+		return a, errors.New("--all needs a command, eg reglex js --all OUT")
 	case statesSet && a.cmd != "c":
 		return a, errors.New("--code-states caps the C, which only c writes")
 	case dirSet && a.cmd != "":
@@ -226,11 +234,11 @@ func main() {
 	}
 }
 
-// writeAll writes the files of a command line into its directory. A file
+// writeAll writes what a command line names into its directory. A name
 // that is missing or of the wrong kind keeps all from being written; one
 // that does not translate is reported and the rest are written.
 func writeAll(a args) syscall.Errno {
-	in, code := readInputs(a.files)
+	in, code := readInputs(a.names, a.all)
 	if code == 0 {
 		code = makeDir(a.out)
 	}
@@ -390,7 +398,7 @@ func eachFile(files []string, one func(file string) (syscall.Errno, error)) sysc
 // readLexerFile reads the XML file named file, with the errno of its
 // trouble.
 func readLexerFile(file string, imp importer) (*lexer, syscall.Errno, error) {
-	r, err := os.Open(file)
+	r, err := openInput(file)
 	if err != nil {
 		return nil, errnoOf(err), err
 	}

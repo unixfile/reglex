@@ -17,7 +17,7 @@ The form is Ken Thompson's, "Regular Expression Search Algorithm", 1968, in the 
 
 A group that neither a backreference nor the rule's emitter reads is not captured.
 
-Around the rules stand `emit`, `call`, `push` and `pop`: give a group its token type, hand it to a lexer, and change the state. `reglex < FILE` prints all of this for one lexer, and [dump.md](dump.md) defines each line.
+Around the rules stand `emit`, `call`, `push` and `pop`: give a group its token type, hand it to a lexer, and change the state. `reglex < chroma/lexers/json.xml` prints all of this for one lexer, and [dump.md](dump.md) defines each line.
 
 A pattern means what regexp2, chroma's regex engine, matches. So reglex takes each pattern as regexp2 compiles it and asks regexp2 which characters a class holds, instead of reading the regex by rules of its own.
 

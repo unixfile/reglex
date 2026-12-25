@@ -4,8 +4,7 @@
 set -eu
 cd -- "$(dirname -- "$0")/.."
 go build -o demo/out/reglex .
-chroma=$(go list -m -f '{{.Dir}}' github.com/alecthomas/chroma/v3)
-demo/out/reglex js demo/out "$chroma"/lexers/embedded/*.xml "$chroma"/styles/github.xml "$chroma"/styles/github-dark.xml
+demo/out/reglex js --all demo/out styles/github styles/github-dark
 rm -- demo/out/reglex
 {
 	echo 'export default ['

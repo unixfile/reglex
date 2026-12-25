@@ -25,9 +25,15 @@ func releaseRepo(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files = append(files, "release.sh", ".gitignore", "LICENSE", "licenses/chroma", "licenses/pygments")
-	if err := os.MkdirAll(filepath.Join(dir, "licenses"), 0o755); err != nil {
+	xml, err := filepath.Glob("chroma/*/*.xml")
+	if err != nil {
 		t.Fatal(err)
+	}
+	files = append(append(files, xml...), "release.sh", ".gitignore", "LICENSE", "licenses/chroma", "licenses/pygments")
+	for _, sub := range []string{"licenses", "chroma/lexers", "chroma/styles"} {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, name := range files {
 		b, err := os.ReadFile(name)
@@ -120,16 +126,6 @@ func TestRelease(t *testing.T) {
 		return strings.TrimSpace(run(t, ".", "go", "list", "-m", "-f", "{{.Dir}}", path))
 	}
 	chroma, regexp2 := module("github.com/alecthomas/chroma/v3"), module("github.com/dlclark/regexp2/v2")
-	for sub, from := range map[string]string{"lexers": "lexers/embedded", "styles": "styles"} {
-		want, _ := filepath.Glob(filepath.Join(chroma, from, "*.xml"))
-		got, _ := filepath.Glob(filepath.Join(at, sub, "*.xml"))
-		if len(want) == 0 || len(got) != len(want) {
-			t.Errorf("%s has %d XML files, chroma %d", sub, len(got), len(want))
-		}
-		for _, path := range want {
-			sameFile(t, filepath.Join(at, sub, filepath.Base(path)), path)
-		}
-	}
 	goroot := strings.TrimSpace(run(t, ".", "go", "env", "GOROOT"))
 	for name, from := range map[string]string{
 		"LICENSE":                 "LICENSE",
@@ -149,7 +145,7 @@ func TestRelease(t *testing.T) {
 	for _, e := range top {
 		names = append(names, e.Name())
 	}
-	if want := []string{"LICENSE", "lexers", "licenses", "reglex", "styles"}; !slices.Equal(names, want) {
+	if want := []string{"LICENSE", "licenses", "reglex"}; !slices.Equal(names, want) {
 		t.Errorf("the tarball holds %v, want %v", names, want)
 	}
 
@@ -157,7 +153,7 @@ func TestRelease(t *testing.T) {
 	if v := run(t, at, "./reglex", "-V"); !strings.Contains(v, "rev="+rev+"\n") || strings.Contains(v, "dirty") || strings.Contains(v, "pushed") {
 		t.Errorf("reglex -V of a pushed, clean commit prints\n%s", v)
 	}
-	cmd := exec.Command("./reglex", "c", "out", "lexers/html.xml", "styles/github.xml")
+	cmd := exec.Command("./reglex", "c", "out", "html", "styles/github")
 	cmd.Dir, cmd.Env = at, []string{"PATH="}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("reglex c: %v\n%s", err, out)

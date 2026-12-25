@@ -20,13 +20,15 @@ func TestParseArgs(t *testing.T) {
 		{"", args{dir: ".", codeStates: cCodeStates}},
 		{"-C x", args{dir: "x", codeStates: cCodeStates}},
 		{"-Cx", args{dir: "x", codeStates: cCodeStates}},
-		{"go out a.xml", args{cmd: "go", dir: ".", codeStates: cCodeStates, out: "out", files: one}},
-		{"dump out a.xml", args{cmd: "dump", dir: ".", codeStates: cCodeStates, out: "out", files: one}},
-		{"js out a.xml b.xml", args{cmd: "js", dir: ".", codeStates: cCodeStates, out: "out", files: []string{"a.xml", "b.xml"}}},
-		{"c -- -out -a.xml", args{cmd: "c", dir: ".", codeStates: cCodeStates, out: "-out", files: []string{"-a.xml"}}},
-		{"c --code-states=2500 out a.xml", args{cmd: "c", dir: ".", codeStates: 2500, out: "out", files: one}},
-		{"c --code-states 0 out a.xml", args{cmd: "c", dir: ".", out: "out", files: one}},
-		{"c out a.xml --code-states=max", args{cmd: "c", dir: ".", codeStates: math.MaxInt, out: "out", files: one}},
+		{"go out a.xml", args{cmd: "go", dir: ".", codeStates: cCodeStates, out: "out", names: one}},
+		{"dump out a.xml", args{cmd: "dump", dir: ".", codeStates: cCodeStates, out: "out", names: one}},
+		{"js out a.xml b.xml", args{cmd: "js", dir: ".", codeStates: cCodeStates, out: "out", names: []string{"a.xml", "b.xml"}}},
+		{"c -- -out -a.xml", args{cmd: "c", dir: ".", codeStates: cCodeStates, out: "-out", names: []string{"-a.xml"}}},
+		{"c --code-states=2500 out a.xml", args{cmd: "c", dir: ".", codeStates: 2500, out: "out", names: one}},
+		{"c --code-states 0 out a.xml", args{cmd: "c", dir: ".", out: "out", names: one}},
+		{"c out a.xml --code-states=max", args{cmd: "c", dir: ".", codeStates: math.MaxInt, out: "out", names: one}},
+		{"js out --all", args{cmd: "js", dir: ".", codeStates: cCodeStates, out: "out", names: []string{}, all: true}},
+		{"js --all out styles/github", args{cmd: "js", dir: ".", codeStates: cCodeStates, out: "out", names: []string{"styles/github"}, all: true}},
 		{"-h", args{dir: ".", codeStates: cCodeStates, help: true}},
 		{"dump --help", args{dir: ".", codeStates: cCodeStates, help: true}},
 		{"--version", args{dir: ".", codeStates: cCodeStates, version: true}},
@@ -46,7 +48,9 @@ func TestParseArgsFails(t *testing.T) {
 		{"-status", "unknown flag: -status"},
 		{"-C", "-C needs a value"},
 		{"dump", "no directory to write to"},
-		{"js out", "no XML file to write into out"},
+		{"js out", "no lexer or theme to write into out"},
+		{"js --all", "no directory to write to"},
+		{"--all", "--all needs a command, eg reglex js --all OUT"},
 		{"lex", "unknown command: lex"},
 		{"js -C x out a.xml", "-C goes with a lexer on stdin; js finds lexers beside those named"},
 		{"c --code-states", "--code-states needs a value"},
@@ -76,7 +80,7 @@ func TestUsageIsDocopt(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(uv, "run", "--quiet", "--script", "testdata/docopt-check.py", path)
-	cmd.Stdin = strings.NewReader("\n-C x\ngo out a.xml\njs out a.xml b.xml\ndump out a.xml\nc out a.xml\nc -- -out a.xml\nc --code-states=max out a.xml b.xml\n-h\n--help\n-V\n--version\n")
+	cmd.Stdin = strings.NewReader("\n-C x\ngo out a.xml\njs out a.xml b.xml\ndump out a.xml\nc out a.xml\nc -- -out a.xml\nc --code-states=max out a.xml b.xml\njs --all out\nc out --all styles/github\n-h\n--help\n-V\n--version\n")
 	out, err := cmd.CombinedOutput()
 	var ee *exec.ExitError
 	switch {

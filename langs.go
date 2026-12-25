@@ -11,17 +11,19 @@ import (
 	"sync"
 )
 
-// langIndex finds XML files by the names their lexers go by.
+// langIndex finds XML files by the names their lexers go by, and where it
+// has none, asks next, if there is one.
 type langIndex struct {
 	byName, byAlias map[string]string
+	next            *langIndex
 }
 
 // indexLangs reads the names in every one of files, where a later file wins
 // a name. It passes over a file that is no XML or names no lexer.
 func indexLangs(files []string) (*langIndex, error) {
-	x := &langIndex{map[string]string{}, map[string]string{}}
+	x := &langIndex{byName: map[string]string{}, byAlias: map[string]string{}}
 	for _, f := range files {
-		b, err := os.ReadFile(f)
+		b, err := readInput(f)
 		if err != nil {
 			return nil, err
 		}
@@ -51,6 +53,9 @@ func (x *langIndex) called(name string) string {
 		if f != "" {
 			return f
 		}
+	}
+	if x.next != nil {
+		return x.next.called(name)
 	}
 	return ""
 }

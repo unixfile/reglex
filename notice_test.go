@@ -43,7 +43,7 @@ func TestNotice(t *testing.T) {
 		if err := os.WriteFile(own, []byte("mine"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if code := writeAll(args{cmd: tc.cmd, out: out, files: tc.files, codeStates: cCodeStates}); code != 0 {
+		if code := writeAll(args{cmd: tc.cmd, out: out, names: tc.files, codeStates: cCodeStates}); code != 0 {
 			t.Fatalf("%s: errno %d", tc.cmd, code)
 		}
 		if b, _ := os.ReadFile(own); string(b) != "mine" {
@@ -60,7 +60,7 @@ func TestNotice(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(out, noticeFile), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if code := writeAll(args{cmd: "js", out: out, files: []string{lexer}}); code == 0 {
+	if code := writeAll(args{cmd: "js", out: out, names: []string{lexer}}); code == 0 {
 		t.Error("a notice that cannot be written gives errno 0")
 	}
 }

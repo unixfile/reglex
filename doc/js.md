@@ -4,14 +4,14 @@
 
 ## Writing
 
-```
-reglex js OUT DIR/*.xml
-reglex js OUT DIR/typescript.xml DIR/css.xml
+```sh
+reglex js --all OUT
+reglex js OUT typescript css
 ```
 
-It writes each XML file as `OUT/NAME.js`, where `NAME.xml` is the file and `NAME` is made a plain name, eg `c_.js` for `c#.xml`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, and `all.js`, which imports every lexer written and exports `find`, `matchFilename`, `setResolver`, `NAMES` and `CLASSES`. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
+It writes each lexer as `OUT/NAME.js`, where `NAME` is made a plain name, eg `c_.js` for `c#`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, and `all.js`, which imports every lexer written and exports `find`, `matchFilename`, `setResolver`, `NAMES` and `CLASSES`. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
 
-The lexers that one calls by a fixed name are written with it, from the XML files beside it, as for [the C](c.md).
+The lexers that one calls by a fixed name are written with it, as for [the C](c.md).
 
 The files are ES modules and import each other by relative paths, so they need no build step. They hold no code made from the rules: a lexer is a string of numbers that the runtime reads at its first use. So they run where a page's security policy forbids `eval`.
 
@@ -51,7 +51,7 @@ A type is chroma's `TokenType` number. `NAMES` gives its name, eg `KeywordType`,
 
 `demo/index.html` colours code as you type or paste it, in any of the languages, and shows how long the lexer took. It needs no server of its own, only one that serves files:
 
-```
+```sh
 demo/build.sh
 python3 -m http.server --bind 127.0.0.1 --directory demo
 ```
@@ -74,8 +74,8 @@ Each state's automaton becomes an array of 32-bit cells, one for each state of t
 
 With the tag `node`, every check of [checks.md](checks.md) compares the JavaScript with chroma. Node runs the modules in `jslexers/`, or in the directory `REGLEX_JS` names:
 
-```
-go build && ./reglex js jslexers "$xml"/*.xml
+```sh
+go build && ./reglex js --all jslexers
 go test -tags node -count=1 -v -timeout 7200s .
 ```
 

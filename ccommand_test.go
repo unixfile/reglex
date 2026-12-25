@@ -56,7 +56,7 @@ func names(t *testing.T, dir string) []string {
 // inputsOf sorts files as a command line's.
 func inputsOf(t *testing.T, files ...string) *inputs {
 	t.Helper()
-	in, code := readInputs(files)
+	in, code := readInputs(files, false)
 	if code != 0 {
 		t.Fatalf("errno %d", code)
 	}

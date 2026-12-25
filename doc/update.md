@@ -10,7 +10,7 @@
 It stops at the first failure and commits nothing. It works in this order:
 
 1. Write the instructions of every lexer of the chroma in `go.mod`, with `reglex dump`.
-2. Update chroma, and regexp2 with it, in `go.mod` and `go.sum`.
+2. Update chroma, and regexp2 with it, in `go.mod` and `go.sum`, and copy its XML files to `chroma/`.
 3. Write the instructions again. A file that does not translate stops the script.
 4. Report the XML files added and removed, and the lexers whose instructions changed.
 5. Check that each rewrite of `departures.go` still finds its rule and matches what chroma's matches.
@@ -18,7 +18,7 @@ It stops at the first failure and commits nothing. It works in this order:
 
 The report is `update/report.txt`, beside the two dumps, their diff and the log of each check. `.gitignore` keeps `update/` out of git. The script refuses to start while `update/` exists, so that no report is lost.
 
-After it passes, commit `go.mod` and `go.sum`. After it fails, `git checkout go.mod go.sum` goes back.
+After it passes, commit `go.mod`, `go.sum` and `chroma/`. After it fails, `git restore go.mod go.sum chroma` goes back, but for the files that the report lists as added: delete those from `chroma/`.
 
 chroma decides which files of the corpus belong to a language, so a new release can change the files a run takes. Write their sums again, with the corpus in `DIR`, and commit them too:
 

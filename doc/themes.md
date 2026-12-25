@@ -1,12 +1,12 @@
 # Themes
 
-chroma ships its themes as XML files, 80 of them in v3.1.1, eg `github.xml`, `monokai.xml` and `dracula.xml`. reglex writes each as a style sheet. Every command takes them, beside lexers or alone:
+chroma v3.1.1 has 80 themes, eg `github`, `monokai` and `dracula`, which [chroma/styles](../chroma/styles) lists. reglex writes each as a style sheet. Every command takes them, beside lexers or alone:
 
-```
-reglex js OUT "$styles"/dracula.xml
+```sh
+reglex js OUT styles/dracula
 ```
 
-This writes `OUT/dracula.css`, and `OUT/LICENSE.reglex` with the licenses to pass on. The [README](../README.md) shows where `$styles` lies. A Go program needs no style sheet for chroma's formatters, which take the themes as they are.
+This writes `OUT/dracula.css`, and `OUT/LICENSE.reglex` with the licenses to pass on. The prefix `styles/` tells a theme from a lexer, since some names, eg `abap`, are both. An XML file of your own in chroma's form works too, eg `mine.xml`. A Go program needs no style sheet for chroma's formatters, which take the themes as they are.
 
 ## What a style sheet holds
 
