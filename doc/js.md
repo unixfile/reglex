@@ -9,7 +9,7 @@ reglex js OUT DIR/*.xml
 reglex js OUT DIR/typescript.xml DIR/css.xml
 ```
 
-It writes each XML file as `OUT/NAME.js`, where `NAME.xml` is the file and `NAME` is made a plain name, eg `c_.js` for `c#.xml`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, and `all.js`, which imports every lexer written.
+It writes each XML file as `OUT/NAME.js`, where `NAME.xml` is the file and `NAME` is made a plain name, eg `c_.js` for `c#.xml`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, and `all.js`, which imports every lexer written. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
 
 The lexers that one calls by a fixed name are written with it, from the XML files beside it, as for [the C](c.md).
 

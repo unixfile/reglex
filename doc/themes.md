@@ -6,7 +6,7 @@ chroma ships its themes as XML files, 80 of them in v3.1.1, eg `github.xml`, `mo
 reglex js OUT "$styles"/dracula.xml
 ```
 
-This writes `OUT/dracula.css`. The [README](../README.md) shows where `$styles` lies. A Go program needs no style sheet for chroma's formatters, which take the themes as they are.
+This writes `OUT/dracula.css`, and `OUT/LICENSE.reglex` with the licenses to pass on. The [README](../README.md) shows where `$styles` lies. A Go program needs no style sheet for chroma's formatters, which take the themes as they are.
 
 ## What a style sheet holds
 

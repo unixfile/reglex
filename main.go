@@ -38,6 +38,7 @@ A lexer NAME.xml becomes:
 
 The lexers it calls by name, eg CSS from HTML, are written too, from the
 XML files beside it. A theme NAME.xml becomes the style sheet OUT/NAME.css.
+OUT/LICENSE.reglex holds the licenses to pass on with the code.
 
 Without a command, reads a lexer on stdin and prints its instructions.
 
@@ -241,6 +242,9 @@ func writeAll(a args) syscall.Errno {
 		}
 	}
 	if c := cssAll(in.themes, a.out); c != 0 {
+		code = c
+	}
+	if c := writeNotice(a.out); c != 0 {
 		code = c
 	}
 	return code

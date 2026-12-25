@@ -19,7 +19,7 @@ Usage:
 Writes release/reglex-VERSION-OS-ARCH.tar.gz for each PLATFORM, eg
 linux/amd64, by default Linux, macOS and Windows, each on amd64 and arm64.
 A tarball holds reglex, chroma's lexers and themes as XML, and the licenses
-of reglex, chroma, regexp2 and Go. It refuses a tree with uncommitted
+of reglex, chroma, Pygments, regexp2 and Go. It refuses a tree with uncommitted
 changes and a commit that origin lacks.
 
 Options:
@@ -69,6 +69,7 @@ pack() {
 	goroot=$(cd -- "$source" && go env GOROOT)
 	cp -- "$source/LICENSE" "$stage/reglex/"
 	cp -- "$module/COPYING" "$stage/reglex/licenses/chroma"
+	cp -- "$source/licenses/pygments" "$stage/reglex/licenses/pygments"
 	cp -- "$regex/LICENSE" "$stage/reglex/licenses/regexp2"
 	cp -- "$regex/ATTRIB" "$stage/reglex/licenses/regexp2-attrib"
 	cp -- "$goroot/LICENSE" "$stage/reglex/licenses/go"

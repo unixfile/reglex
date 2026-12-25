@@ -12,8 +12,8 @@ import (
 	"testing"
 )
 
-// releaseRepo clones the repository into a new directory, with release.sh
-// and main.go as they are here, in a commit that origin has.
+// releaseRepo clones the repository into a new directory, with the files
+// that a release is built from as they are here, in a commit that origin has.
 func releaseRepo(t *testing.T) string {
 	t.Helper()
 	if _, err := os.Stat(".git"); err != nil {
@@ -21,7 +21,15 @@ func releaseRepo(t *testing.T) string {
 	}
 	dir := filepath.Join(t.TempDir(), "repo")
 	run(t, ".", "git", "clone", "--quiet", "--shared", ".", dir)
-	for _, name := range []string{"release.sh", "main.go", ".gitignore", "LICENSE"} {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files = append(files, "release.sh", ".gitignore", "LICENSE", "licenses/chroma", "licenses/pygments")
+	if err := os.MkdirAll(filepath.Join(dir, "licenses"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range files {
 		b, err := os.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)
@@ -30,7 +38,7 @@ func releaseRepo(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	run(t, dir, "git", "add", "release.sh", "main.go", ".gitignore", "LICENSE")
+	run(t, dir, "git", append([]string{"add"}, files...)...)
 	commitEmpty(t, dir)
 	run(t, dir, "git", "update-ref", "refs/remotes/origin/pushed", "HEAD")
 	return dir
@@ -126,6 +134,7 @@ func TestRelease(t *testing.T) {
 	for name, from := range map[string]string{
 		"LICENSE":                 "LICENSE",
 		"licenses/chroma":         filepath.Join(chroma, "COPYING"),
+		"licenses/pygments":       "licenses/pygments",
 		"licenses/regexp2":        filepath.Join(regexp2, "LICENSE"),
 		"licenses/regexp2-attrib": filepath.Join(regexp2, "ATTRIB"),
 		"licenses/go":             filepath.Join(goroot, "LICENSE"),

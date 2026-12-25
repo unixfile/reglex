@@ -1,10 +1,39 @@
 # Lexers as Go
 
-`reglex go OUT FILE...` writes each XML file `NAME.xml` as a Go package, `OUT/NAME/lexer.go`, where `NAME` is made a plain name, eg `c_` for `c#.xml`. The package's own name is `lexer`, so import it as `_`. It registers an `rt.Lexer` under the lexer's name, and `rt.Registered` gives it back. `rt` is this module's runtime package: chroma's loop of states, its delegation and emitters, and the state a matcher works in. An `rt.Lexer` is a `chroma.Lexer`, so it takes chroma's options, styles and formatters.
+`reglex go OUT FILE...` writes each XML file `NAME.xml` as a Go package, `OUT/NAME/lexer.go`, where `NAME` is made a plain name, eg `c_` for `c#.xml`. The package's own name is `lexer`, so import it as `_`. It registers an `rt.Lexer` under the lexer's name, and `rt.Registered` gives it back. `rt` is this module's runtime package: chroma's loop of states, its delegation and emitters, and the state a matcher works in. An `rt.Lexer` is a `chroma.Lexer`, so it takes chroma's options, styles and formatters. `LICENSE.reglex` in `OUT` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
+
+With `json.xml` written to `lexers` in the module `example.com/hl`, this program colours JSON from stdin:
+
+```go
+package main
+
+import (
+	"io"
+	"os"
+
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/styles"
+	"github.com/unixfile/reglex/rt"
+
+	_ "example.com/hl/lexers/json"
+)
+
+func main() {
+	text, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		panic(err)
+	}
+	tokens, err := rt.Registered("JSON").Tokenise(string(text))
+	if err != nil {
+		panic(err)
+	}
+	formatters.Get("terminal256").Format(os.Stdout, styles.Get("monokai"), tokens)
+}
+```
 
 ## Calling
 
-`Tokenise` gives chroma's tokens one after another, as chroma's own lexers do. The [README](../README.md) has a whole program. `l.Tokens(&rt.Run{}, text, false)` gives them as one list.
+`Tokenise` gives chroma's tokens one after another, as chroma's own lexers do. `l.Tokens(&rt.Run{}, text, false)` gives them as one list.
 
 A chroma token holds its text as a string, so the garbage collector follows a pointer for every token of a list. `Spans` gives the same tokens without strings:
 
