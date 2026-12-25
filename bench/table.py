@@ -11,9 +11,9 @@ stdin and prints its tables in Markdown. With --against, it compares the
 record with the one in FILE, eg bench/results/bench.txt, and exits 34 when
 they differ: a benchmark's speed as a multiple of chroma's by over 3% at
 the median of the languages or 10% for one, or a check's count at all. The
-texts left out do not count, since chroma gives up by the clock. Speeds on
-another CPU model are shown and not judged. Cycles are shown and not judged
-where both records count them.
+speed is judged by its cycles, and by its wall time where a record lacks
+them. The texts left out do not count, since chroma gives up by the clock.
+Speeds on another CPU model are shown and not judged.
 
 Options:
   --against=FILE  Compare the record on stdin with the one in FILE.
@@ -275,30 +275,29 @@ def same_counts(r, old):
 def same_times(r, old):
     if r.texts != old.texts:
         raise Trouble(22, "the records time different languages or files")
+    counted = all(q.has("new", "on", s, "cycles/B") for q in (old, r) for s in ("chroma", *SIDES))
+    units = ["cycles/B", "ns/B"] if counted else ["ns/B"]
     ok = True
-    rows = []
-    change = {s: {} for s in SIDES}
-    for s in SIDES:
-        a, b = old.over(s), r.over(s)
-        change[s] = {x: b[x] / a[x] - 1 for x in r.langs()}
-    for x in r.langs():
-        rows.append([x] + [f"{old.over(s)[x]:.1f} to {r.over(s)[x]:.1f}, {100 * change[s][x]:+.1f}%" for s in SIDES])
-    table(["Times faster than chroma"] + list(SIDES.values()), rows)
-    for s, name in SIDES.items():
-        a, b = (statistics.median(q.over(s).values()) for q in (old, r))
-        worst = max(change[s], key=lambda x: abs(change[s][x]))
-        inside = abs(b / a - 1) <= MEDIAN_TOLERANCE and abs(change[s][worst]) <= LANGUAGE_TOLERANCE
-        ok = ok and inside
-        print(f"{name}: a median {a:.1f} recorded, {b:.1f} now, {100 * (b / a - 1):+.1f}%; most {100 * change[s][worst]:+.1f}% for {worst}: "
-              + ("same" if inside else "differs"))
-    for s, name in SIDES.items():
-        if all(q.has("new", "on", x, "cycles/B") for q in (old, r) for x in ("chroma", s)):
-            a, b = (q.over(s, "cycles/B") for q in (old, r))
-            moved = {x: b[x] / a[x] - 1 for x in b}
-            worst = max(moved, key=lambda x: abs(moved[x]))
-            a, b = (statistics.median(q.values()) for q in (a, b))
-            print(f"{name}, by cycles, not judged: a median {a:.1f} recorded, {b:.1f} now, {100 * (b / a - 1):+.1f}%; "
-                  f"most {100 * moved[worst]:+.1f}% for {worst}")
+    for unit in units:
+        what = "fewer cycles than" if unit == "cycles/B" else "faster than"
+        sides = {s: (old.over(s, unit), r.over(s, unit)) for s in SIDES}
+        moved = {s: {x: b[x] / a[x] - 1 for x in r.langs()} for s, (a, b) in sides.items()}
+        table([f"Times {what} chroma"] + list(SIDES.values()),
+              [[x] + [f"{a[x]:.1f} to {b[x]:.1f}, {100 * moved[s][x]:+.1f}%" for s, (a, b) in sides.items()] for x in r.langs()])
+        for s, (a, b) in sides.items():
+            m = moved[s]
+            # The languages move, not the median over them, which may jump
+            # from one language to the next.
+            mid, worst = statistics.median(m.values()), max(m, key=lambda x: abs(m[x]))
+            inside = abs(mid) <= MEDIAN_TOLERANCE and abs(m[worst]) <= LANGUAGE_TOLERANCE
+            if unit == units[0]:
+                ok = ok and inside
+                verdict = "same" if inside else "differs"
+            else:
+                verdict = "not judged"
+            print(f"{SIDES[s]}: a median {statistics.median(a.values()):.1f} times {what} chroma recorded, {statistics.median(b.values()):.1f} now; "
+                  f"moved {100 * mid:+.1f}% at the median, most {100 * m[worst]:+.1f}% for {worst}: {verdict}")
+        print()
     if r.fields["cpu_model"] != old.fields["cpu_model"]:
         print("The CPU models differ, so the speeds are not judged.")
         return True

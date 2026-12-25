@@ -28,6 +28,10 @@ reglex finds the lexers that another one calls beside it, so a lexer of your own
 ./reglex c out lexers/html.xml styles/github.xml
 ```
 
+## Before a version
+
+[bench/all.sh](../bench/all.sh) checks and times the commit before it is tagged. It takes some two hours, so it runs before a release and not on each commit. [checks.md](checks.md) describes it.
+
 ## The commit
 
 A version is an annotated git tag in semver, eg `v0.1.0`. Its number covers reglex's commands, package `rt`, the interfaces of the C and the JavaScript and the form of the tokens. chroma's version is no part of it: a new chroma changes tokens, so it raises the minor version, and `reglex -V` prints it on the line `chroma=`.

@@ -152,16 +152,18 @@ result: ok
 // TestBenchTable checks what bench/table.py takes for the same result.
 func TestBenchTable(t *testing.T) {
 	dir := t.TempDir()
+	timeRecord := strings.ReplaceAll(benchRecord, "10.0 cycles/B", "")
 	for _, c := range []struct {
 		name, old, from, to string
 		code                int
 		says                string
 	}{
-		{"same speed", benchRecord, "", "", 0, "Go: a median 40.0 recorded, 40.0 now, +0.0%"},
-		{"more cycles are shown, not judged", benchRecord, "/lexer=c          5   1000 bytes   10.0 cycles/B", "/lexer=c          5   1000 bytes   20.0 cycles/B", 0,
-			"C, by cycles, not judged: a median 1.0 recorded, 0.5 now, -50.0%"},
-		{"within 3%", benchRecord, "400 ns/B", "409 ns/B", 0, "same"},
-		{"slower by 5%", benchRecord, "10.0 ns/B", "10.5 ns/B", 34, "differs"},
+		{"same speed", benchRecord, "", "", 0, "Go: a median 1.0 times fewer cycles than chroma recorded, 1.0 now; moved +0.0% at the median, most +0.0% for C: same"},
+		{"more cycles", benchRecord, "/lexer=c          5   1000 bytes   10.0 cycles/B", "/lexer=c          5   1000 bytes   10.5 cycles/B", 34,
+			"moved -4.8% at the median, most -4.8% for C: differs"},
+		{"more time in the same cycles", benchRecord, "10.0 ns/B", "10.5 ns/B", 0, "moved -4.8% at the median, most -4.8% for C: not judged"},
+		{"within 3%", timeRecord, "400 ns/B", "409 ns/B", 0, "same"},
+		{"slower by 5%, without cycles", timeRecord, "10.0 ns/B", "10.5 ns/B", 34, "differs"},
 		{"another CPU", benchRecord, "cpu_model: A CPU", "cpu_model: B CPU", 0, "not judged"},
 		{"other files", benchRecord, "1000 bytes", "1001 bytes", 22, "different languages or files"},
 		{"a round missing", benchRecord, "rounds: 1", "rounds: 2", 22, "[1] rounds of 2"},
