@@ -18,7 +18,7 @@ func TestBenchUsageIsDocopt(t *testing.T) {
 		t.Skip("uv is not installed")
 	}
 	for script, lines := range map[string]string{
-		"run.sh":        "corpus out\n--rounds=1 --lang=C --lang=C++ --collector-off -- corpus out\n--rev HEAD --base=a --busy=5 --cpus=0-7 corpus out\n-h\n-V\n",
+		"run.sh":        "corpus out\n--rounds=1 --lang=C --lang=C++ --collector-off -- corpus out\n--rev HEAD --base=a --busy=5 --cpus=0-7 corpus out\n--resume --rounds=2 corpus out\n-h\n-V\n",
 		"compare.sh":    "old new corpus out\n--rounds 1 --lang=C --collector-off old new corpus out\n-h\n-V\n",
 		"check.sh":      "corpus out\n--rev=HEAD -- corpus out\n-h\n-V\n",
 		"table.py":      "\n--against=old\n-h\n-V\n",
@@ -61,6 +61,7 @@ func TestBenchArguments(t *testing.T) {
 		{"run.sh --rounds", 22, "missing value: --rounds"},
 		{"run.sh --busy=x c " + out, 22, "not a percentage: x"},
 		{"run.sh c " + t.TempDir(), 17, "exists"},
+		{"run.sh --resume c " + t.TempDir(), 2, "no stopped run"},
 		{"compare.sh a b c", 22, "want OLD, NEW, CORPUS and OUT"},
 		{"compare.sh --rev=x a b c " + out, 22, "unknown flag: --rev=x"},
 		{"check.sh c", 22, "want CORPUS and OUT"},

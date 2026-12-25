@@ -88,7 +88,7 @@ bench/table.py < OUT/record.txt
 bench/table.py --against=bench/results/bench.txt < OUT/record.txt
 ```
 
-The run took 29 minutes there with the build, without the download. `OUT/record.txt` holds what ran, on what and each round's times. The first `table.py` prints the tables of this page. The second compares the run with the recorded one.
+The run took 29 minutes there with the build, without the download. A run that you stop, or that finds the machine busy, keeps its finished rounds: the same command with `--resume` added goes on from there. `OUT/record.txt` holds what ran, on what and each round's times. The first `table.py` prints the tables of this page. The second compares the run with the recorded one.
 
 Two runs give the same result when the multiple of chroma's time moved by at most 3% at the median of the languages and 10% for one language, on the same CPU model. Three runs on the machine above, on 2026-12-23, moved by at most 0.2% at the median and 4.3% for one language. On another CPU model `table.py` shows both and does not judge. The versions of Go and the C compiler are in the record and are not pinned.
 
