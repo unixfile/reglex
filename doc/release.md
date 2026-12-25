@@ -12,10 +12,13 @@ It writes a tarball for Linux, macOS and Windows, each on amd64 and arm64, into 
 
 ```
 reglex/reglex         the command, reglex.exe for Windows
-reglex/COPYING        chroma's license
+reglex/LICENSE        reglex's license
+reglex/licenses/*     those of chroma, regexp2 and Go
 reglex/lexers/*.xml   chroma's lexers
 reglex/styles/*.xml   chroma's themes
 ```
+
+The binary contains code of chroma, regexp2 and Go, whose licenses require their notices in copies. `regexp2-attrib` names what regexp2 took from others, eg from .NET.
 
 The XML files are those of the chroma release in `go.mod`. Lexers and themes have a directory each, because some names, eg `abap.xml`, exist as both.
 

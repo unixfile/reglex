@@ -21,7 +21,7 @@ func releaseRepo(t *testing.T) string {
 	}
 	dir := filepath.Join(t.TempDir(), "repo")
 	run(t, ".", "git", "clone", "--quiet", "--shared", ".", dir)
-	for _, name := range []string{"release.sh", "main.go", ".gitignore"} {
+	for _, name := range []string{"release.sh", "main.go", ".gitignore", "LICENSE"} {
 		b, err := os.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)
@@ -30,7 +30,7 @@ func releaseRepo(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	run(t, dir, "git", "add", "release.sh", "main.go", ".gitignore")
+	run(t, dir, "git", "add", "release.sh", "main.go", ".gitignore", "LICENSE")
 	commitEmpty(t, dir)
 	run(t, dir, "git", "update-ref", "refs/remotes/origin/pushed", "HEAD")
 	return dir
@@ -108,7 +108,10 @@ func TestRelease(t *testing.T) {
 	at := t.TempDir()
 	run(t, at, "tar", "-xzf", filepath.Join(dir, tarball))
 	at = filepath.Join(at, "reglex")
-	chroma := strings.TrimSpace(run(t, ".", "go", "list", "-m", "-f", "{{.Dir}}", "github.com/alecthomas/chroma/v3"))
+	module := func(path string) string {
+		return strings.TrimSpace(run(t, ".", "go", "list", "-m", "-f", "{{.Dir}}", path))
+	}
+	chroma, regexp2 := module("github.com/alecthomas/chroma/v3"), module("github.com/dlclark/regexp2/v2")
 	for sub, from := range map[string]string{"lexers": "lexers/embedded", "styles": "styles"} {
 		want, _ := filepath.Glob(filepath.Join(chroma, from, "*.xml"))
 		got, _ := filepath.Glob(filepath.Join(at, sub, "*.xml"))
@@ -119,7 +122,16 @@ func TestRelease(t *testing.T) {
 			sameFile(t, filepath.Join(at, sub, filepath.Base(path)), path)
 		}
 	}
-	sameFile(t, filepath.Join(at, "COPYING"), filepath.Join(chroma, "COPYING"))
+	goroot := strings.TrimSpace(run(t, ".", "go", "env", "GOROOT"))
+	for name, from := range map[string]string{
+		"LICENSE":                 "LICENSE",
+		"licenses/chroma":         filepath.Join(chroma, "COPYING"),
+		"licenses/regexp2":        filepath.Join(regexp2, "LICENSE"),
+		"licenses/regexp2-attrib": filepath.Join(regexp2, "ATTRIB"),
+		"licenses/go":             filepath.Join(goroot, "LICENSE"),
+	} {
+		sameFile(t, filepath.Join(at, name), from)
+	}
 	top, err := os.ReadDir(at)
 	if err != nil {
 		t.Fatal(err)
@@ -128,7 +140,7 @@ func TestRelease(t *testing.T) {
 	for _, e := range top {
 		names = append(names, e.Name())
 	}
-	if want := []string{"COPYING", "lexers", "reglex", "styles"}; !slices.Equal(names, want) {
+	if want := []string{"LICENSE", "lexers", "licenses", "reglex", "styles"}; !slices.Equal(names, want) {
 		t.Errorf("the tarball holds %v, want %v", names, want)
 	}
 

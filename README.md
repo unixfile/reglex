@@ -165,3 +165,7 @@ To work on reglex:
 - [doc/speed.md](doc/speed.md): the log of speed work, step by step, with what was tried and dropped
 - [doc/update.md](doc/update.md): how to take reglex to a new chroma release
 - [doc/release.md](doc/release.md): how to pack reglex with chroma's XML files for each platform
+
+## License
+
+MIT, see [LICENSE](LICENSE). The languages and themes are chroma's, also under MIT.

@@ -5,6 +5,7 @@ set -eu
 
 url=https://github.com/unixfile/reglex
 chroma=github.com/alecthomas/chroma/v3
+regexp2=github.com/dlclark/regexp2/v2
 platforms='linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64'
 tmp=
 
@@ -17,9 +18,9 @@ Usage:
 
 Writes release/reglex-VERSION-OS-ARCH.tar.gz for each PLATFORM, eg
 linux/amd64, by default Linux, macOS and Windows, each on amd64 and arm64.
-A tarball holds reglex, chroma's lexers and themes as XML, and chroma's
-license. It refuses a tree with uncommitted changes and a commit that
-origin lacks.
+A tarball holds reglex, chroma's lexers and themes as XML, and the licenses
+of reglex, chroma, regexp2 and Go. It refuses a tree with uncommitted
+changes and a commit that origin lacks.
 
 Options:
   -f --force    Build all the same, and mark the version -dirty or add
@@ -55,16 +56,22 @@ cleanup() {
 # linker's FLAGS and write its tarball.
 pack() {
 	local platform="$1" source="$2" version="$3" flags="$4"
-	local os="${1%/*}" arch="${1#*/}" exe='' module='' stage='' name=''
+	local os="${1%/*}" arch="${1#*/}" exe='' module='' regex='' goroot='' stage='' name=''
 	name=reglex-$version-$os-$arch.tar
 	stage=$tmp/$os-$arch
 	[ "$os" != windows ] || exe=.exe
-	mkdir -p -- "$stage/reglex/lexers" "$stage/reglex/styles"
+	mkdir -p -- "$stage/reglex/lexers" "$stage/reglex/styles" "$stage/reglex/licenses"
 	(cd -- "$source" && CGO_ENABLED=0 GOOS=$os GOARCH=$arch \
 		go build -trimpath -buildvcs=true -ldflags="$flags" -o "$stage/reglex/reglex$exe" .) ||
 		error 5 "reglex does not build for $platform"
 	module=$(cd -- "$source" && go list -m -f '{{.Dir}}' "$chroma")
-	cp -- "$module/COPYING" "$stage/reglex/"
+	regex=$(cd -- "$source" && go list -m -f '{{.Dir}}' "$regexp2")
+	goroot=$(cd -- "$source" && go env GOROOT)
+	cp -- "$source/LICENSE" "$stage/reglex/"
+	cp -- "$module/COPYING" "$stage/reglex/licenses/chroma"
+	cp -- "$regex/LICENSE" "$stage/reglex/licenses/regexp2"
+	cp -- "$regex/ATTRIB" "$stage/reglex/licenses/regexp2-attrib"
+	cp -- "$goroot/LICENSE" "$stage/reglex/licenses/go"
 	cp -- "$module"/lexers/embedded/*.xml "$stage/reglex/lexers/"
 	cp -- "$module"/styles/*.xml "$stage/reglex/styles/"
 	tar --sort=name --mtime="@$(git log -1 --format=%ct)" --owner=0 --group=0 --numeric-owner \
