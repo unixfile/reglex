@@ -111,9 +111,9 @@ The lexers that chroma writes in Go, Haxe, HTTP and Raku, are not translated. In
 
 ## Left out
 
-A text is left out when chroma gives up on it, after its 2 s per match. Then chroma has no answer to compare with, and where it gives up depends on the machine. Where a match here runs past 5,000,000 steps and chroma answers, reglex runs again without a bound and is compared.
+A text is left out when chroma gives up on it, after its 2 s per match. Then chroma has no answer to compare with, and where it gives up depends on the machine. Where a match here runs past the [bound on steps](departures.md) and chroma answers, reglex runs again without a bound and is compared. The record counts those texts since 2026-12-25, as `lexed_again_without_a_bound`. `TestLongLiterals` compares with the bound in place.
 
-Asked one at a time, chroma gives up on 18 texts, all foreign to the language. They come from one rule each in Devicetree, 11 texts, Luau, 5 texts, and Caddyfile with Caddyfile Directives, 2 texts. reglex rewrites those rules, as [departures.md](departures.md) describes, and finishes all 18. Before the rewrite, it ran past the bound on 33 texts; chroma answered 15 of them, eg INI on a line of 4,000 spaces, and reglex gave the same tokens.
+Asked one at a time, chroma gives up on 18 texts, all foreign to the language. They come from one rule each in Devicetree, 11 texts, Luau, 5 texts, and Caddyfile with Caddyfile Directives, 2 texts. reglex rewrites those rules, as [departures.md](departures.md) describes, and finishes all 18. Before the rewrite, it ran past a bound of 5,000,000 steps on 33 texts; chroma answered 15 of them, eg INI on a line of 4,000 spaces, and reglex gave the same tokens.
 
 In a trial of 2026-12-18, a full run with 8 jobs at a time on an i7-10510U, chroma gave up on 24: two more from Devicetree, one more from Luau, and three that take it over 2 s only under load, from V's and V shell's `(?<=module\s+\w[^\n]*\s+)(//[^\n]+\n)+(?=\n)` and JSONata's `'(\\|\\'|[^'])*'`.
 

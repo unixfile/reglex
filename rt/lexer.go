@@ -100,7 +100,7 @@ type Slow struct {
 // Run holds what the nested lexers of one text share.
 type Run struct {
 	Slow  []Slow
-	Limit int // steps a match may take, MaxSteps when 0
+	Limit int // steps a match may take, when 0 as MaxSteps and StepsPerByte say
 	// low is the least depth of the stack since the caller set it; the
 	// reset to the first state at a line end sets it to 0.
 	low int
@@ -358,7 +358,7 @@ func (l *Lexer) run(r *Run, out []Span, t string, end int, first string, nested 
 	// called this one.
 	defer func(low int) { r.low = low }(r.low)
 	c := l.compile()
-	m := &M{Text: t, Limit: r.Limit}
+	m := newM(t, r.Limit)
 	top, ok := c.index[first]
 	if !ok {
 		top = moveUnknown

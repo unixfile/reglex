@@ -254,7 +254,7 @@ def against(r, old):
 def same_counts(r, old):
     bad = 0
     n = 0
-    loose = re.compile(r".*\.(left_out(\.\d+)?|rules_out_of_\w+)|tests\..*")
+    loose = re.compile(r".*\.(left_out(\.\d+)?|lexed_again_without_a_bound|rules_out_of_\w+)|tests\..*")
     for run in {**old.counts, **r.counts}:
         a, b = old.counts.get(run, {}), r.counts.get(run, {})
         for key in {**a, **b}:

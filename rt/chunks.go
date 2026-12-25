@@ -144,7 +144,7 @@ func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t string, end, top int, out
 			ch := &chunks[i]
 			defer func() { recover() }()
 			ch.run.Limit, ch.run.made = r.Limit, r.made
-			cm := &M{Text: t, Limit: r.Limit}
+			cm := newM(t, r.Limit)
 			lim := limit(i)
 			pos, stack := b, slices.Clone(start)
 			ch.out = make([]Span, 0, (lim-b)/8+16)

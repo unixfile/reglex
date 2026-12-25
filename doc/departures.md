@@ -1,6 +1,6 @@
 # Departures
 
-This page lists where reglex departs from chroma: the languages it lacks, the tokens it gives in another form and the rules it writes in another way.
+This page lists where reglex departs from chroma: the languages it lacks, the tokens it gives in another form, the bounds it sets and the rules it writes in another way.
 
 ## Languages
 
@@ -28,6 +28,12 @@ The two lexers of Plan 9 rc differ. On chroma's sample of 1,179 characters they 
 reglex leaves out empty tokens, and gives a run of one-character tokens of one type as one token. The text and the type of each character are chroma's.
 
 chroma's registry finds a lexer by name, alias or file name. The C and the JavaScript find one by name or alias only.
+
+## Bounds
+
+chroma gives a match 2 s and then panics. reglex counts steps instead, so that a text gives the same tokens on every machine: 5,000,000 for a match, and 64 more for each byte of the text, or for each character in C and JavaScript. A match that runs out of steps fails, and the lexer goes on with the next rule, without an error.
+
+So reglex can differ from chroma on a match that takes that many steps and that chroma finishes in 2 s. A long literal is not such a match: of the raw strings and heredocs tried in seven languages, those of C++ take the most, some seven steps a byte. `TestLongLiterals` compares two of 4 MB with chroma.
 
 ## Rules
 

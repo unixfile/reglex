@@ -7,8 +7,11 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-/* Steps one match may take by default, where chroma allows 2 s. */
+/* Steps one match may take by default, where chroma allows 2 s, and those
+   added for each character of the text, so that a long literal has the steps
+   to reach its end. */
 #define RX_MAX_STEPS 5000000
+#define RX_STEPS_PER_CHAR 64
 /* Steps a match takes before rx_seen keeps count. */
 #define RX_MEMO_AFTER 10000
 /* Calls to a lexer inside each other by default, each up to some 700
@@ -74,7 +77,7 @@ typedef struct rx_m {
 	int32_t nstack, capstack;
 	rx_change *trail;
 	int32_t ntrail, captrail;
-	int64_t steps, limit; /* limit 0 is RX_MAX_STEPS */
+	int64_t steps, limit;
 	int slow;
 	uint64_t **seen; /* a bitmap of positions for each split rx_seen noted */
 	int32_t *seenwords;
@@ -366,7 +369,7 @@ typedef int (*rx_hostlex)(int32_t host, const int32_t *text, int32_t n, int nest
 
 /* What the lexers of one text share, and what they give. */
 typedef struct rx_run {
-	int64_t limit; /* steps a match may take, RX_MAX_STEPS when 0 */
+	int64_t limit; /* steps a match may take, when 0 as RX_MAX_STEPS says */
 	rx_resolver resolve; /* rx_find_lexer when NULL */
 	rx_hostlex hostlex;
 	void *ctx;
@@ -480,7 +483,7 @@ static inline int rx_is_word_char(int32_t r) {
 
 static inline int rx_tick(rx_m *m) {
 	m->steps++;
-	if (m->steps > (m->limit ? m->limit : RX_MAX_STEPS))
+	if (m->steps > m->limit)
 		m->slow = 1;
 	return m->slow;
 }

@@ -323,7 +323,7 @@ func refOf(l chroma.Lexer, text string) (toks []chroma.Token, t trouble) {
 // left out. A text is left out where chroma gives up after its 2 s per
 // match: as slow if a match of mine ran out of steps too, else as
 // "chroma gives up". Where only mine runs out, it runs again without a
-// bound.
+// bound, and verdict gives those matches too.
 func verdict(p *pair, text string) (string, string, []rt.Slow) {
 	mine, r, t := mineOf(p.tok(), text, 0)
 	ref, rerr := refOf(p.ref, text)
@@ -338,9 +338,9 @@ func verdict(p *pair, text string) (string, string, []rt.Slow) {
 	}
 	if t != "" || rerr != "" {
 		if t != "" && rerr != "" {
-			return "both panic", "", nil
+			return "both panic", "", r.Slow
 		}
-		return "differs", fmt.Sprintf("mine %q, chroma %q", t, rerr), nil
+		return "differs", fmt.Sprintf("mine %q, chroma %q", t, rerr), r.Slow
 	}
 	for i := range max(len(mine), len(ref)) {
 		if i >= len(mine) || i >= len(ref) || mine[i] != ref[i] {
@@ -351,10 +351,10 @@ func verdict(p *pair, text string) (string, string, []rt.Slow) {
 				}
 				return s
 			}
-			return "differs", fmt.Sprintf("mine%s\n      chroma%s", tail(mine), tail(ref)), nil
+			return "differs", fmt.Sprintf("mine%s\n      chroma%s", tail(mine), tail(ref)), r.Slow
 		}
 	}
-	return "same", "", nil
+	return "same", "", r.Slow
 }
 
 func each[T any](items []T, f func(T)) {
@@ -382,7 +382,7 @@ type job struct {
 func compareAll(t *testing.T, jobs []job) {
 	var mu sync.Mutex
 	counts := map[string]int{}
-	bytes := 0
+	bytes, again := 0, 0
 	bad := map[string][]string{}
 	var leftOut []string
 	slowRules := map[string]int{}
@@ -392,6 +392,9 @@ func compareAll(t *testing.T, jobs []job) {
 		defer mu.Unlock()
 		counts[v]++
 		bytes += len(j.s.text)
+		if len(sl) > 0 && v != "slow" {
+			again++
+		}
 		switch v {
 		case "same":
 		case "differs":
@@ -412,6 +415,7 @@ func compareAll(t *testing.T, jobs []job) {
 	record(t, "bytes", bytes)
 	record(t, "differ", counts["differs"])
 	record(t, "left_out", len(leftOut))
+	record(t, "lexed_again_without_a_bound", again)
 	slices.Sort(leftOut)
 	for i, s := range leftOut {
 		record(t, fmt.Sprintf("left_out.%d", i), s)
@@ -442,6 +446,32 @@ func BenchmarkSamples(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+// TestLongLiterals compares a literal of 4 MB with chroma's, with the bound
+// on steps that a caller gets. The other checks lex again without a bound
+// where only a match of mine runs out of steps, so they do not see it.
+func TestLongLiterals(t *testing.T) {
+	pairs, _ := load()
+	text := strings.Repeat("local data 0123456789 abcdef, the text of a long literal\n", 70_000)
+	for _, c := range []struct{ file, before, after string }{
+		{"bash", "cat <<EOF\n", "EOF\nls\n"},
+		{"c++", "auto s = R\"x(\n", ")x\";\nint y;\n"},
+	} {
+		for _, p := range pairs {
+			if p.file != c.file {
+				continue
+			}
+			mine, r, trouble := mineOf(p.tok(), c.before+text+c.after, 0)
+			ref, rerr := refOf(p.ref, c.before+text+c.after)
+			if len(r.Slow) > 0 || trouble != "" || rerr != "" {
+				t.Errorf("%s: %d matches ran out of steps, trouble %q, chroma's %q", c.file, len(r.Slow), trouble, rerr)
+			}
+			if !slices.Equal(mine, ref) {
+				t.Errorf("%s: %d tokens, chroma %d", c.file, len(mine), len(ref))
+			}
+		}
 	}
 }
 

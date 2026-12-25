@@ -24,9 +24,11 @@ void rx_grow_stack(rx_m *m) { m->stack = grow(m->stack, &m->capstack, sizeof *m-
 void rx_grow_trail(rx_m *m) { m->trail = grow(m->trail, &m->captrail, sizeof *m->trail); }
 
 /* m_init readies m for another text. m is all zero or was used before; its
-   bitmaps are clear, as each match leaves them. */
+   bitmaps are clear, as each match leaves them. A limit of 0 is the default
+   bound on steps. */
 static void m_init(rx_m *m, const int32_t *text, int32_t n, int64_t limit) {
-	m->text = text, m->n = n, m->limit = limit;
+	m->text = text, m->n = n;
+	m->limit = limit ? limit : RX_MAX_STEPS + (int64_t)RX_STEPS_PER_CHAR * n;
 }
 
 static void m_free(rx_m *m) {

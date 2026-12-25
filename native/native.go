@@ -154,7 +154,7 @@ func runes(p *C.int32_t, n C.int32_t) string {
 
 // Tokens lexes text from the root state, as rt.Lexer's Tokens does, with
 // calls to other lexers given by find. limit bounds the steps of a match,
-// rt.MaxSteps when 0. It gives the tokens, the matches that ran out of
+// the default bound when 0. It gives the tokens, the matches that ran out of
 // steps, and where chroma would panic, the trouble. A host's panic is
 // panicked again.
 func (l *Lexer) Tokens(text string, nested bool, limit int, find Finder) ([]chroma.Token, []Slow, string) {

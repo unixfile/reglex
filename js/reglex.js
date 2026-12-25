@@ -6,7 +6,9 @@ import { WORD, FOLDS, ERROR, OTHER, IGNORE } from "./tables.js";
 
 export { NAMES, CLASSES } from "./tables.js";
 
-const MAX_STEPS = 5_000_000; // of one match, where chroma allows 2 s
+// The steps of one match, where chroma allows 2 s, and those added for each
+// character of the text, so that a long literal has the steps to reach its end.
+const MAX_STEPS = 5_000_000, STEPS_PER_CHAR = 64;
 const MEMO_AFTER = 10_000; // steps a match takes before it notes where it was
 const MAX_STUCK = 1000; // rounds at one position before chroma moves on
 const MAX_DEPTH = 1024; // calls to a lexer inside each other
@@ -441,7 +443,7 @@ class Job {
 		this.size = 0;
 		this.depth = 0;
 		this.slow = [];
-		this.steps = (options && options.steps) || MAX_STEPS;
+		this.steps = (options && options.steps) || 0;
 	}
 	make(t) {
 		const at = MADE + this.size;
@@ -763,7 +765,7 @@ export class Lexer {
 			}
 			ran = null;
 			for (; rule === null && w < rules.length; w++) {
-				maxSteps = job.steps;
+				maxSteps = job.steps || MAX_STEPS + STEPS_PER_CHAR * n;
 				if (match(rules[w], sets, t, n, pos)) rule = rules[w];
 				if (slow) job.slow.push({ lexer: this.name, state, rule: w, pos, text: t });
 			}
@@ -1060,7 +1062,7 @@ export function lexer(file, name, aliases, strings, data) {
 export function matchAt(lexer, state, rule, t, pos, limit) {
 	if (lexer.states === null) lexer.load();
 	const r = lexer.states.find((s) => s.name === state).rules[rule];
-	maxSteps = limit || MAX_STEPS;
+	maxSteps = limit || MAX_STEPS + STEPS_PER_CHAR * t.length;
 	const ok = match(r, lexer.sets, t, t.length, pos);
 	if (slow) return "slow";
 	return ok ? Array.from(regs.subarray(0, 2 * r.groups)) : null;

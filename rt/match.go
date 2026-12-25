@@ -3,13 +3,28 @@
 package rt
 
 import (
+	"math"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 )
 
-// MaxSteps bounds one match by default, where chroma allows 2 s.
-const MaxSteps = 5_000_000
+// MaxSteps and StepsPerByte bound one match by default, where chroma allows
+// 2 s: MaxSteps steps, and StepsPerByte more for each byte of the text, so
+// that a long literal has the steps to reach its end.
+const (
+	MaxSteps     = 5_000_000
+	StepsPerByte = 64
+)
+
+// newM gives an M for text whose matches take at most limit steps, or the
+// default bound when limit is 0.
+func newM(text string, limit int) *M {
+	if limit == 0 {
+		limit = int(min(MaxSteps+StepsPerByte*int64(len(text)), math.MaxInt))
+	}
+	return &M{Text: text, Limit: limit}
+}
 
 // Branch is an untried way on: an instruction, a position and the length
 // of the trail to go back to.
