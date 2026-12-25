@@ -130,3 +130,13 @@ func TestReadmeHelp(t *testing.T) {
 		t.Error("README.md does not have the text of reglex -h")
 	}
 }
+
+// TestVersionNamesChroma checks that reglex -V gives the chroma of go.mod.
+func TestVersionNamesChroma(t *testing.T) {
+	dir := t.TempDir()
+	run(t, ".", "go", "build", "-o", filepath.Join(dir, "reglex"), ".")
+	want := "\nchroma=" + strings.TrimSpace(run(t, ".", "go", "list", "-m", "-f", "{{.Version}}", "github.com/alecthomas/chroma/v3")) + "\n"
+	if v := run(t, dir, "./reglex", "-V"); !strings.Contains(v, want) {
+		t.Errorf("reglex -V gives %q, want %q in it", v, want)
+	}
+}

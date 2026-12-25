@@ -149,10 +149,13 @@ func parseCodeStates(v string) (int, error) {
 // lacks; release.sh sets it.
 var pushed string
 
-// versionText gives where and from which commit reglex was built, in
-// keyval.
+// chromaPath is chroma's module without its major version.
+const chromaPath = "github.com/alecthomas/chroma/"
+
+// versionText gives where and from which commit reglex was built, and the
+// version of the chroma it holds, in keyval.
 func versionText() string {
-	url, rev, version := "unknown", "unknown", "unknown"
+	url, rev, version, chroma := "unknown", "unknown", "unknown", "unknown"
 	if info, ok := debug.ReadBuildInfo(); ok {
 		if info.Main.Path != "" {
 			url = "https://" + info.Main.Path
@@ -165,8 +168,13 @@ func versionText() string {
 				rev = s.Value
 			}
 		}
+		for _, d := range info.Deps {
+			if strings.HasPrefix(d.Path, chromaPath) {
+				chroma = d.Version
+			}
+		}
 	}
-	text := "url=" + url + "\nrev=" + rev + "\nversion=" + version + "\n"
+	text := "url=" + url + "\nrev=" + rev + "\nversion=" + version + "\nchroma=" + chroma + "\n"
 	if pushed != "" {
 		text += "pushed=" + pushed + "\n"
 	}
