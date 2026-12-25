@@ -562,7 +562,7 @@ func writeJSRuntime(out string, written []string) error {
 	for _, m := range written {
 		fmt.Fprintf(&all, "import %s;\n", jsString("./"+m+".js"))
 	}
-	all.WriteString("export * from \"./reglex.js\";\n")
+	all.WriteString("export { find, setResolver, NAMES, CLASSES } from \"./reglex.js\";\n")
 	src, err := fs.ReadFile(jsFiles, "js/reglex.js")
 	return errors.Join(err,
 		os.WriteFile(filepath.Join(out, "reglex.js"), src, 0o644),

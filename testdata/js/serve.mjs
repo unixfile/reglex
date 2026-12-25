@@ -6,7 +6,9 @@ import { readSync, writeSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolve as path } from "node:path";
 
-const { find, matchAt, resolve } = await import(pathToFileURL(path(process.argv[2], "all.js")));
+const load = (name) => import(pathToFileURL(path(process.argv[2], name)));
+const { find, setResolver } = await load("all.js");
+const { matchAt } = await load("reglex.js");
 
 let kept = Buffer.alloc(0);
 const chunk = Buffer.alloc(1 << 20);
@@ -35,7 +37,7 @@ function ask(v) {
 }
 
 const known = new Map();
-resolve((name) => {
+setResolver((name) => {
 	if (!known.has(name)) {
 		const a = ask({ find: name });
 		known.set(name, a.lexer ? find(a.lexer) : a.host ? (text, nested) => {

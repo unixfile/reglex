@@ -17,7 +17,7 @@ Without help, a missing language has no lexer, and a block of it in eg Markdown 
 
 - Go: `SetRegistry` with chroma's registry, and chroma's own lexer does it, [go.md](go.md)
 - C: `rx_run.resolve` and `rx_run.hostlex`, with a lexer from the program, [c.md](c.md)
-- JavaScript: `resolve`, with a lexer from the page, [js.md](js.md)
+- JavaScript: `setResolver`, with a lexer from the page, [js.md](js.md)
 
 The checks compare the C and the JavaScript with chroma's own lexers supplied in this way.
 

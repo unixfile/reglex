@@ -494,10 +494,10 @@ export function find(name) {
 	return e ? e.lexer : null;
 }
 
-// resolve sets the function that gives the lexer a rule calls by name, in
+// setResolver sets the function that gives the lexer a rule calls by name, in
 // place of find: a Lexer, a function of a text and whether it is nested
 // that gives pairs of a type and a value, or null.
-export function resolve(f) {
+export function setResolver(f) {
 	resolver = f;
 }
 
