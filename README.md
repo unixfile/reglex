@@ -1,12 +1,12 @@
 # reglex
 
-reglex makes fast lexers for syntax highlighting, in Go, C or JavaScript, for 320 languages. A lexer is the part of a highlighter that splits source code into tokens, eg keywords, strings and comments, so that each kind can get its colour.
+reglex generates fast lexers for syntax highlighting, as Go, C or JavaScript. A lexer is the part of a highlighter that splits source code into tokens, eg keywords, strings and comments, so that each kind can get its colour. There are lexers for 320 languages, eg Python, HTML and YAML.
 
-The languages come from [chroma](https://github.com/alecthomas/chroma), a syntax highlighter written in Go and used by eg the site generator Hugo. chroma describes most of its languages in XML files, many of them converted from the Python highlighter [Pygments](https://pygments.org), as rules made of regular expressions, and runs those through a regex engine each time it lexes a text. reglex reads the same files once and writes each language as code of its own.
+The rules for each language come from [chroma](https://github.com/alecthomas/chroma), a syntax highlighter in Go, used by eg the site generator Hugo. chroma keeps most of its lexers as XML files, many of them converted from the Python highlighter [Pygments](https://pygments.org). The rules are built on regular expressions, which chroma runs through a regex engine whenever it lexes a text. reglex reads the same files once and turns each into code that runs without one.
 
-The code gives the same tokens for far less work. Over 25 common languages the generated Go takes a median 23 times fewer CPU cycles than chroma v3.1.1 and the C 164, as [doc/bench.md](doc/bench.md) shows. A program in another language can call the C, and the JavaScript colours code in a browser.
+The generated lexers do far less work for the same tokens. Over 25 common languages the Go takes a median 23 times fewer CPU cycles than chroma v3.1.1 and the C 164, without UTF-8 decoding, as [doc/bench.md](doc/bench.md) shows. A program in eg Python or Rust can call the C, and the JavaScript runs in a browser.
 
-The tokens are chroma's, except that empty ones are left out and a run of one-character tokens of one type comes as one. All 320 XML files translate, and no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. Three languages that chroma writes in Go are missing: Haxe, HTTP and Raku. [doc/departures.md](doc/departures.md) lists every difference from chroma.
+The tokens are chroma's, except that empty ones are left out and a run of one-character tokens of one type comes as one. All 320 XML files translate, and no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. Haxe, HTTP and Raku are missing, since chroma writes those lexers in Go, not XML. [doc/departures.md](doc/departures.md) lists every difference from chroma.
 
 ## Install
 
@@ -18,7 +18,7 @@ cd reglex
 go build
 ```
 
-chroma's XML files come with it, in Go's module cache. The languages and the themes lie in two directories:
+chroma's XML files come with it, in Go's module cache. The lexers and the themes lie in two directories:
 
 ```
 chroma=$(go list -m -f '{{.Dir}}' github.com/alecthomas/chroma/v3)
@@ -26,7 +26,7 @@ xml=$chroma/lexers/embedded
 styles=$chroma/styles
 ```
 
-Every command takes a directory to write to and then the files, so `"$xml"/*.xml` writes all languages.
+Every command takes a directory to write to and then the files, so `"$xml"/*.xml` writes all 320 lexers.
 
 ## A lexer in Go
 
@@ -142,10 +142,8 @@ To work on reglex:
 
 ## What it builds on
 
-The rules for the languages are the work of others:
-
-- [Pygments](https://pygments.org), the Python highlighter by Georg Brandl and many contributors. The model of lexers as states and rules, the token types and many of the lexers and themes come from there.
-- [chroma](https://github.com/alecthomas/chroma), by Alec Thomas. It brought Pygments to Go, turned the lexers into XML and added more. reglex reads those files, and chroma's output is what reglex is checked against.
+- [Pygments](https://pygments.org), by Georg Brandl and many contributors. The model of lexers as states and rules, the token types and many of the lexers and themes come from there.
+- [chroma](https://github.com/alecthomas/chroma), by Alec Thomas. It brought Pygments to Go, turned the lexers into XML and added more. reglex reads those files and is checked against chroma's output.
 - [regexp2](https://github.com/dlclark/regexp2), by Doug Clark, a port of .NET's regex engine to Go. chroma matches with it, and reglex reads each pattern with its parser.
 
 ## License
