@@ -18,9 +18,10 @@ func TestBenchUsageIsDocopt(t *testing.T) {
 		t.Skip("uv is not installed")
 	}
 	for script, lines := range map[string]string{
-		"run.sh":        "corpus out\n--rounds=1 --lang=C --lang=C++ --collector-off -- corpus out\n--rev HEAD --base=a --busy=5 --cpus=0-7 corpus out\n--resume --rounds=2 corpus out\n-h\n-V\n",
+		"run.sh":        "corpus out\n--rounds=1 --lang=C --lang=C++ --collector-off -- corpus out\n--rev HEAD --base=a --busy=5 --cpus=0-7 corpus out\n--resume --rounds=2 corpus out\n--all-langs --rounds=1 corpus out\n-h\n-V\n",
+		"all.sh":        "corpus out\n--rev=HEAD --wait=60 --all-langs -- corpus out\n-h\n-V\n",
 		"compare.sh":    "old new corpus out\n--rounds 1 --lang=C --collector-off old new corpus out\n-h\n-V\n",
-		"check.sh":      "corpus out\n--rev=HEAD -- corpus out\n-h\n-V\n",
+		"check.sh":      "corpus out\n--rev=HEAD -- corpus out\n--resume corpus out\n-h\n-V\n",
 		"table.py":      "\n--against=old\n-h\n-V\n",
 		"../release.sh": "\n-f\n--force linux/amd64 linux/arm64\n-h\n-V\n",
 	} {
@@ -62,11 +63,15 @@ func TestBenchArguments(t *testing.T) {
 		{"run.sh --busy=x c " + out, 22, "not a percentage: x"},
 		{"run.sh c " + t.TempDir(), 17, "exists"},
 		{"run.sh --resume c " + t.TempDir(), 2, "no stopped run"},
+		{"run.sh --all-langs --lang=C c " + out, 22, "exclude each other"},
 		{"compare.sh a b c", 22, "want OLD, NEW, CORPUS and OUT"},
 		{"compare.sh --rev=x a b c " + out, 22, "unknown flag: --rev=x"},
 		{"check.sh c", 22, "want CORPUS and OUT"},
 		{"check.sh --rev", 22, "missing value: --rev"},
 		{"check.sh c " + t.TempDir(), 17, "exists"},
+		{"check.sh --resume c " + t.TempDir(), 2, "no stopped run"},
+		{"all.sh c", 22, "want CORPUS and OUT"},
+		{"all.sh c " + t.TempDir(), 17, "exists"},
 	} {
 		w := strings.Fields(c.args)
 		msg, err := exec.Command("bench/"+w[0], w[1:]...).CombinedOutput()
@@ -153,6 +158,8 @@ func TestBenchTable(t *testing.T) {
 		says                string
 	}{
 		{"same speed", benchRecord, "", "", 0, "Go: a median 40.0 recorded, 40.0 now, +0.0%"},
+		{"more cycles are shown, not judged", benchRecord, "/lexer=c          5   1000 bytes   10.0 cycles/B", "/lexer=c          5   1000 bytes   20.0 cycles/B", 0,
+			"C, by cycles, not judged: a median 1.0 recorded, 0.5 now, -50.0%"},
 		{"within 3%", benchRecord, "400 ns/B", "409 ns/B", 0, "same"},
 		{"slower by 5%", benchRecord, "10.0 ns/B", "10.5 ns/B", 34, "differs"},
 		{"another CPU", benchRecord, "cpu_model: A CPU", "cpu_model: B CPU", 0, "not judged"},

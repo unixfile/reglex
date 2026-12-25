@@ -1,5 +1,5 @@
 # shellcheck shell=sh
-# lib.sh: what run.sh, compare.sh and check.sh share.
+# lib.sh: what run.sh, compare.sh, check.sh and all.sh share.
 
 unset CDPATH
 repo=$(cd -- "${0%/*}/.." && pwd)
@@ -94,15 +94,31 @@ module() {
 	awk -v m="$2" '$1 == m { print $2 }' "$1/go.mod"
 }
 
-# finish: end the record, with the step that failed unless the run came to
-# its end.
+# go_on REV COMMAND: check that the run in the record's directory stopped
+# and was COMMAND on the commit REV, and take its start from the record.
+go_on() {
+	local rev="$1" command="$2" old=''
+	[ -e "${record%/*}/build/ready" ] || error 2 "no stopped run in ${record%/*}"
+	old=$(sed -n 's/^result: //p' "$record")
+	[ -z "$old" ] || error 2 "the run in ${record%/*} ended: $old"
+	old=$(sed -n 's/^command: //p' "$record")
+	[ "$old" = "$(printf '%s' "$command" | sed "s|$HOME|~|g")" ] || error 22 "the run in ${record%/*} was: $old"
+	[ "$(sed -n 's/^commit: //p' "$record")" = "$rev" ] || error 22 "the run in ${record%/*} had another commit than $rev"
+	started=$(date -d "$(sed -n 's/^date: //p' "$record")" +%s)
+}
+
+# finish STATUS: end the record of a run that exits with STATUS, with the
+# step that failed or that a signal stopped, unless it came to its end.
 finish() {
+	local status="$1"
 	if [ -z "$record" ] || [ ! -e "$record" ]; then
 		return 0
 	fi
 	field seconds "$(($(date +%s) - started))"
 	if [ -z "$step" ]; then
 		field result ok
+	elif [ "$status" -eq 130 ] || [ "$status" -eq 143 ]; then
+		field result "stopped: $step"
 	else
 		field result "failed: $step"
 		errmsg 5 "failed: $step, see ${record%/*}"
@@ -111,7 +127,7 @@ finish() {
 
 # on_exit: run finish however the script ends.
 on_exit() {
-	trap finish EXIT
+	trap 'finish $?' EXIT
 	trap 'exit 130' INT
 	trap 'exit 143' TERM
 }

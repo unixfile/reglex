@@ -12,7 +12,8 @@ record with the one in FILE, eg bench/results/bench.txt, and exits 34 when
 they differ: a benchmark's speed as a multiple of chroma's by over 3% at
 the median of the languages or 10% for one, or a check's count at all. The
 texts left out do not count, since chroma gives up by the clock. Speeds on
-another CPU model are shown and not judged.
+another CPU model are shown and not judged. Cycles are shown and not judged
+where both records count them.
 
 Options:
   --against=FILE  Compare the record on stdin with the one in FILE.
@@ -290,6 +291,14 @@ def same_times(r, old):
         ok = ok and inside
         print(f"{name}: a median {a:.1f} recorded, {b:.1f} now, {100 * (b / a - 1):+.1f}%; most {100 * change[s][worst]:+.1f}% for {worst}: "
               + ("same" if inside else "differs"))
+    for s, name in SIDES.items():
+        if all(q.has("new", "on", x, "cycles/B") for q in (old, r) for x in ("chroma", s)):
+            a, b = (q.over(s, "cycles/B") for q in (old, r))
+            moved = {x: b[x] / a[x] - 1 for x in b}
+            worst = max(moved, key=lambda x: abs(moved[x]))
+            a, b = (statistics.median(q.values()) for q in (a, b))
+            print(f"{name}, by cycles, not judged: a median {a:.1f} recorded, {b:.1f} now, {100 * (b / a - 1):+.1f}%; "
+                  f"most {100 * moved[worst]:+.1f}% for {worst}")
     if r.fields["cpu_model"] != old.fields["cpu_model"]:
         print("The CPU models differ, so the speeds are not judged.")
         return True

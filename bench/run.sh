@@ -14,8 +14,8 @@ usage() {
 	cat <<'EOF'
 Usage:
   run.sh [--rounds=N] [--rev=REV] [--base=REV] [--collector-off]
-         [--lang=NAME]... [--busy=PCT] [--cpus=LIST] [--resume]
-         [--] CORPUS OUT
+         [--lang=NAME]... [--all-langs] [--busy=PCT] [--cpus=LIST]
+         [--resume] [--] CORPUS OUT
   run.sh -h | --help
   run.sh -V | --version
 
@@ -36,6 +36,7 @@ Options:
   --collector-off  Time each round also with Go's garbage collector off.
   --lang=NAME      Time this language, by chroma's name; repeat for more. By
                    default 25 common ones.
+  --all-langs      Time every language that has files in CORPUS.
   --busy=PCT       Refuse to time when more than PCT percent of all CPU time
                    is busy [default: 1].
   --cpus=LIST      Run on these CPUs, eg 0-7. By default the performance
@@ -121,26 +122,20 @@ stopped() {
 		rm -- "$out/round.txt"
 	fi
 	record=$out/record.txt
-	finish
+	finish "$status"
 }
 
-# go_on REV BASE ARGS: check that the run in OUT stopped and had the same
-# options, and set started and round from its record.
-go_on() {
-	local rev="$1" base="$2" args="$3" old=''
-	[ -e "$out/build/ready" ] || error 2 "no stopped run in $out"
-	old=$(sed -n 's/^command: //p' "$record")
-	[ "$old" = "$(printf '%s' "bench/run.sh $args" | sed "s|$HOME|~|g")" ] || error 22 "the run in $out was: $old"
-	[ "$(sed -n 's/^commit: //p' "$record")" = "$rev" ] || error 22 "the run in $out timed another commit than $rev"
+# next_round BASE: check that the stopped run had the base BASE, and set
+# round to the first one its record lacks.
+next_round() {
+	local base="$1"
 	[ "$(sed -n 's/^base: //p' "$record")" = "$base" ] || error 22 "the run in $out had another base than ${base:-none}"
-	# shellcheck disable=SC2034 # finish in lib.sh reads it
-	started=$(date -d "$(sed -n 's/^date: //p' "$record")" +%s)
 	round=$(sed -n 's/^round: //p' "$record" | tail -n 1)
 	round=$((${round:-0} + 1))
 }
 
 main() {
-	local resume='' whole='' arg='' rounds=4 rev=HEAD base='' off='' names='' max=1 cpus='' corpus='' args=''
+	local resume='' all='' whole='' arg='' rounds=4 rev=HEAD base='' off='' names='' max=1 cpus='' corpus='' args=''
 	local tree='' pattern='' limit='' gogc='' side='' f=/sys/devices/cpu_core/cpus
 	[ ! -r "$f" ] || cpus=$(cat "$f")
 	for arg in "$@"; do
@@ -158,6 +153,7 @@ main() {
 			;;
 		--collector-off) off=off ;;
 		--resume) resume=yes ;;
+		--all-langs) all=yes ;;
 		--rounds=* | --rev=* | --base=* | --lang=* | --busy=* | --cpus=*)
 			f=${1#*=}
 			case $1 in
@@ -187,6 +183,7 @@ main() {
 		shift
 	done
 	[ $# -eq 2 ] || usage_error "want CORPUS and OUT"
+	[ -z "$all" ] || [ -z "$names" ] || usage_error "--all-langs and --lang exclude each other"
 	case $rounds in '' | *[!0-9]* | 0) usage_error "not a number of rounds: $rounds" ;; esac
 	case $max in '' | *[!0-9.]*) usage_error "not a percentage: $max" ;; esac
 	need go git "${CC:-cc}" ar tar awk
@@ -200,11 +197,13 @@ main() {
 	[ -z "$base" ] || base=$(commit "$base")
 	[ -n "$names" ] || names=$(printf '%s\n' "$langs" | tr ' ' '\n')
 	pattern="Corpus/lang=($(printf '%s\n' "$names" | grep . | sed 's/[].[*+?()|^$\\{}]/\\&/g' | paste -sd'|'))\$"
+	[ -z "$all" ] || pattern='^BenchmarkCorpus$'
 	tree=$out/build/new
 	whole=$out/record.txt
 	record=$whole
 	if [ -n "$resume" ]; then
-		go_on "$rev" "$base" "$args"
+		go_on "$rev" "bench/run.sh $args"
+		next_round "$base"
 		require_idle "$max"
 		trap stopped EXIT
 		trap 'exit 130' INT

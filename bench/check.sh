@@ -4,10 +4,13 @@
 set -eu
 . "${0%/*}/lib.sh"
 
+# out is the directory of the run.
+out=
+
 usage() {
 	cat <<'EOF'
 Usage:
-  check.sh [--rev=REV] [--] CORPUS OUT
+  check.sh [--rev=REV] [--resume] [--] CORPUS OUT
   check.sh -h | --help
   check.sh -V | --version
 
@@ -21,18 +24,25 @@ whole in OUT/LOG.record.texts. It fetches the projects into CORPUS, 7.5 GB,
 where they are missing, and fails if a file it reads is not the one summed
 in testdata/corpus/SUMS. bench/table.py makes a table of the record.
 
+A run that a signal stops keeps its build and the runs of the tests that
+passed in OUT, for --resume.
+
 Options:
   --rev=REV     Check the commit REV [default: HEAD].
+  --resume      Go on with the run in OUT that stopped, with the tests that
+                did not pass yet. Give the other options as before.
   -h --help     Show this screen.
   -V --version  Show the commit of reglex this script belongs to.
 EOF
 }
 
 # tests SIDE TAGS RUN LOG ARG...: run go test in the current directory and
-# record its counts in LOG.record. It fails if a test does.
+# record its counts in LOG.record. It fails if a test does. LOG.passed marks
+# a run that passed, which is not run again.
 tests() {
 	local side="$1" tags="$2" run="$3" log="$4" status=0
 	shift 4
+	[ ! -e "$log.passed" ] || return 0
 	printf 'side: %s\nrun: %s\n' "$side" "$run" >"$log.record"
 	REGLEX_RECORD=$log.record go test -tags "$tags" -count=1 -v -timeout 7200s "$@" . >"$log" 2>&1 || status=1
 	{
@@ -40,6 +50,7 @@ tests() {
 		printf 'tests.failed: %s\n' "$(names FAIL "$log")"
 		printf 'tests.skipped: %s\n' "$(names SKIP "$log")"
 	} >>"$log.record"
+	[ "$status" -ne 0 ] || : >"$log.passed"
 	return "$status"
 }
 
@@ -70,8 +81,26 @@ names() {
 	awk -v r="$1:" '$1 == "---" && $2 == r && /^---/ { printf "%s%s", s, $3; s = " " }' "$2"
 }
 
+# stopped: on exit, keep a run that a signal stopped after its build, and
+# end the record otherwise.
+stopped() {
+	local status=$?
+	case $status in
+	130 | 143)
+		if [ -e "$out/build/ready" ]; then
+			errmsg "$status" "stopped: $step; --resume goes on with it"
+			return
+		fi
+		;;
+	esac
+	finish "$status"
+}
+
 main() {
-	local rev=HEAD corpus='' out='' tree='' failed='' vm='' go='' c='' js='' f='' n='' args="$*"
+	local rev=HEAD corpus='' resume='' arg='' args='' tree='' failed='' vm='' go='' c='' js='' f='' n=''
+	for arg in "$@"; do
+		[ "$arg" = --resume ] || args="$args${args:+ }$arg"
+	done
 	while [ $# -gt 0 ]; do
 		case $1 in
 		-h | --help)
@@ -82,6 +111,7 @@ main() {
 			version
 			exit 0
 			;;
+		--resume) resume=yes ;;
 		--rev=*) rev=${1#*=} ;;
 		--rev)
 			[ $# -ge 2 ] || usage_error "missing value: $1"
@@ -98,24 +128,36 @@ main() {
 		shift
 	done
 	[ $# -eq 2 ] || usage_error "want CORPUS and OUT"
-	need go git node "${CC:-cc}" ar tar awk
+	need go git node "${CC:-cc}" ar tar awk flock
 	corpus=$(absolute "$1")
 	out=$(absolute "$2")
-	[ ! -e "$out" ] || error 17 "$2 exists"
+	if [ -z "$resume" ] && [ -e "$out" ]; then
+		error 17 "$2 exists"
+	fi
 	rev=$(commit "$rev")
 
-	mkdir -p -- "$out"
-	step="export $rev"
 	tree=$out/build/new
-	on_exit
 	record=$out/record.txt
-	export_rev "$rev" "$tree"
-	begin checks "$rev" "$tree" "bench/check.sh $args"
-	step="fetch the corpus"
-	"$tree/testdata/corpus/fetch.sh" "$corpus"
-	step="build $rev"
-	write_lexers "$tree" "$out/build.log"
-	write_js "$tree" "$out/build.log"
+	[ -z "$resume" ] || go_on "$rev" "bench/check.sh $args"
+	mkdir -p -- "$out/build"
+	# Tests that outlive a stopped run hold the lock and write to OUT.
+	exec 9>"$out/build/lock"
+	flock -n 9 || error 114 "a run still works in $out"
+	on_exit
+	trap stopped EXIT
+	if [ -n "$resume" ]; then
+		field resumed "$(date -u +%FT%TZ)"
+	else
+		step="export $rev"
+		export_rev "$rev" "$tree"
+		begin checks "$rev" "$tree" "bench/check.sh $args"
+		step="fetch the corpus"
+		"$tree/testdata/corpus/fetch.sh" "$corpus"
+		step="build $rev"
+		write_lexers "$tree" "$out/build.log"
+		write_js "$tree" "$out/build.log"
+		: >"$out/build/ready"
+	fi
 	step="run the tests"
 	cd -- "$tree"
 	# The four at once save most of the time, but under their load chroma
@@ -135,7 +177,7 @@ main() {
 	for f in instructions Go C JavaScript; do
 		for n in '' -corpus-40 -corpus-600 -edges; do
 			cat -- "$out/$f$n.log.record" >>"$record"
-			rm -- "$out/$f$n.log.record"
+			rm -f -- "$out/$f$n.log.record" "$out/$f$n.log.passed"
 		done
 	done
 	if [ -n "$failed" ]; then
