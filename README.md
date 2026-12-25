@@ -68,7 +68,7 @@ for (let i = 0; i < spans.length; i += 3)
 	console.log(spans[i], text.slice(spans[i + 1], spans[i + 2]));
 ```
 
-[doc/js.md](doc/js.md) has the use in a page.
+[doc/js.md](doc/js.md) has the use in a page and a demo.
 
 ## A theme
 

@@ -45,6 +45,15 @@ A type is chroma's `TokenType` number. `NAMES` gives its name, eg `KeywordType`,
 
 `find(name)` gives the lexer of a name or an alias among the modules loaded, or null.
 
+## A page to try them
+
+`demo/index.html` colours code as you type or paste it, in any of the languages, and shows how long the lexer took. It needs no server of its own, only one that serves files:
+
+```
+demo/build.sh
+python3 -m http.server --bind 127.0.0.1 --directory demo
+```
+
 ## Lexers that call others
 
 A module imports the lexers it calls by a fixed name, eg HTML those of CSS and JavaScript, so one import brings them all. A name that comes from the text, eg of a code block in Markdown, is looked up among the modules loaded. Import those that such texts need, or the block is lexed as chroma lexes one of an unknown language.

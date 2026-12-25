@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reglex</title>
+<link rel="stylesheet" href="out/github.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="out/github-dark.css" media="(prefers-color-scheme: dark)">
+<style>
+:root { color-scheme: light dark; }
+body { margin: 0; height: 100dvh; display: flex; flex-direction: column; font: 15px/1.5 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; padding: 8px 12px; }
+select { font: inherit; }
+output { font-variant-numeric: tabular-nums; }
+/* The text is typed into a textarea without colour, over the same text in
+   a pre, whose highlights show. */
+#scroll { flex: 1; overflow: auto; display: grid; }
+#scroll > * { grid-area: 1 / 1; margin: 0; padding: 12px; border: 0; box-sizing: border-box; font: 14px/1.5 ui-monospace, monospace; letter-spacing: 0; tab-size: 4; white-space: pre; }
+textarea { resize: none; overflow: hidden; outline: 0; background: none; color: transparent; caret-color: light-dark(#000, #fff); }
+textarea::placeholder { color: light-dark(#59636e, #9198a1); }
+</style>
+<header>
+	<label>Language <select id="lang"></select></label>
+	<output id="said"></output>
+</header>
+<div id="scroll">
+	<pre id="shown" class="chroma" aria-hidden="true"></pre>
+	<textarea id="text" aria-label="Code" placeholder="Paste code" spellcheck="false" autocapitalize="off" autocomplete="off" autofocus></textarea>
+</div>
+<script type="module">
+import { CLASSES } from "./out/reglex.js";
+import langs from "./out/langs.js";
+
+const $ = (id) => document.getElementById(id);
+for (const [name, file] of langs) $("lang").add(new Option(name, file));
+$("lang").value = "go";
+
+async function paint() {
+	const file = $("lang").value;
+	try {
+		const { default: lexer } = await import(`./out/${file}.js`);
+		if (file !== $("lang").value) return;
+		const text = $("text").value;
+		lexer.spans(""); // reads the lexer's data, once
+		const start = performance.now();
+		const spans = lexer.spans(text);
+		const ms = performance.now() - start;
+		show(text, spans);
+		$("said").value = text ? `${text.length.toLocaleString("en")} characters in ${ms.toFixed(1)} ms` : "";
+	} catch (e) {
+		$("said").value = String(e);
+	}
+}
+
+// show puts the text in the pre and highlights its spans.
+function show(text, spans) {
+	// A text node for each line: Firefox paints the highlights of a long
+	// node slowly.
+	const lines = text.split(/(?<=\n)/).map((l) => document.createTextNode(l));
+	CSS.highlights.clear();
+	// A pre does not show an empty last line without a newline after it.
+	$("shown").replaceChildren(...lines, "\n");
+	// line holds the position at, and starts at from. The spans come in
+	// order, so it only moves on.
+	let line = 0, from = 0;
+	const place = (at, end) => {
+		while (line < lines.length - 1 && at + (end ? 0 : 1) > from + lines[line].length) from += lines[line++].length;
+		return [lines[line], at - from];
+	};
+	const found = new Map();
+	for (let i = 0; i < spans.length; i += 3) {
+		const name = CLASSES[spans[i]];
+		if (!name) continue;
+		const [startContainer, startOffset] = place(spans[i + 1], false);
+		const [endContainer, endOffset] = place(spans[i + 2], true);
+		if (!found.has(name)) found.set(name, new Highlight());
+		// A browser updates each live Range when the text changes, but no
+		// StaticRange.
+		found.get(name).add(new StaticRange({ startContainer, startOffset, endContainer, endOffset }));
+	}
+	for (const [name, h] of found) CSS.highlights.set(name, h);
+}
+
+$("text").addEventListener("input", paint);
+$("lang").addEventListener("change", paint);
+paint();
+</script>
+</html>
