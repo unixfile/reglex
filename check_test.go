@@ -451,10 +451,13 @@ func BenchmarkSamples(b *testing.B) {
 
 // TestLongLiterals compares a literal of 4 MB with chroma's, with the bound
 // on steps that a caller gets. The other checks lex again without a bound
-// where only a match of mine runs out of steps, so they do not see it.
+// where only a match of mine runs out of steps, so they do not see it. A
+// literal is left out when chroma gives up on it three times by its clock,
+// as it may under load.
 func TestLongLiterals(t *testing.T) {
 	pairs, _ := load()
 	text := strings.Repeat("local data 0123456789 abcdef, the text of a long literal\n", 70_000)
+	leftOut := 0
 	for _, c := range []struct{ file, before, after string }{
 		{"bash", "cat <<EOF\n", "EOF\nls\n"},
 		{"c++", "auto s = R\"x(\n", ")x\";\nint y;\n"},
@@ -464,15 +467,27 @@ func TestLongLiterals(t *testing.T) {
 				continue
 			}
 			mine, r, trouble := mineOf(p.tok(), c.before+text+c.after, 0)
+			if len(r.Slow) > 0 || trouble != "" {
+				t.Errorf("%s: %d matches ran out of steps, trouble %.300q", c.file, len(r.Slow), trouble)
+			}
 			ref, rerr := refOf(p.ref, c.before+text+c.after)
-			if len(r.Slow) > 0 || trouble != "" || rerr != "" {
-				t.Errorf("%s: %d matches ran out of steps, trouble %q, chroma's %q", c.file, len(r.Slow), trouble, rerr)
+			for i := 1; i < 3 && strings.Contains(string(rerr), "match timeout"); i++ {
+				ref, rerr = refOf(p.ref, c.before+text+c.after)
+			}
+			if strings.Contains(string(rerr), "match timeout") {
+				t.Logf("%s is left out: chroma gives up", c.file)
+				leftOut++
+				continue
+			}
+			if rerr != "" {
+				t.Errorf("%s: chroma's trouble %.300q", c.file, rerr)
 			}
 			if !slices.Equal(mine, ref) {
 				t.Errorf("%s: %d tokens, chroma %d", c.file, len(mine), len(ref))
 			}
 		}
 	}
+	record(t, "left_out", leftOut)
 }
 
 // Every language on its own samples.

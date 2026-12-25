@@ -123,7 +123,7 @@ The lexers that chroma writes in Go, Haxe, HTTP and Raku, are not translated. In
 
 ## Left out
 
-A text is left out when chroma gives up on it, after its 2 s per match. Then chroma has no answer to compare with, and where it gives up depends on the machine. Where a match here runs past the [bound on steps](departures.md) and chroma answers, reglex runs again without a bound and is compared. The record counts those texts since 2026-12-25, as `lexed_again_without_a_bound`. `TestLongLiterals` compares with the bound in place.
+A text is left out when chroma gives up on it, after its 2 s per match. Then chroma has no answer to compare with, and where it gives up depends on the machine. Where a match here runs past the [bound on steps](departures.md) and chroma answers, reglex runs again without a bound and is compared. The record counts those texts since 2026-12-25, as `lexed_again_without_a_bound`. `TestLongLiterals` compares with the bound in place. It leaves a literal out when chroma gives up on it three times.
 
 Asked one at a time, chroma gives up on 18 texts, all foreign to the language. They come from one rule each in Devicetree, 11 texts, Luau, 5 texts, and Caddyfile with Caddyfile Directives, 2 texts. reglex rewrites those rules, as [departures.md](departures.md) describes, and finishes all 18. Before the rewrite, it ran past a bound of 5,000,000 steps on 33 texts; chroma answered 15 of them, eg INI on a line of 4,000 spaces, and reglex gave the same tokens.
 
