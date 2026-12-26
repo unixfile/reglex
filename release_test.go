@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -29,8 +30,12 @@ func releaseRepo(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files = append(append(files, xml...), "release.sh", ".gitignore", "LICENSE", "licenses/chroma", "licenses/pygments")
-	for _, sub := range []string{"licenses", "chroma/lexers", "chroma/styles"} {
+	npm, err := filepath.Glob("npm/*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files = append(append(append(files, xml...), npm...), "release.sh", ".gitignore", "LICENSE", "licenses/chroma", "licenses/pygments")
+	for _, sub := range []string{"licenses", "chroma/lexers", "chroma/styles", "npm"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -296,6 +301,63 @@ func TestReleaseLexers(t *testing.T) {
 		if want := map[string]string{"c": "2014 1 to 4\n", "js": `"a"`}[target]; got == "" || !strings.Contains(got, want) {
 			t.Errorf("%s: the example prints\n%s", target, got)
 		}
+	}
+}
+
+// TestReleaseNpm installs the npm package as npm does, by unpacking it, and
+// runs the example of its README.
+func TestReleaseNpm(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("release.sh needs GNU tar")
+	}
+	dir := releaseRepo(t)
+	fewLexers(t, dir)
+	run(t, dir, "git", "tag", "v9.8.7")
+	run(t, dir, "./release.sh", "npm")
+	tgz := filepath.Join(dir, "release/reglex-v9.8.7-npm.tgz")
+	run(t, filepath.Join(dir, "release"), "sha256sum", "--check", "--strict", "SHA256SUMS")
+
+	at := t.TempDir()
+	run(t, at, "mkdir", "node_modules")
+	run(t, at, "tar", "-xzf", tgz, "-C", "node_modules")
+	pkg := filepath.Join(at, "node_modules/reglex")
+	if err := os.Rename(filepath.Join(at, "node_modules/package"), pkg); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"LICENSE", "LICENSE.reglex", "README.md", "VERSION", "all.js", "json.js", "lexer.d.ts", "reglex.d.ts", "reglex.js", "tables.js"} {
+		if _, err := os.Stat(filepath.Join(pkg, name)); err != nil {
+			t.Error(err)
+		}
+	}
+	var meta struct{ Version string }
+	b, err := os.ReadFile(filepath.Join(pkg, "package.json"))
+	if err := errors.Join(err, json.Unmarshal(b, &meta)); err != nil || meta.Version != "9.8.7" {
+		t.Errorf("package.json, %v, has version %q", err, meta.Version)
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node, so the package is not run")
+	}
+	readme, err := os.ReadFile("npm/README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(string(readme), "```js\n")
+	example, _, ok := strings.Cut(rest, "```")
+	if !ok {
+		t.Fatal("npm/README.md has no example")
+	}
+	writeFile(t, filepath.Join(at, "main.mjs"), []byte(example))
+	if got := run(t, at, node, "main.mjs"); !strings.Contains(got, `NameTag "\"a\""`) {
+		t.Errorf("the README's example prints\n%s", got)
+	}
+	writeFile(t, filepath.Join(at, "all.mjs"), []byte(`import { find, matchFilename } from "reglex/all";
+import html from "reglex/html";
+console.log(find("html") === html, matchFilename("a.json").name);
+for (const m of ["tables", "reglex"]) await import("reglex/" + m).then(() => console.log(m), () => {});
+`))
+	if got := run(t, at, node, "all.mjs"); got != "true JSON\n" {
+		t.Errorf("reglex/all gives %q", got)
 	}
 }
 

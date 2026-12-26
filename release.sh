@@ -28,6 +28,8 @@ of the files it wrote. An ARTIFACT is:
   c        reglex-VERSION-c.tar.xz: every lexer as C, with the runtime
   js       reglex-VERSION-js.tar.gz: every lexer as JavaScript, with the
            runtime
+  npm      reglex-VERSION-npm.tgz: the same as an npm package, with types,
+           which npm publish takes
   site     site/, the page that offers all of these, and each lexer alone;
            it brings the others along
 
@@ -73,14 +75,14 @@ build() {
 		error 5 "reglex does not build${1:+ for $1}"
 }
 
-# archive STAGE NAME: write the directory STAGE as release/NAME, a .tar.gz or
-# a .tar.xz, whose bytes depend on the files and the commit alone.
+# archive STAGE NAME: write the directory STAGE as release/NAME, a .tar.gz,
+# a .tgz or a .tar.xz, whose bytes depend on the files and the commit alone.
 archive() {
 	local stage="$1" name="$2" part="release/$2.part" size=0
 	tar --sort=name --mtime="@$(git log -1 --format=%ct)" --owner=0 --group=0 --numeric-owner \
 		--mode='u=rwX,go=rX' -C "${stage%/*}" -cf "$part.tar" "${stage##*/}"
 	case $name in
-	*.gz) gzip -9n <"$part.tar" >"$part" ;;
+	*.gz | *.tgz) gzip -9n <"$part.tar" >"$part" ;;
 	*.xz) xz -9e -T1 <"$part.tar" >"$part" ;;
 	esac
 	rm -- "$part.tar"
@@ -128,6 +130,22 @@ pack_lexers() {
 	archive "$stage" "reglex-$version-$target.tar.$suffix"
 }
 
+# pack_npm SOURCE VERSION: write every lexer as JavaScript as an npm package.
+# npm takes a semver alone, so a commit without a tag becomes 0.0.0-COMMIT.
+pack_npm() {
+	local source="$1" version="$2" stage="$tmp/npm/package" semver="${2#v}"
+	case $version in
+	v[0-9]*) ;;
+	*) semver=0.0.0-g$version ;;
+	esac
+	mkdir -p -- "$stage"
+	"$tmp/reglex" js --all "$stage" ||
+		error 5 'reglex does not write the lexers for npm'
+	cp -- "$tmp/VERSION" "$source/LICENSE" "$source"/npm/*.d.ts "$source/npm/README.md" "$stage/"
+	sed "s/\"version\": \"0\.0\.0\"/\"version\": \"$semver\"/" "$source/npm/package.json" >"$stage/package.json"
+	archive "$stage" "reglex-$version-npm.tgz"
+}
+
 # write_site SOURCE: write the page into release/site, with the archives
 # there.
 write_site() {
@@ -168,9 +186,9 @@ main() {
 		shift
 	done
 	for artifact in "$@"; do
-		case " $platforms c js site " in
+		case " $platforms c js npm site " in
 		*" $artifact "*) ;;
-		*) usage_error "not one of $platforms c js site: $artifact" ;;
+		*) usage_error "not one of $platforms c js npm site: $artifact" ;;
 		esac
 	done
 	for cmd in go git tar gzip xz sha256sum; do
@@ -211,12 +229,13 @@ main() {
 	esac
 	if [ "$all" = yes ]; then
 		# shellcheck disable=SC2086 # the list is split into words
-		set -- $platforms c js site
+		set -- $platforms c js npm site
 	fi
 	for artifact in "$@"; do
 		case $artifact in
 		site) write_site "$source" ;;
 		*/*) pack_command "$artifact" "$source" "$version" "$flags" ;;
+		npm) pack_npm "$source" "$version" ;;
 		*) pack_lexers "$artifact" "$version" ;;
 		esac
 	done

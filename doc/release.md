@@ -12,6 +12,7 @@ It writes them into `release/`, which git ignores:
 reglex-VERSION-OS-ARCH.tar.gz  the command, for Linux, macOS and Windows on amd64 and arm64
 reglex-VERSION-c.tar.xz        all 320 lexers as C, with the runtime
 reglex-VERSION-js.tar.gz       all 320 lexers as JavaScript, with the runtime
+reglex-VERSION-npm.tgz         the JavaScript again, as an npm package with types
 site/                          the page that offers all of these, and each lexer alone
 SHA256SUMS                     the sums of the files this run wrote
 ```
@@ -52,6 +53,12 @@ Writing C, JavaScript or CSS needs neither Go nor chroma, since the command hold
 ```
 
 The archives of the lexers unpack to `reglex-c` and `reglex-js`. Each holds what `reglex c --all` or `reglex js --all` writes, with `LICENSE.reglex`, and `VERSION`. [c.md](c.md) and [js.md](js.md) have their use.
+
+The npm package holds what `reglex js --all` writes, with the files of [npm/](../npm): `package.json`, a README and types for TypeScript. `import json from "reglex/json"` takes one language. Its version is the tag without the `v`, and a commit without a tag gets `0.0.0-gCOMMIT`. Once the tag is public, this publishes it, and npm asks for a login and a second factor:
+
+```sh
+npm publish --access=public ./release/reglex-VERSION-npm.tgz
+```
 
 ## Before a version
 

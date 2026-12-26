@@ -1,0 +1,30 @@
+{
+  "name": "reglex",
+  "version": "0.0.0",
+  "description": "Syntax highlighting: chroma's lexers for 320 languages as JavaScript modules, with the same tokens",
+  "keywords": ["syntax-highlighting", "highlighter", "lexer", "tokenizer", "chroma", "pygments"],
+  "homepage": "https://reglex.frans.sh",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/unixfile/reglex.git"
+  },
+  "license": "MIT AND BSD-2-Clause",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./reglex.d.ts",
+      "default": "./reglex.js"
+    },
+    "./all": {
+      "types": "./reglex.d.ts",
+      "default": "./all.js"
+    },
+    "./package.json": "./package.json",
+    "./reglex": null,
+    "./tables": null,
+    "./*": {
+      "types": "./lexer.d.ts",
+      "default": "./*.js"
+    }
+  }
+}
