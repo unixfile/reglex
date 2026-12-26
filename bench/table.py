@@ -30,7 +30,7 @@ import sys
 MEDIAN_TOLERANCE = 0.03
 LANGUAGE_TOLERANCE = 0.10
 
-SIDES = {"gen": "Go", "spans": "Go, spans", "c": "C"}
+SIDES = {"gen": "Go", "spans": "Go, spans", "append": "Go, spans in a used list", "c": "C"}
 CHECKS = {
     "TestSamples": "each language on its own samples",
     "TestCross": "each language on every language's samples",
@@ -110,6 +110,11 @@ class Record:
     def has(self, build, collector, side, unit="ns/B"):
         return all((build, collector, x, side, unit) in self.times for x in self.texts)
 
+    def sides(self):
+        """SIDES without those the record lacks: "append" came after
+        v0.1.0."""
+        return {s: n for s, n in SIDES.items() if s != "append" or self.has("new", "on", s)}
+
     def median(self, lang, side, unit="ns/B", build="new", collector="on"):
         return statistics.median(self.times[build, collector, lang, side, unit])
 
@@ -164,31 +169,34 @@ def times(r):
 def speeds(r, unit, collector, first, rows=True):
     """The table of a unit and what it comes to over the languages. The
     first table has the sizes and the branch misses too."""
+    sides = r.sides()
     misses = first and r.has("new", collector, "c", "misses/kB")
-    over = {s: r.over(s, unit, collector) for s in SIDES}
-    head = ["Language"] + (["kB"] if first else []) + [f"chroma, {unit}"] + list(SIDES.values())
-    head += [f"chroma over {n}" for s, n in SIDES.items() if s != "spans"]
+    over = {s: r.over(s, unit, collector) for s in sides}
+    head = ["Language"] + (["kB"] if first else []) + [f"chroma, {unit}"] + list(sides.values())
+    head += [f"chroma over {n}" for s, n in sides.items() if s not in ("spans", "append")]
     if misses:
         head += ["chroma, misses/kB", "Go", "C"]
     lines = []
     for x in r.langs():
         ((size, _),) = r.texts[x]
         row = [x] + ([f"{size / 1000:,.0f}"] if first else [])
-        row += [num(r.median(x, s, unit, collector=collector)) for s in ("chroma", *SIDES)]
-        row += [f"{over[s][x]:.0f}" for s in SIDES if s != "spans"]
+        row += [num(r.median(x, s, unit, collector=collector)) for s in ("chroma", *sides)]
+        row += [f"{over[s][x]:.0f}" for s in sides if s not in ("spans", "append")]
         if misses:
             row += [num(r.median(x, s, "misses/kB", collector=collector)) for s in ("chroma", "gen", "c")]
         lines.append(row)
     if rows:
         table(head, lines)
     what = "times fewer cycles than" if unit == "cycles/B" else "times faster than"
-    for s, name in SIDES.items():
+    for s, name in sides.items():
         median, least, most = spans_of(over[s])
         mid = statistics.median(r.median(x, s, unit, collector=collector) for x in r.langs())
         print(f"{name}: a median {median:.1f} {what} chroma, from {least} to {most}; {num(mid)} {unit} at the median")
     print(f"Go, spans over Go: a median {statistics.median(r.median(x, 'spans', unit, collector=collector) / r.median(x, 'gen', unit, collector=collector) for x in r.langs()):.2f}")
+    if "append" in sides:
+        print(f"Go, spans in a used list over Go, spans: a median {statistics.median(r.median(x, 'append', unit, collector=collector) / r.median(x, 'spans', unit, collector=collector) for x in r.langs()):.2f}")
     print("Median spread of the rounds: " + ", ".join(
-        f"{100 * r.spread(s, unit, collector=collector):.1f}% for {n}" for s, n in {"chroma": "chroma", **SIDES}.items()) + "\n")
+        f"{100 * r.spread(s, unit, collector=collector):.1f}% for {n}" for s, n in {"chroma": "chroma", **sides}.items()) + "\n")
 
 
 def steps(r):
@@ -275,14 +283,15 @@ def same_counts(r, old):
 def same_times(r, old):
     if r.texts != old.texts:
         raise Trouble(22, "the records time different languages or files")
-    counted = all(q.has("new", "on", s, "cycles/B") for q in (old, r) for s in ("chroma", *SIDES))
+    known = {s: n for s, n in r.sides().items() if s in old.sides()}
+    counted = all(q.has("new", "on", s, "cycles/B") for q in (old, r) for s in ("chroma", *known))
     units = ["cycles/B", "ns/B"] if counted else ["ns/B"]
     ok = True
     for unit in units:
         what = "fewer cycles than" if unit == "cycles/B" else "faster than"
-        sides = {s: (old.over(s, unit), r.over(s, unit)) for s in SIDES}
+        sides = {s: (old.over(s, unit), r.over(s, unit)) for s in known}
         moved = {s: {x: b[x] / a[x] - 1 for x in r.langs()} for s, (a, b) in sides.items()}
-        table([f"Times {what} chroma"] + list(SIDES.values()),
+        table([f"Times {what} chroma"] + list(known.values()),
               [[x] + [f"{a[x]:.1f} to {b[x]:.1f}, {100 * moved[s][x]:+.1f}%" for s, (a, b) in sides.items()] for x in r.langs()])
         for s, (a, b) in sides.items():
             m = moved[s]
@@ -295,7 +304,7 @@ def same_times(r, old):
                 verdict = "same" if inside else "differs"
             else:
                 verdict = "not judged"
-            print(f"{SIDES[s]}: a median {statistics.median(a.values()):.1f} times {what} chroma recorded, {statistics.median(b.values()):.1f} now; "
+            print(f"{known[s]}: a median {statistics.median(a.values()):.1f} times {what} chroma recorded, {statistics.median(b.values()):.1f} now; "
                   f"moved {100 * mid:+.1f}% at the median, most {100 * m[worst]:+.1f}% for {worst}: {verdict}")
         print()
     if r.fields["cpu_model"] != old.fields["cpu_model"]:

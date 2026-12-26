@@ -126,18 +126,27 @@ func (r *Run) place(out []Span, toks []chroma.Token, text string) []Span {
 // It panics with a Trouble where chroma panics and on a text of MaxText
 // bytes or more.
 func (l *Lexer) Spans(text string) (src string, spans []Span) {
+	return l.SpansAppend(nil, text)
+}
+
+// SpansAppend does what Spans does and appends the spans to out, so a
+// caller that lexes many texts can use one list again, as out[:0]. The
+// spans already in out are left as they are. Where it panics, out keeps
+// its length, and what lies past it is not defined.
+func (l *Lexer) SpansAppend(out []Span, text string) (src string, spans []Span) {
 	r := &Run{}
+	n := len(out)
 	src = ensureLF(text)
 	if l.Delegate == "" {
 		var end int
 		src, end = l.source(src, false)
-		spans = l.run(r, make([]Span, 0, len(src)/8+16), src, end, "root", false, nil)
+		spans = l.run(r, slices.Grow(out, len(src)/8+16), src, end, "root", false, nil)
 	} else {
 		src, _ = l.source(src, true)
-		spans = l.all(r, nil, src, false)
+		spans = l.all(r, out, src, false)
 	}
 	if r.made != nil {
-		for i := range spans {
+		for i := n; i < len(spans); i++ {
 			if s := &spans[i]; s.Start >= madeAt {
 				s.Start += int32(len(src) - madeAt)
 				s.End += int32(len(src) - madeAt)

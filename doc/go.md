@@ -55,6 +55,19 @@ for _, s := range spans {
 
 A span is three 32-bit numbers: the type, and where the token starts and ends in `src`, in bytes. `src` is the text as the lexer reads it, with `\n` as its line ends and U+FFFD for each byte of bad UTF-8. A text that a lexer made follows it, eg the newline some lexers add to a text without one. `Spans` panics where chroma does and on a text of 1 GiB or more, for which `Tokenise` gives an error.
 
+`Spans` makes a new list for each text. A program that lexes many texts can use one list again with `SpansAppend`, which appends to the list it is given:
+
+```go
+var spans []rt.Span
+for _, text := range texts {
+	var src string
+	src, spans = l.SpansAppend(spans[:0], text)
+	use(src, spans)
+}
+```
+
+The spans of a text are overwritten by those of the next. To keep several texts in one list, leave out `[:0]`: what is in the list stays as it is.
+
 ## More than one lexer
 
 Each lexer has a package of its own, since the generated files share names such as `_r0`. The lexers that one calls by a fixed name are written with it, and the program must import their packages too.

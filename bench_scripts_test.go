@@ -121,6 +121,7 @@ collector: on
 BenchmarkCorpus/lang=C/lexer=chroma-8   5   1000 bytes   10.0 cycles/B   2.0 files   50 misses/kB   400 ns/B
 BenchmarkCorpus/lang=C/lexer=gen-8      5   1000 bytes   10.0 cycles/B   2.0 files   50 misses/kB   10.0 ns/B
 BenchmarkCorpus/lang=C/lexer=spans-8    5   1000 bytes   10.0 cycles/B   2.0 files   50 misses/kB   5.0 ns/B
+BenchmarkCorpus/lang=C/lexer=append-8   5   1000 bytes   10.0 cycles/B   2.0 files   50 misses/kB   5.0 ns/B
 BenchmarkCorpus/lang=C/lexer=c          5   1000 bytes   10.0 cycles/B   2.0 files   50 misses/kB   4.0 ns/B
 seconds: 60
 result: ok
@@ -153,6 +154,8 @@ result: ok
 // TestBenchTable checks what bench/table.py takes for the same result.
 func TestBenchTable(t *testing.T) {
 	dir := t.TempDir()
+	appended := benchRecord[strings.Index(benchRecord, "BenchmarkCorpus/lang=C/lexer=append"):strings.Index(benchRecord, "BenchmarkCorpus/lang=C/lexer=c ")]
+	noAppend := strings.Replace(benchRecord, appended, "", 1)
 	timeRecord := strings.ReplaceAll(benchRecord, "10.0 cycles/B", "")
 	for _, c := range []struct {
 		name, old, from, to string
@@ -174,6 +177,7 @@ func TestBenchTable(t *testing.T) {
 		{"a text differs", checkRecord, "differ: 0", "differ: 1", 34, "TestCross.differ: 0 recorded, 1 now"},
 		{"a text more left out", checkRecord, "left_out: 1", "left_out: 2", 0, "0 differ"},
 		{"a check missing", checkRecord, "TestCross.bytes: 250000000\n", "", 34, "250000000 recorded, None now"},
+		{"a side new since the record", noAppend, "BenchmarkCorpus/lang=C/lexer=c ", appended + "BenchmarkCorpus/lang=C/lexer=c ", 0, "Go, spans: a median 1.0 times fewer"},
 		{"no record", benchRecord, "kind: benchmark", "", 22, "no record"},
 	} {
 		path := filepath.Join(dir, "old")

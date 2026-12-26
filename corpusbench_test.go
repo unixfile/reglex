@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/alecthomas/chroma/v3"
+
+	"github.com/unixfile/reglex/rt"
 )
 
 // counters reads the CPU's counters over all threads of the process, when
@@ -20,7 +22,8 @@ type counters interface {
 // openCounters is set where the build can read the CPU's counters.
 var openCounters func() (counters, error)
 
-// BenchmarkCorpus times chroma, with the tag gen the generated Go, and
+// BenchmarkCorpus times chroma, with the tag gen the generated Go, its
+// spans and its spans in a list used again, and
 // with the tag c the C lexers, on different files of real projects, which
 // testdata/corpus/fetch.sh fetches into the directory REGLEX_CORPUS
 // names. A round lexes each file of a language once, from a source to its
@@ -74,9 +77,11 @@ func benchCorpus(b *testing.B, p *pair, byName map[string]*pair, texts []sample,
 		return side{name, func(b *testing.B, i int) { tokens(b, l, texts[i].text) }}
 	}
 	sides := []side{lexer("chroma", p.ref)}
+	var used []rt.Span
 	if p.gen != nil {
 		sides = append(sides, lexer("gen", p.gen),
-			side{"spans", func(_ *testing.B, i int) { p.gen.Spans(texts[i].text) }})
+			side{"spans", func(_ *testing.B, i int) { p.gen.Spans(texts[i].text) }},
+			side{"append", func(_ *testing.B, i int) { _, used = p.gen.SpansAppend(used[:0], texts[i].text) }})
 	}
 	if p.nat != nil {
 		var runs []func() int
