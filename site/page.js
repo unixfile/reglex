@@ -134,19 +134,12 @@ async function paint() {
 	tell(null);
 }
 
-// mark tells the page's controls which language the demo shows.
+// mark names the language in the menu, and gives its archives under the demo.
 function mark(name) {
 	file = name;
 	$("lang").value = name;
-	for (const li of entries) {
-		if (li.dataset.file !== name) {
-			li.removeAttribute("aria-current");
-			continue;
-		}
-		li.setAttribute("aria-current", "true");
-		const [, js, c] = li.querySelectorAll("a");
-		$("take").replaceChildren(`Get ${titles.get(name)} as `, js.cloneNode(true), " or ", c.cloneNode(true));
-	}
+	const [js, c] = entries.find((li) => li.dataset.file === name).querySelectorAll("a");
+	$("take").replaceChildren(`Get ${titles.get(name)} as `, js.cloneNode(true), " or ", c.cloneNode(true));
 }
 
 // choose shows a language in the demo, with its example or the text there.
@@ -215,7 +208,6 @@ $("clear").addEventListener("click", () => {
 // The themes of a page whose visitor has chosen none.
 const { light: LIGHT, dark: DARK } = $("theme").dataset;
 const dark = matchMedia("(prefers-color-scheme: dark)");
-const swatches = document.querySelectorAll("#themes button");
 const sheet = document.head.appendChild(document.createElement("style"));
 
 async function dress() {
@@ -227,20 +219,12 @@ async function dress() {
 	const pick = canHighlight ? (c) => `::highlight(${c})` : (c) => `.code .t-${c}`;
 	sheet.textContent = `:root { --back: ${back}; --on: ${on} }\n` +
 		Object.entries(rules).map(([rule, classes]) => `${classes.split(" ").map(pick).join(", ")} { ${rule} }`).join("\n");
-	for (const b of swatches) b.setAttribute("aria-pressed", b.dataset.theme === $("theme").value);
 }
 dark.addEventListener("change", dress);
 $("theme").addEventListener("change", () => {
 	dress();
 	remember();
 });
-for (const b of swatches)
-	b.addEventListener("click", () => {
-		// A second click goes back to the page's own.
-		$("theme").value = $("theme").value === b.dataset.theme ? "" : b.dataset.theme;
-		dress();
-		remember();
-	});
 
 // The address keeps the choices, so that a link shows them again.
 
@@ -259,14 +243,6 @@ function follow() {
 	if (titles.has(q.get("lang"))) choose(q.get("lang"), false);
 	return titles.has(q.get("lang"));
 }
-$("index").addEventListener("click", (e) => {
-	const a = e.target.closest("li > a:first-child");
-	if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
-	e.preventDefault();
-	choose(a.parentNode.dataset.file, false);
-	remember();
-	$("demo").scrollIntoView();
-});
 addEventListener("hashchange", follow);
 
 // The search, over names, aliases and the names of files.
@@ -283,9 +259,6 @@ function filter() {
 	$("found").value = q ? `${n} of ${entries.length}` : `${n} languages`;
 }
 search.addEventListener("input", filter);
-search.addEventListener("keydown", (e) => {
-	if (e.key === "Enter") $("index").querySelector("li:not([hidden]) > a")?.click();
-});
 
 // The programs under "Get started" get their colours when they come near.
 

@@ -175,8 +175,6 @@ type theme struct {
 	Dark     bool
 	Back, On string            // the background, and the colour of plain text
 	Rules    map[string]string // the classes of each declaration
-	// The colours of a keyword, a string, a comment, a function and a number.
-	K, S, C, F, N string
 }
 
 // archive is a file of a release.
@@ -191,7 +189,6 @@ type page struct {
 	GoTimes, CTimes, Over            string
 	Letters                          []letter
 	Languages                        int
-	Grounds                          []bool // whether dark, in the order of the page
 	Themes                           []theme
 	Commands                         []archive
 	AllJS, AllC, AllThemes           archive
@@ -237,7 +234,7 @@ func build(o options) error {
 	if err != nil {
 		return fmt.Errorf("%s -V: %w", reglex, err)
 	}
-	p := page{Snippets: map[string]string{}, Grounds: []bool{false, true}}
+	p := page{Snippets: map[string]string{}}
 	p.readVersion(string(version))
 	if err := p.readFigures("doc/bench.md"); err != nil {
 		return err
@@ -593,24 +590,10 @@ func writeThemes(dir, out string) ([]theme, error) {
 		if m := colour.FindSubmatch(wrap[1]); m != nil {
 			t.On = string(m[1])
 		}
-		colours := map[string]string{}
 		for _, m := range lightRule.FindAllSubmatch(b, -1) {
 			class, rule := string(m[1]), string(m[2])
 			t.Rules[rule] = strings.TrimSpace(t.Rules[rule] + " " + class)
-			if c := colour.FindStringSubmatch(rule); c != nil {
-				colours[class] = c[1]
-			}
 		}
-		pick := func(classes ...string) string {
-			for _, c := range classes {
-				if v := colours[c]; v != "" {
-					return v
-				}
-			}
-			return t.On
-		}
-		t.K, t.S, t.C = pick("k", "kd", "kt"), pick("s", "s2", "s1"), pick("c", "c1", "cm")
-		t.F, t.N = pick("nf", "nc", "nb", "nt"), pick("m", "mi", "nv", "kc")
 		themes = append(themes, t)
 		module[t.Name] = data{t.Back, t.On, t.Dark, t.Rules}
 	}
@@ -772,7 +755,6 @@ func fetch(url string) ([]byte, error) {
 func (p *page) write(file string) error {
 	t, err := template.New("index.html").Funcs(template.FuncMap{
 		"size": size,
-		"css":  func(s string) template.CSS { return template.CSS(s) },
 	}).ParseFiles("site/index.html")
 	if err != nil {
 		return err

@@ -78,10 +78,6 @@ func TestLinks(t *testing.T) {
 		case err != nil:
 			t.Error(err)
 		case u.Host != "":
-		case strings.HasPrefix(link, "#lang="):
-			if _, err := os.Stat(filepath.Join(thePage, "js", link[len("#lang="):]+".js")); err != nil {
-				t.Error(err)
-			}
 		case u.Path == "":
 			if !ids[u.Fragment] {
 				t.Errorf("no element has the id of %s", link)
@@ -92,7 +88,7 @@ func TestLinks(t *testing.T) {
 			}
 		}
 	}
-	if len(seen) < 960 {
+	if len(seen) < 640 {
 		t.Errorf("only %d links are found", len(seen))
 	}
 }
@@ -197,7 +193,8 @@ try {
 	for (const li of d.querySelectorAll("#index li")) {
 		const file = li.dataset.file;
 		$("said").value = "";
-		li.querySelector("a").click();
+		$("lang").value = file;
+		$("lang").dispatchEvent(new w.Event("change"));
 		if (!(await until(file, () => $("said").value !== ""))) break;
 		if (!/ [1-9][\d,]* tokens?$/.test($("said").value)) wrong.push(file + ": " + $("said").value);
 		if ($("text").value !== examples[file]) wrong.push(file + " does not show its example");
@@ -217,11 +214,10 @@ try {
 	$("reset").click();
 	await until("the example again", () => $("reset").hidden && $("text").value === examples.python);
 
-	const theme = d.querySelector('[data-theme="dracula"]');
-	theme.click();
+	$("theme").value = "dracula";
+	$("theme").dispatchEvent(new w.Event("change"));
 	await until("a theme", () => w.getComputedStyle($("plate")).backgroundColor === "rgb(40, 42, 54)");
 	if (!w.location.hash.endsWith("theme=dracula")) wrong.push("the address lacks the theme");
-	theme.click();
 
 	$("find").value = ".tsx";
 	$("find").dispatchEvent(new w.Event("input"));
