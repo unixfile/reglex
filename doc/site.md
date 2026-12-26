@@ -25,8 +25,6 @@ python3 -m http.server --bind 127.0.0.1 --directory out/second
 
 The look follows dirview's documents: one column, no accent colour, STIX Two Text for prose, and Iosevka for code, controls and lists of names.
 
-`columns` at the top turns column view on and off, as in dirview. The text then flows down columns one window high, and the page scrolls sideways, whole columns at a time. The wheel, the arrow keys, Space, PageUp, PageDown, Home and End move it. The type scales with half the window, so two columns fit where the page fits one. A window under 1028 px keeps one column and has no button. The browser keeps the choice in its local storage, not in a cookie. In `index.html` a `keep` holds what must not break across columns, eg a heading and its text, since Firefox ignores `break-after`.
-
 `index.html` is a template that `build.go` fills. The languages, their names and the version come from the command that it runs, so they are those of the commit. The speeds come from the first paragraph of [bench.md](bench.md).
 
 - `examples/` has a text for each language, by the name of its files, eg `c_.txt` for C#. They were written for the page. `TestExamples` lexes each and compares the tokens with chroma's. It fails on an error token and on fewer than three types of token, apart from the exceptions it lists with their reason.
@@ -39,6 +37,6 @@ The look follows dirview's documents: one column, no accent colour, STIX Two Tex
 go test ./site
 ```
 
-This builds a page and checks its links, its examples, its figures and its themes. With Firefox installed it also tries column view, and chooses each of the 320 languages in a headless browser and checks that its example is there, coloured and without an error. It skips that without Firefox, as in the container of `ci/Dockerfile`. `REGLEX_PAGE=DIR` checks a page that is there already.
+This builds a page and checks its links, its examples, its figures and its themes. With Firefox installed it also chooses each of the 320 languages in a headless browser and checks that its example is there, coloured and without an error. It skips that without Firefox, as in the container of `ci/Dockerfile`. `REGLEX_PAGE=DIR` checks a page that is there already.
 
-The same script ran by hand in headless Brave, which is Chromium, on 2026-12-26: every language was coloured and column view worked. Chromium stops a page's address from changing after 200 changes in 30 seconds, so the script's checks of the address fail there from the 201st language on. Safari was not tried. Chromium and Safari have had the custom highlights that colour the code since versions 105 and 17.2. A browser without them gets an element for each token.
+The same script ran by hand in headless Brave, which is Chromium, on 2026-12-26: every language was coloured. Chromium stops a page's address from changing after 200 changes in 30 seconds, so the script's checks of the address fail there from the 201st language on. Safari was not tried. Chromium and Safari have had the custom highlights that colour the code since versions 105 and 17.2. A browser without them gets an element for each token.

@@ -57,9 +57,9 @@ label, #found, figcaption { color: var(--soft); }
 select, input, button { font: inherit; color: var(--ink); background: var(--ground); border: 1px solid var(--ink); border-radius: 0; padding: 0.15em 0.4em; }
 select { max-width: 14em; cursor: pointer; }
 button { cursor: pointer; }
-#clear, #reset, #columns { border: 0; padding: 0; color: var(--soft); }
+#clear, #reset { border: 0; padding: 0; color: var(--soft); }
 #clear, #reset { margin-left: auto; }
-:is(#clear, #reset, #columns):hover { color: var(--ink); }
+:is(#clear, #reset):hover { color: var(--ink); }
 
 /* 99 columns of code fit the page, where the screen is wide enough. In
    font-size, ch is the parent's, and a cell of Iosevka is half an em. */
@@ -104,28 +104,6 @@ small { font-size: 0.85em; color: var(--soft); }
 .swatches button:hover, .swatches button[aria-pressed=true] { outline: 1px solid var(--ink); outline-offset: -1px; }
 
 footer { margin-top: 3em; border-top: 1px solid var(--rule); font-size: 0.7em; color: var(--soft); }
-
-/* Column view, as in dirview: the text flows down columns one window high,
-   and the page scrolls sideways. The type scales with half the window, so
-   two columns fit where the page fits one. page.js spreads whole columns
-   over the window, see fit there. The width is that of two columns of 58ch
-   at 16px with their gap and the padding. */
-@property --measure { syntax: "<length>"; inherits: true; initial-value: 0px; }
-#columns { display: none; }
-@media screen and (width >= 1028px) {
-	#columns { display: inline; }
-	.columns #columns { color: var(--ground); background: var(--ink); margin: 0 -0.4em; padding: 0 0.4em; }
-	.columns body { --measure: 58ch; max-width: none; height: 100dvh; margin: 0; padding: 1.6em 1em 0.5em; font-size: clamp(16px, 1.5vw, 38px); }
-	.columns #strip { width: var(--strip, 100%); height: 100%; margin: 0 auto; column-width: var(--measure); column-gap: var(--gap, 2em); column-fill: auto; overflow: auto hidden; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
-	.columns :is(.keep, .plate, p, figure, li, tr, footer) { break-inside: avoid; }
-	/* A box that scrolls cannot break across columns, so long lines wrap. */
-	.columns pre.plate { overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; }
-	/* The demo has a column of its own. */
-	.columns #demo { display: flex; flex-direction: column; height: min(100dvh - 4em, 60em); }
-	.columns #demo select { max-width: 11em; }
-	.columns #plate { flex: 1 1 0; min-height: 0; height: auto; resize: none; grid-template-rows: minmax(100%, max-content); }
-	.columns #plate > * { min-height: 0; }
-}
 
 @media (max-width: 48rem) {
 	body { margin-top: 1em; }
