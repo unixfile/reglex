@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `SpansAppend` in Go gives the spans in a list that the program uses again
+- The generated Go scans runs of characters with a table of bytes, which is faster
 - The generated C needs only a C99 compiler, not C11. The code is unchanged
 
 ## v0.1.0

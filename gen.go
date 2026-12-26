@@ -108,6 +108,7 @@ type generator struct {
 	prefix string
 	out    bytes.Buffer
 	sets   map[string]string
+	spans  [][2]uint64 // the sets of ASCII bytes that scans take, eight to a table
 	defs   bytes.Buffer
 	funcs  bytes.Buffer
 }
@@ -166,7 +167,7 @@ func writeGo(l *lexer, pkg string) ([]byte, error) {
 			name = fmt.Sprintf("%s_a%d", g.prefix, len(autoNames))
 			autos[key.String()] = name
 			autoNames = append(autoNames, name)
-			writeDFA(&g.defs, name, d, cStays(l.states[s], groups, func(ru *rule) string { return fmt.Sprintf("%s_r%d", g.prefix, ids[ru]) }))
+			g.writeDFA(&g.defs, name, d, cStays(l.states[s], groups, func(ru *rule) string { return fmt.Sprintf("%s_r%d", g.prefix, ids[ru]) }))
 		}
 		if name != "" {
 			fmt.Fprintf(w, "\t\t%q: %s,\n", s, name)
@@ -203,6 +204,7 @@ func writeGo(l *lexer, pkg string) ([]byte, error) {
 			return nil, fmt.Errorf("%s: %w", ru.pattern, err)
 		}
 	}
+	g.writeSpans(w)
 	w.Write(g.defs.Bytes())
 	w.Write(g.funcs.Bytes())
 	src, err := format.Source(w.Bytes())
@@ -380,6 +382,36 @@ func (g *generator) set(s *runeSet) string {
 	g.sets[s.key()] = name
 	fmt.Fprintf(&g.defs, "var %s = &rt.Set{ASCII: [2]uint64{%#x, %#x}}\n", name, s.ascii[0], s.ascii[1])
 	return name
+}
+
+// span gives the test that byte b is one of the ASCII characters of bitmap
+// a: a bit in one of the file's tables.
+func (g *generator) span(a [2]uint64, b string) string {
+	k := slices.Index(g.spans, a)
+	if k < 0 {
+		k = len(g.spans)
+		g.spans = append(g.spans, a)
+	}
+	return fmt.Sprintf("%s_spans%d[%s]&%d != 0", g.prefix, k/8, b, 1<<(k%8))
+}
+
+// writeSpans writes the tables of the sets that span was given. The bytes
+// from 128 up are in none, so a scan needs no test for them.
+func (g *generator) writeSpans(w *bytes.Buffer) {
+	for k := 0; k < len(g.spans); k += 8 {
+		fmt.Fprintf(w, "var %s_spans%d = [256]uint8{", g.prefix, k/8)
+		for c := range 128 {
+			if c%32 == 0 {
+				w.WriteString("\n\t")
+			}
+			x := 0
+			for i, a := range g.spans[k:min(k+8, len(g.spans))] {
+				x |= int(a[c>>6]>>(c&63)&1) << i
+			}
+			fmt.Fprintf(w, "%d, ", x)
+		}
+		w.WriteString("\n}\n\n")
+	}
 }
 
 // table writes p as the instructions rt runs.
@@ -762,7 +794,7 @@ func (g *generator) entry(name string, p *prog, e int) {
 }
 
 // writeDFA writes d as the variable name.
-func writeDFA(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
+func (g *generator) writeDFA(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 	nums := func(field string, n int, at func(i int) int64) {
 		if n == 0 {
 			return
@@ -817,7 +849,7 @@ func writeDFA(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 	}
 	w.WriteString("}\n\n")
 	if len(d.Win) <= codeStates {
-		writeDFACode(w, name+"_run", d, stays)
+		g.writeDFACode(w, name+"_run", d, stays)
 	}
 }
 
@@ -844,7 +876,7 @@ func startsOf(d *rt.DFA) (order []int, of map[int][]string) {
 
 // writeDFACode writes d as the function name, a label for each state
 // that reads on, which gives what d.RunEnd gives.
-func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
+func (g *generator) writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 	classes := int(d.End) + 1
 	flag := func(s int, f uint8) bool { return d.Flags != nil && d.Flags[s]&f != 0 }
 	settled := func(s int) bool { return d.Win[s] != -2 }
@@ -1005,7 +1037,7 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 			if after != "" {
 				b.WriteString("if from := pos; true {\n")
 			}
-			fmt.Fprintf(b, "for pos < len(t) {\nb := t[pos]\nm := uint64(%#x)\nif b >= 64 {\nm = %#x\n}\nif b >= 128 || m>>(b&63)&1 == 0 {\nbreak\n}\npos++\n}\n", loop[0], loop[1])
+			fmt.Fprintf(b, "for pos < len(t) && %s {\npos++\n}\n", g.span(loop, "t[pos]"))
 			if after != "" {
 				b.WriteString("if pos > from {\n" + after + "}\n}\n")
 			}
@@ -1063,7 +1095,7 @@ func writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
 			}
 			fmt.Fprintf(b, "%s:\n", l)
 			if st.ascii != [2]uint64{} {
-				fmt.Fprintf(b, "for end < g.End {\nb := t[end]\nm := uint64(%#x)\nif b >= 64 {\nm = %#x\n}\nif b >= 128 || m>>(b&63)&1 == 0 {\nbreak\n}\nend++\n}\n", st.ascii[0], st.ascii[1])
+				fmt.Fprintf(b, "for end < g.End && %s {\nend++\n}\n", g.span(st.ascii, "t[end]"))
 			}
 			if st.token && st.run {
 				runs = true
