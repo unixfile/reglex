@@ -1,0 +1,18 @@
+Windows Registry Editor Version 5.00
+
+; Open text files with Reader
+[HKEY_CURRENT_USER\Software\Classes\.txt]
+@="Reader.Text"
+
+[HKEY_CURRENT_USER\Software\Classes\Reader.Text\shell\open\command]
+@="\"C:\\Program Files\\Reader\\reader.exe\" \"%1\""
+
+[HKEY_CURRENT_USER\Software\Reader]
+"Width"=dword:00000042
+"Theme"="light"
+"Window"=hex:2c,00,00,00,03,00,00,00
+"Fonts"=hex(7):53,00,54,00,49,00,58,00,00,00
+"OldSetting"=-
+
+; Remove a whole key
+[-HKEY_CURRENT_USER\Software\ReaderBeta]

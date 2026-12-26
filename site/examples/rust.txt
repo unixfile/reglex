@@ -1,0 +1,43 @@
+use std::collections::HashMap;
+use std::io::{self, BufRead};
+
+/// How often each word comes.
+#[derive(Debug, Default)]
+struct Counts<'a> {
+    words: HashMap<&'a str, usize>,
+}
+
+impl<'a> Counts<'a> {
+    fn add(&mut self, line: &'a str) {
+        for word in line.split_whitespace() {
+            *self.words.entry(word).or_insert(0) += 1;
+        }
+    }
+
+    fn top(&self, n: usize) -> Vec<(&str, usize)> {
+        let mut all: Vec<_> = self.words.iter().map(|(w, c)| (*w, *c)).collect();
+        all.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        all.truncate(n);
+        all
+    }
+}
+
+fn main() -> io::Result<()> {
+    let lines: Vec<String> = io::stdin().lock().lines().collect::<Result<_, _>>()?;
+    let mut counts = Counts::default();
+    for line in &lines {
+        counts.add(line);
+    }
+
+    match counts.top(10).as_slice() {
+        [] => println!("Nothing to count"),
+        // The most common word sets the scale
+        [(first, most), rest @ ..] => {
+            println!("{first:>12} {}", "#".repeat(40));
+            for (word, n) in rest {
+                println!("{word:>12} {}", "#".repeat(40 * n / most));
+            }
+        }
+    }
+    Ok(())
+}

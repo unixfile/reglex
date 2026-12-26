@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>A clock</title>
+	<style>
+		time { font: 4rem/1 Georgia, serif; color: #333; }
+		time.late { color: crimson; }
+	</style>
+</head>
+<body>
+	<!-- The script fills this in -->
+	<time id="now">00:00</time>
+	<p>It is <em>always</em> now &mdash; <a href="/about?from=clock">about</a>.</p>
+	<script>
+		const now = document.getElementById("now");
+		function tick() {
+			const d = new Date();
+			now.textContent = d.toLocaleTimeString("sv-SE");
+			now.classList.toggle("late", d.getHours() >= 23);
+		}
+		setInterval(tick, 1000);
+		tick();
+	</script>
+</body>
+</html>

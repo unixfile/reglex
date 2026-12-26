@@ -1,0 +1,49 @@
+const std = @import("std");
+
+/// A stack of items that knows how to grow.
+fn Stack(comptime T: type) type {
+    return struct {
+        items: std.ArrayListUnmanaged(T) = .empty,
+
+        const Self = @This();
+
+        pub fn push(self: *Self, gpa: std.mem.Allocator, item: T) !void {
+            try self.items.append(gpa, item);
+        }
+
+        pub fn pop(self: *Self) ?T {
+            return self.items.pop();
+        }
+    };
+}
+
+const Shape = union(enum) {
+    circle: f32,
+    box: struct { w: f32, h: f32 },
+
+    fn area(self: Shape) f32 {
+        return switch (self) {
+            .circle => |r| std.math.pi * r * r,
+            .box => |b| b.w * b.h,
+        };
+    }
+};
+
+pub fn main() !void {
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    const gpa = arena.allocator();
+
+    var stack: Stack(Shape) = .{};
+    try stack.push(gpa, .{ .circle = 1.5 });
+    try stack.push(gpa, .{ .box = .{ .w = 2, .h = 3 } });
+
+    var total: f32 = 0;
+    while (stack.pop()) |shape| total += shape.area();
+    std.debug.print("The total is {d:.2}\n", .{total});
+}
+
+test "area" {
+    const box = Shape{ .box = .{ .w = 2, .h = 0x10 } };
+    try std.testing.expectEqual(@as(f32, 32), box.area());
+}

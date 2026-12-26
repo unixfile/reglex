@@ -1,0 +1,29 @@
+#set page(paper: "a5", margin: 2cm)
+#set text(font: "STIX Two Text", size: 11pt)
+#show heading: it => text(fill: rgb("#a3261b"), it.body)
+
+// A function that takes content
+#let note(body, title: "Note") = block(
+  inset: 8pt,
+  stroke: (left: 2pt + gray),
+  [*#title.* #body],
+)
+
+= The measure <measure>
+
+A line of *66 characters* is _easy_ to read. With a type of $s$ points the
+width is about
+
+$ W = sum_(i=1)^66 w_i approx 66 dot s / 2.2 $
+
+#note[See @measure, and measure before you set.]
+
+#table(
+  columns: 2,
+  [Characters], [Pages],
+  ..for (n, p) in ((55, 310), (66, 258)) { ([#n], [#p]) },
+)
+
+- One item
++ A numbered one
+#if calc.even(4) [`raw text`] else [odd]

@@ -1,0 +1,33 @@
+# A web server with one site
+class nginx (
+  Integer $port = 80,
+  String  $root = '/srv/www',
+  Boolean $tls  = false,
+) {
+  package { 'nginx':
+    ensure => installed,
+  }
+
+  file { '/etc/nginx/conf.d/site.conf':
+    ensure  => file,
+    owner   => 'root',
+    mode    => '0644',
+    content => template('nginx/site.conf.erb'),
+    require => Package['nginx'],
+    notify  => Service['nginx'],
+  }
+
+  service { 'nginx':
+    ensure => running,
+    enable => true,
+  }
+
+  if $tls and $facts['os']['family'] == 'Debian' {
+    include certbot
+    notice("TLS is on for ${root}")
+  }
+}
+
+node 'web1.example.org' {
+  class { 'nginx': port => 8080, tls => true }
+}

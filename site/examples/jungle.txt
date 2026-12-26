@@ -1,0 +1,15 @@
+# How a watch face is built for each watch
+project.manifest = manifest.xml
+base.sourcePath = source
+base.resourcePath = resources
+base.lang.swe = resources-swe
+
+# Round screens share their pictures
+round.resourcePath = $(base.resourcePath);resources-round
+round-240x240.resourcePath = $(round.resourcePath);resources-240
+
+# Little memory, so no pictures at all
+fenix5.excludeAnnotations = pictures;history
+fenix5.sourcePath = $(base.sourcePath);source-small
+
+base.barrelPath = barrels/Clock.barrel;[barrels/Log.jungle]

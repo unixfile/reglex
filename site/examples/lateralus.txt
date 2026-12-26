@@ -1,0 +1,34 @@
+// A queue of jobs, with the longest first
+module examples.jobs
+
+import io
+
+struct Job {
+    name: str,
+    minutes: int,
+}
+
+fn longest(jobs: list) -> Job {
+    let mut best = jobs[0]
+    for job in jobs {
+        if job.minutes > best.minutes {
+            best = job
+        }
+    }
+    return best
+}
+
+fn main() {
+    let jobs = [
+        Job { name: "lex", minutes: 2 },
+        Job { name: "compile", minutes: 45 },
+    ]
+    let first = longest(jobs)
+    io.println("Start with " + first.name)
+    match first.minutes {
+        0 => io.println("done"),
+        _ => io.println(first.minutes as str + " minutes"),
+    }
+}
+
+main()

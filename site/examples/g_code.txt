@@ -1,0 +1,16 @@
+; Mill a square pocket of 40 mm, 2 mm deep
+G21            ; millimetres
+G90 G17        ; absolute positions, XY plane
+M3 S12000      ; spindle on
+G0 Z5.0
+G0 X10.0 Y10.0
+G1 Z-1.0 F120
+G1 X50.0 F600
+G1 Y50.0
+G1 X10.0
+G1 Y10.0
+G1 Z-2.0 F120
+G2 X20.0 Y20.0 I5.0 J5.0
+G0 Z5.0        ; clear of the work
+M5
+M30            ; end of the program

@@ -1,0 +1,28 @@
+# Who may change a document
+package documents.authz
+
+import rego.v1
+
+default allow := false
+
+# Owners may do anything with their own.
+allow if {
+	input.user.id == data.documents[input.document].owner
+}
+
+# Editors may change what is not locked.
+allow if {
+	input.action in {"read", "write"}
+	"editor" in input.user.roles
+	not locked
+}
+
+locked if data.documents[input.document].locked == true
+
+violations contains msg if {
+	some role in input.user.roles
+	not data.roles[role]
+	msg := sprintf("the role %q is unknown", [role])
+}
+
+count_open := count([d | some d in data.documents; not d.locked])

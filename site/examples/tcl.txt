@@ -1,0 +1,35 @@
+#!/usr/bin/env tclsh
+# Count the words of files, and serve the result over a socket
+package require Tcl 8.6
+
+proc countWords {path {least 1}} {
+    set f [open $path r]
+    try {
+        set text [string tolower [read $f]]
+    } finally {
+        close $f
+    }
+    set counts [dict create]
+    foreach word [regexp -all -inline {[a-z]+} $text] {
+        dict incr counts $word
+    }
+    return [dict filter $counts script {w n} {expr {$n >= $least}}]
+}
+
+oo::class create Report {
+    variable counts
+    constructor {path} { set counts [countWords $path 2] }
+    method top {n} {
+        set sorted [lsort -stride 2 -index 1 -integer -decreasing $counts]
+        return [lrange $sorted 0 [expr {2 * $n - 1}]]
+    }
+}
+
+if {$argc < 1} {
+    puts stderr "usage: $argv0 FILE"
+    exit 1
+}
+set report [Report new [lindex $argv 0]]
+foreach {word n} [$report top 10] {
+    puts [format "%-12s %5d" $word $n]
+}

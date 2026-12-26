@@ -1,0 +1,27 @@
+table 50100 "Loyalty Card"
+{
+    Caption = 'Loyalty Card';
+    DataClassification = CustomerContent;
+
+    fields
+    {
+        field(1; "No."; Code[20]) { Caption = 'No.'; }
+        field(2; "Customer No."; Code[20])
+        {
+            TableRelation = Customer."No.";
+        }
+        field(3; Points; Integer) { MinValue = 0; }
+    }
+
+    keys
+    {
+        key(PK; "No.") { Clustered = true; }
+    }
+
+    // One point for every ten spent
+    procedure AddPoints(Amount: Decimal)
+    begin
+        Points += Round(Amount / 10, 1, '<');
+        Modify(true);
+    end;
+}

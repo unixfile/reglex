@@ -1,0 +1,40 @@
+import { useEffect, useState } from "react";
+
+const DAY = 24 * 60 * 60 * 1000;
+
+function Post({ title, date, children }) {
+  const isNew = Date.now() - new Date(date) < 7 * DAY;
+  return (
+    <article className={isNew ? "post new" : "post"}>
+      <h2>{title}</h2>
+      {children}
+    </article>
+  );
+}
+
+export default function Posts({ url = "/posts.json" }) {
+  const [posts, setPosts] = useState([]);
+  const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    // Leave the answer alone if the page is gone before it comes
+    const stop = new AbortController();
+    fetch(url, { signal: stop.signal })
+      .then((r) => r.json())
+      .then(setPosts);
+    return () => stop.abort();
+  }, [url]);
+
+  const found = posts.filter((p) => p.title.includes(query));
+  return (
+    <main>
+      <input value={query} onChange={(e) => setQuery(e.target.value)} />
+      {found.length === 0 && <p>Nothing is found.</p>}
+      {found.map((p) => (
+        <Post key={p.id} {...p}>
+          <p>{p.text}</p>
+        </Post>
+      ))}
+    </main>
+  );
+}

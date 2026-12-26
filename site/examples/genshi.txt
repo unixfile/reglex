@@ -1,0 +1,20 @@
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:py="http://genshi.edgewall.org/">
+  <?python
+    title = "Recipes"
+    def plural(n):
+        return "s" if n != 1 else ""
+  ?>
+  <head>
+    <title>$title</title>
+  </head>
+  <body>
+    <h1 py:content="title.upper()">Title</h1>
+    <ul py:if="recipes">
+      <li py:for="r in recipes" class="${r.kind}">
+        ${r.name}: ${r.minutes} minute${plural(r.minutes)}
+      </li>
+    </ul>
+    <p py:if="not recipes">Nothing is cooking.</p>
+  </body>
+</html>

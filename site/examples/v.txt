@@ -1,0 +1,51 @@
+module main
+
+import os
+import time
+
+enum State {
+	open
+	done
+}
+
+struct Task {
+	id    int
+	title string
+mut:
+	state State = .open
+}
+
+// finish marks a task as done, unless it already is.
+fn (mut t Task) finish() ! {
+	if t.state == .done {
+		return error('task ${t.id} is done already')
+	}
+	t.state = .done
+}
+
+fn count(tasks []Task) map[string]int {
+	mut n := map[string]int{}
+	for t in tasks {
+		n[t.state.str()]++
+	}
+	return n
+}
+
+fn main() {
+	mut tasks := [Task{1, 'write', .open}, Task{ id: 2, title: 'test' }]
+	tasks[0].finish() or { eprintln(err) }
+	println(count(tasks))
+
+	ch := chan int{cap: 3}
+	go fn [ch] () {
+		for i in 0 .. 3 {
+			ch <- i * i
+		}
+		ch.close()
+	}()
+	for {
+		n := <-ch or { break }
+		println('got ${n}')
+	}
+	if os.args.len > 1 { time.sleep(100 * time.millisecond) }
+}

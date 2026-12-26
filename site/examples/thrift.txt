@@ -1,0 +1,32 @@
+/** A library that lends books. */
+namespace go example.library
+namespace py example.library
+
+include "common.thrift"
+
+const i32 MAX_LOANS = 5
+typedef string BookId
+
+enum State {
+  IN = 1,
+  OUT = 2
+}
+
+struct Book {
+  1: required BookId id,
+  2: required string title,
+  3: optional list<string> authors = [],
+  4: State state = State.IN,
+  5: map<string, double> ratings
+}
+
+exception NotFound {
+  1: string message
+}
+
+// What a client can ask for
+service Library extends common.Health {
+  Book get(1: BookId id) throws (1: NotFound missing),
+  list<Book> search(1: string query, 2: i32 limit = 20),
+  oneway void giveBack(1: BookId id)
+}

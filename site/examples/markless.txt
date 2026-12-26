@@ -1,0 +1,22 @@
+# How to bake bread
+A **simple** loaf needs //flour//, water, salt and __time__.
+
+## What you need
+- 500 g of flour
+- 350 g of water
+- 10 g of salt
+
+## Steps
+1. Mix, and let it rest for an hour
+2. Fold it ''four times''(large)
+3. Bake for 40 minutes
+
+~ An old saying
+| Good bread is mostly patience.
+
+:: python
+def rise(hours):
+    return hours * 1.5
+::
+
+Read more at https://example.org/bread

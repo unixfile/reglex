@@ -1,0 +1,26 @@
+project('reader', 'c',
+  version : '1.4.0',
+  license : 'MIT',
+  default_options : ['c_std=c11', 'warning_level=2'])
+
+cc = meson.get_compiler('c')
+math = cc.find_library('m', required : false)
+gtk = dependency('gtk4', version : '>=4.10')
+
+sources = files('src/main.c', 'src/window.c')
+
+# Text is drawn by HarfBuzz unless it is switched off
+if get_option('harfbuzz')
+  sources += 'src/shape.c'
+  add_project_arguments('-DHAVE_HARFBUZZ', language : 'c')
+endif
+
+reader = executable('reader', sources,
+  dependencies : [math, gtk],
+  install : true)
+
+foreach name : ['wrap', 'hyphen']
+  test(name, executable('test-' + name, 'tests/@0@.c'.format(name)))
+endforeach
+
+message('Building version', meson.project_version())

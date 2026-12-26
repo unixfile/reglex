@@ -1,0 +1,30 @@
+;; Factorials, and a greeting that the host prints
+(module
+  (import "env" "print" (func $print (param i32 i32)))
+  (memory (export "memory") 1)
+  (data (i32.const 0) "Hello from wasm\n")
+
+  (global $calls (mut i32) (i32.const 0))
+
+  (func $factorial (export "factorial") (param $n i64) (result i64)
+    (local $total i64)
+    (local.set $total (i64.const 1))
+    (block $done
+      (loop $next
+        (br_if $done (i64.lt_s (local.get $n) (i64.const 2)))
+        (local.set $total
+          (i64.mul (local.get $total) (local.get $n)))
+        (local.set $n
+          (i64.sub (local.get $n) (i64.const 1)))
+        (br $next)))
+    local.get $total)
+
+  (; The start function runs
+     when the module is made ;)
+  (func $start
+    (global.set $calls
+      (i32.add (global.get $calls) (i32.const 0x1)))
+    (call $print (i32.const 0) (i32.const 16)))
+
+  (start $start)
+)

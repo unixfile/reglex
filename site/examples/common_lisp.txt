@@ -1,0 +1,23 @@
+;;;; A bank account that signals a condition instead of going into debt
+
+(defclass account ()
+  ((owner   :initarg :owner :reader owner)
+   (balance :initarg :balance :initform 0 :accessor balance)))
+
+(define-condition insufficient-funds (error)
+  ((needed :initarg :needed :reader needed))
+  (:report (lambda (c stream)
+             (format stream "~D more is needed." (needed c)))))
+
+(defgeneric withdraw (account amount)
+  (:documentation "Take AMOUNT out of ACCOUNT."))
+
+(defmethod withdraw ((a account) amount)
+  (when (> amount (balance a))
+    (error 'insufficient-funds :needed (- amount (balance a))))
+  (decf (balance a) amount))
+
+(let ((a (make-instance 'account :owner "Ada" :balance 100)))
+  (handler-case (withdraw a 250)
+    (insufficient-funds (c) (format t "Refused: ~A~%" c)))
+  (loop for i from 1 to 3 collect (* i i)))

@@ -1,0 +1,23 @@
+(ns shop.core
+  (:require [clojure.string :as str]))
+
+(def prices {:apple 0.5 :bread 2.25 :milk 1.2})
+
+(defn total
+  "The cost of a basket, a map from an item to how many."
+  [basket]
+  (->> basket
+       (map (fn [[item n]] (* n (prices item 0))))
+       (reduce +)))
+
+(defmulti describe :kind)
+(defmethod describe :fruit [{:keys [name]}] (str "a fresh " name))
+(defmethod describe :default [_] "something")
+
+;; An atom holds state that changes
+(def visits (atom 0))
+
+(defn -main [& args]
+  (swap! visits inc)
+  (println (str/upper-case "total:") (total {:apple 4 :milk 2}))
+  (println (describe {:kind :fruit :name "pear"}) @visits))

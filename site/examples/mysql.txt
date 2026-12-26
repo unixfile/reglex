@@ -1,0 +1,26 @@
+-- Orders, and the best month of each customer
+CREATE TABLE IF NOT EXISTS `orders` (
+  `id`       BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `customer` INT NOT NULL,
+  `total`    DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  `status`   ENUM('open', 'paid', 'sent') DEFAULT 'open',
+  `placed`   DATETIME DEFAULT CURRENT_TIMESTAMP,
+  KEY `by_customer` (`customer`, `placed`)
+) ENGINE = InnoDB CHARSET = utf8mb4;
+
+INSERT INTO orders (customer, total, status)
+VALUES (1, 120.50, 'paid'), (2, 35, 'open')
+ON DUPLICATE KEY UPDATE total = VALUES(total);
+
+SELECT customer, month, total
+FROM (
+  SELECT customer,
+         DATE_FORMAT(placed, '%Y-%m') AS month,
+         SUM(total) AS total,
+         RANK() OVER (PARTITION BY customer ORDER BY SUM(total) DESC) AS r
+  FROM orders
+  WHERE status <> 'open' /* only what was paid */
+  GROUP BY customer, month
+) AS months
+WHERE r = 1
+LIMIT 10;

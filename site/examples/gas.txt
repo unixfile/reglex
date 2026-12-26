@@ -1,0 +1,25 @@
+	.file	"max.s"
+	.text
+	.globl	max
+	.type	max, @function
+# long max(const long *a, long n)
+max:
+	movq	(%rdi), %rax
+	movl	$1, %ecx
+.Lnext:
+	cmpq	%rsi, %rcx
+	jge	.Ldone
+	movq	(%rdi,%rcx,8), %rdx
+	cmpq	%rdx, %rax
+	cmovl	%rdx, %rax		# the larger one stays
+	incq	%rcx
+	jmp	.Lnext
+.Ldone:
+	ret
+	.size	max, .-max
+
+	.section	.rodata
+numbers:
+	.quad	3, 1, 4, 1, 5, 9, 2, 6
+greeting:
+	.string	"The largest is %ld\n"

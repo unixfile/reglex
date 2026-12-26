@@ -1,0 +1,34 @@
+import std/[strutils, tables, sequtils]
+
+type
+  Shape = object of RootObj
+    name: string
+  Circle = object of Shape
+    radius: float
+
+proc area(c: Circle): float = 3.14159 * c.radius ^ 2
+
+## Counts the words of a text.
+proc countWords(text: string): CountTable[string] =
+  for word in text.toLowerAscii.split(Whitespace):
+    if word.len > 0:
+      result.inc(word)
+
+template twice(body: untyped) =
+  body
+  body
+
+iterator countdown(n: int): int {.inline.} =
+  var i = n
+  while i > 0:
+    yield i
+    dec i
+
+when isMainModule:
+  let counts = countWords("to be or not to be")
+  for word, n in counts:
+    echo word.alignLeft(6), n
+  twice:
+    echo "again"
+  echo toSeq(countdown(3)).mapIt($it).join(", ")
+  echo &"area: {Circle(name: \"c\", radius: 1.5).area:.2f}"

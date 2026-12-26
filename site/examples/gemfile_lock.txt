@@ -1,0 +1,32 @@
+GIT
+  remote: https://github.com/example/colours.git
+  revision: 4f0a1c2e9b7d
+  specs:
+    colours (0.3.1)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+    json (2.9.1)
+    mustermann (3.0.3)
+      ruby2_keywords (~> 0.0.1)
+    puma (6.5.0)
+      nio4r (~> 2.0)
+    nio4r (2.7.4)
+    rack (3.1.8)
+    ruby2_keywords (0.0.5)
+    sinatra (4.1.1)
+      mustermann (~> 3.0)
+      rack (>= 3.0.0, < 4)
+
+PLATFORMS
+  ruby
+  x86_64-linux
+
+DEPENDENCIES
+  colours!
+  puma (~> 6.5)
+  sinatra
+
+BUNDLED WITH
+   2.5.23

@@ -1,0 +1,37 @@
+Imports System.IO
+Imports System.Linq
+
+''' <summary>Counts the words of a file.</summary>
+Public Module Program
+
+    Private ReadOnly Separators As Char() = {" "c, ","c, "."c}
+
+    Public Function CountWords(text As String) As Dictionary(Of String, Integer)
+        Dim counts As New Dictionary(Of String, Integer)
+        For Each word In text.ToLower().Split(Separators, StringSplitOptions.RemoveEmptyEntries)
+            If counts.ContainsKey(word) Then
+                counts(word) += 1
+            Else
+                counts.Add(word, 1)
+            End If
+        Next
+        Return counts
+    End Function
+
+    Public Sub Main(args As String())
+        Try
+            Dim counts = CountWords(File.ReadAllText(args(0)))
+            Dim top = From c In counts
+                      Where c.Value > 1
+                      Order By c.Value Descending
+                      Take 10
+            ' The words that come most often
+            For Each c In top
+                Console.WriteLine("{0}: {1}", c.Key, c.Value)
+            Next
+        Catch ex As IOException When args.Length > 0
+            Console.Error.WriteLine("Cannot read " & args(0))
+        End Try
+    End Sub
+
+End Module

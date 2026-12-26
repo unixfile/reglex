@@ -1,0 +1,23 @@
+NB. The mean, the primes and the game of life in a line each
+mean =: +/ % #
+mean 2 4 4 4 5 5 7 9
+
+primes =: i.&.(p:^:_1)
+primes 50
+
+life =: (_3 _3 (+/ e. 3+0,4&{)@,;._3 (0,0,~0,.0,.~]))
+glider =: 5 5 $ 0 1 0 0 0  0 0 1 0 0  1 1 1 0 0  0 0 0 0 0  0 0 0 0 0
+life glider
+
+NB. A verb of several lines
+factorial =: 3 : 0
+if. y <: 1 do.
+  1
+else.
+  y * factorial y - 1
+end.
+)
+
+factorial 5
+names =: 'Ada';'Grace';'Barbara'
+# &> names

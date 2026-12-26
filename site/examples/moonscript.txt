@@ -1,0 +1,25 @@
+-- A shop, in a language that compiles to Lua
+class Shop
+  new: (@name, @prices={}) =>
+    @sold = 0
+
+  sell: (item, count=1) =>
+    price = @prices[item]
+    return nil, "no #{item} here" unless price
+    @sold += price * count
+    price * count
+
+class Bakery extends Shop
+  sell: (item, count) =>
+    print "Fresh from the oven!" if item == "bread"
+    super item, count
+
+bakery = Bakery "Corner", bread: 3.5, cake: 12
+
+for item in *{"bread", "cake", "shoes"}
+  sum, err = bakery\sell item, 2
+  print if sum then "#{item}: #{sum}" else err
+
+squares = [n * n for n = 1, 10 when n % 2 == 0]
+double = (x) -> x * 2
+print #squares, double 21

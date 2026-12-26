@@ -1,0 +1,28 @@
+# A tiny web server, and a grammar that reads dates
+(import spork/http)
+
+(def date-grammar
+  (peg/compile
+    ~{:year (number (repeat 4 :d))
+      :part (number (repeat 2 :d))
+      :main (* :year "-" :part "-" :part)}))
+
+(defn parse-date
+  "Reads a date such as 2026-12-26."
+  [text]
+  (if-let [[y m d] (peg/match date-grammar text)]
+    @{:year y :month m :day d}
+    (error (string "not a date: " text))))
+
+(var requests 0)
+
+(defn handler [req]
+  (++ requests)
+  {:status 200
+   :headers {"content-type" "text/plain"}
+   :body (string/format "Request %d for %s\n" requests (req :path))})
+
+(defn main [& args]
+  (pp (parse-date "2026-12-26"))
+  (each n [1 2 3] (print (* n n)))
+  (http/server handler "127.0.0.1" 8000))

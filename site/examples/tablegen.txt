@@ -1,0 +1,31 @@
+// The registers and two instructions of a small machine
+include "llvm/Target/Target.td"
+
+class ToyReg<bits<4> num, string name> : Register<name> {
+  let Namespace = "Toy";
+  let HWEncoding{3-0} = num;
+}
+
+def R0 : ToyReg<0, "r0">;
+def R1 : ToyReg<1, "r1">;
+
+def GPR : RegisterClass<"Toy", [i32], 32, (add R0, R1)>;
+
+class ToyInst<bits<8> opcode, dag outs, dag ins, string asm, list<dag> pattern>
+    : Instruction {
+  field bits<32> Inst;
+  let Inst{31-24} = opcode;
+  let OutOperandList = outs;
+  let InOperandList = ins;
+  let AsmString = asm;
+  let Pattern = pattern;
+}
+
+/* Additions may swap their operands */
+let isCommutable = 1 in {
+  def ADD : ToyInst<0x01, (outs GPR:$d), (ins GPR:$a, GPR:$b),
+                    "add $d, $a, $b",
+                    [(set i32:$d, (add i32:$a, i32:$b))]>;
+}
+
+defvar limit = !add(3, 4);

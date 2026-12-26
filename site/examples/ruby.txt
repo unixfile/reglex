@@ -1,0 +1,42 @@
+# frozen_string_literal: true
+
+require "json"
+require "net/http"
+
+module Weather
+  Forecast = Struct.new(:day, :celsius, keyword_init: true) do
+    def cold? = celsius < 0
+    def to_s = format("%-10s %5.1f°", day, celsius)
+  end
+
+  class Client
+    BASE = "https://api.example.org/forecast"
+
+    attr_reader :city
+
+    def initialize(city, days: 5)
+      @city = city
+      @days = days
+    end
+
+    # Yields a forecast for each day, or gives all of them.
+    def each
+      return to_enum(:each) unless block_given?
+
+      fetch.first(@days).each { |d| yield Forecast.new(**d) }
+    rescue JSON::ParserError => e
+      warn "#{city}: #{e.message}"
+    end
+
+    private
+
+    def fetch
+      body = Net::HTTP.get(URI("#{BASE}/#{city}.json"))
+      JSON.parse(body, symbolize_names: true)
+    end
+  end
+end
+
+cold = Weather::Client.new(ARGV.fetch(0, "kiruna")).each.select(&:cold?)
+puts cold.empty? ? "No frost" : cold
+puts %w[mon tue wed].map(&:capitalize).join(", ") if ENV["DEBUG"] =~ /\A(1|yes)\z/i

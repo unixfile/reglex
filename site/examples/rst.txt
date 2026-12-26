@@ -1,0 +1,35 @@
+========
+ Reader
+========
+
+:Author: Ada
+:Version: 1.4
+
+Reader shows a text *without distraction*, in a column of **66**
+characters. It reads ``config.toml`` from the home directory [#home]_.
+
+.. contents::
+
+Install
+-------
+
+#. Download it from `the releases <https://example.org/releases>`_
+#. Put it in your ``PATH``
+
+.. code-block:: python
+
+   import reader
+   reader.show("notes.txt", width=66)
+
+.. note:: Right to left text does not work yet.
+
+=======  =================
+Key      Does
+=======  =================
+j        One line down
+/        Look for a word
+=======  =================
+
+.. [#home] Or from the directory ``READER_HOME`` names.
+
+.. A comment that nobody sees

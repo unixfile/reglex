@@ -1,0 +1,16 @@
+// Sales of this year, joined with the names of the customers
+let
+    Source = Csv.Document(File.Contents("C:\data\sales.csv"), [Delimiter = ";", Encoding = 65001]),
+    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    Typed = Table.TransformColumnTypes(Headers, {{"Date", type date}, {"Amount", type number}}),
+    ThisYear = Table.SelectRows(Typed, each [Amount] <> null and Date.IsInCurrentYear([Date])),
+
+    /* A function with a parameter that may be left out */
+    WithTax = (amount as number, optional rate as number) as number =>
+        amount * (1 + (if rate = null then 0.25 else rate)),
+
+    Total = Table.AddColumn(ThisYear, "Total", each WithTax([Amount]), type number),
+    Grouped = Table.Group(Total, {"Customer"}, {{"Sum", each List.Sum([Total]), type number}}),
+    Sorted = Table.Sort(Grouped, {{"Sum", Order.Descending}})
+in
+    try Sorted otherwise #table({"Customer", "Sum"}, {})

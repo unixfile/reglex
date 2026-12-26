@@ -1,0 +1,16 @@
+# How to build against the reader library
+prefix=/usr/local
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: libreader
+Description: Sets text in columns that read well
+URL: https://example.org/reader
+Version: 1.4.0
+Requires: glib-2.0 >= 2.76, harfbuzz
+Requires.private: freetype2
+Conflicts: libreader-legacy
+Libs: -L${libdir} -lreader
+Libs.private: -lm
+Cflags: -I${includedir}/reader

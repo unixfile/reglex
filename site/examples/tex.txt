@@ -1,0 +1,33 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, booktabs}
+
+% A command of my own, with an argument
+\newcommand{\measure}[1]{\textbf{#1}~characters}
+
+\title{On the Measure}
+\author{Ada}
+
+\begin{document}
+\maketitle
+
+\section{The width of a column}
+A line of \measure{66} is easy to read.\footnote{Between 45 and 75 will do.}
+With a type of $s$ points and letters that are $w$ wide on average,
+the width is
+\begin{equation}
+  \label{eq:width}
+  W = \sum_{i=1}^{66} w_i \approx 66 \cdot \frac{s}{2.2}
+\end{equation}
+
+\begin{tabular}{lr}
+  \toprule
+  Characters & Pages \\
+  \midrule
+  55 & 310 \\
+  66 & 258 \\
+  \bottomrule
+\end{tabular}
+
+See equation~\eqref{eq:width} --- and \emph{measure} before you set.
+\end{document}

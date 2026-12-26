@@ -1,0 +1,25 @@
+; A bank account made of a closure.
+(define (make-account balance)
+  (define (deposit amount)
+    (set! balance (+ balance amount))
+    balance)
+  (lambda (message . args)
+    (if (eq? message 'deposit)
+        (deposit (car args))
+        balance)))
+
+(define ada (make-account 100))
+(ada 'deposit 50)                    ; => 150
+
+#| Fractions stay exact,
+   and decimals do not. |#
+(define (mean numbers)
+  (/ (foldl + 0 numbers) (length numbers)))
+(mean '(1 2 4))                      ; => 7/3
+(mean '(1.0 2 4))
+
+(define-syntax unless
+  (syntax-rules ()
+    ((_ test body) (if test #f body))))
+(let ((words '("to" "be" "or")))
+  (unless (null? words) (string-length (car words))))

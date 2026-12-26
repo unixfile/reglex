@@ -1,0 +1,19 @@
+/* The colours come from the constants of the site */
+body {
+  margin: 0;
+  color: {$styles.text.color};
+  background: white;
+}
+
+.menu a {
+  color: {$styles.link.color};
+  padding: 4px 8px;
+}
+
+###CONTENT_WRAP### {
+  max-width: 960px;
+}
+
+.footer {
+  border-top: 1px solid {$styles.border};
+}

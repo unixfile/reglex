@@ -1,0 +1,24 @@
+module Vectors where
+
+data ℕ : Set where
+  zero : ℕ
+  suc  : ℕ → ℕ
+
+{-# BUILTIN NATURAL ℕ #-}
+
+_+_ : ℕ → ℕ → ℕ
+zero  + n = n
+suc m + n = suc (m + n)
+
+-- A list that carries its length in its type
+data Vec (A : Set) : ℕ → Set where
+  []  : Vec A zero
+  _∷_ : ∀ {n} → A → Vec A n → Vec A (suc n)
+
+-- No empty list gets here, so head needs no error case.
+head : ∀ {A n} → Vec A (suc n) → A
+head (x ∷ xs) = x
+
+_++_ : ∀ {A m n} → Vec A m → Vec A n → Vec A (m + n)
+[]       ++ ys = ys
+(x ∷ xs) ++ ys = x ∷ (xs ++ ys)

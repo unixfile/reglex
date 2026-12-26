@@ -1,0 +1,29 @@
+#Region Public
+
+// The sales to a customer in a period.
+Function SalesTotal(Customer, DateFrom, DateTo = Undefined) Export
+
+	Query = New Query;
+	Query.Text = "SELECT SUM(Amount) AS Total
+	|FROM Document.Sale
+	|WHERE Customer = &Customer";
+	Query.SetParameter("Customer", Customer);
+
+	Result = Query.Execute().Select();
+	If Result.Next() Then
+		Return Result.Total;
+	EndIf;
+
+	Return 0;
+
+EndFunction
+
+#EndRegion
+
+&AtClient
+Procedure OnOpen(Cancel)
+	For Each Row In Orders Do
+		Row.Total = Row.Price * Row.Count;
+	EndDo;
+	Message("Ready");
+EndProcedure

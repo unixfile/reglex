@@ -1,0 +1,31 @@
+/-- A binary tree with values at its nodes. -/
+inductive Tree (α : Type) where
+  | leaf : Tree α
+  | node (left : Tree α) (value : α) (right : Tree α) : Tree α
+  deriving Repr
+
+namespace Tree
+
+def size : Tree α → Nat
+  | leaf => 0
+  | node l _ r => l.size + 1 + r.size
+
+def mirror : Tree α → Tree α
+  | leaf => leaf
+  | node l v r => node r.mirror v l.mirror
+
+/- A mirror keeps every node. -/
+theorem size_mirror (t : Tree α) : t.mirror.size = t.size := by
+  induction t with
+  | leaf => rfl
+  | node l v r ihl ihr =>
+    simp [mirror, size, ihl, ihr]
+    omega
+
+end Tree
+
+def main : IO Unit := do
+  let t := Tree.node .leaf 1 (.node .leaf 2 .leaf)
+  IO.println s!"The tree has {t.size} nodes"
+
+#eval main

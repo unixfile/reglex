@@ -1,0 +1,28 @@
+Object subclass: #Account
+    instanceVariableNames: 'owner balance'
+    classVariableNames: 'Count'
+    package: 'Bank'!
+
+!Account methodsFor: 'accessing'!
+balance
+    ^ balance ifNil: [ 0 ]! !
+
+!Account methodsFor: 'moving money'!
+deposit: anAmount
+    "Add to the balance, and answer it."
+    anAmount <= 0 ifTrue: [ ^ self error: 'nothing to deposit' ].
+    balance := self balance + anAmount.
+    ^ balance! !
+
+| ada words counts |
+ada := Account new.
+ada deposit: 100; deposit: 50.
+Transcript showCr: 'Balance: ', ada balance printString.
+
+words := #('to' 'be' 'or' 'not' 'to' 'be').
+counts := Bag new.
+words do: [ :each | counts add: each ].
+(counts occurrencesOf: 'be') printNl.
+
+1 to: 5 do: [ :i | Transcript show: (i * i) printString; cr ].
+(3 > 2) & true ifFalse: [ $a printNl ] ifTrue: [ 16r1F printNl ].

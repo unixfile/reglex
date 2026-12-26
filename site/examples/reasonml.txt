@@ -1,0 +1,35 @@
+/* A list of tasks as a component */
+type status =
+  | Open
+  | Done(float);
+
+type task = {
+  id: int,
+  title: string,
+  status,
+};
+
+let describe = task =>
+  switch (task.status) {
+  | Open => task.title
+  | Done(at) when at > 0.0 => task.title ++ " (done)"
+  | Done(_) => "?"
+  };
+
+module Tasks = {
+  [@react.component]
+  let make = (~tasks: list(task), ~onPick) => {
+    let (count, setCount) = React.useState(() => 0);
+    let items =
+      tasks
+      |> List.filter(t => t.status == Open)
+      |> List.map(t => <li key={string_of_int(t.id)}> {React.string(describe(t))} </li>);
+
+    <div className="tasks">
+      <button onClick={_ => setCount(n => n + 1)}>
+        {React.string("Clicked " ++ string_of_int(count))}
+      </button>
+      <ul> {React.array(Array.of_list(items))} </ul>
+    </div>;
+  };
+};

@@ -1,0 +1,7 @@
+# Readings of two sensors, with the time in nanoseconds
+weather,city=stockholm,sensor=roof temperature=-3.5,humidity=81i 1766707200000000000
+weather,city=stockholm,sensor=roof temperature=-3.9,humidity=83i 1766710800000000000
+weather,city=la\ paz,sensor=yard temperature=14.25,humidity=52i 1766707200000000000
+door,house=12 open=true,by="Ada" 1766707215000000000
+door,house=12 open=false 1766707260000000000
+cpu,host=alpha,core=0 user=12.5,system=3.1,throttled=f 1766707200000000000

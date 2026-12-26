@@ -1,0 +1,24 @@
+Require Import List Arith.
+Import ListNotations.
+
+(* Reversing a list twice gives it back. *)
+Fixpoint rev {A : Type} (l : list A) : list A :=
+  match l with
+  | [] => []
+  | x :: xs => rev xs ++ [x]
+  end.
+
+Lemma rev_app : forall (A : Type) (xs ys : list A),
+  rev (xs ++ ys) = rev ys ++ rev xs.
+Proof.
+  intros A xs ys. induction xs as [| x xs IH].
+  - simpl. rewrite app_nil_r. reflexivity.
+  - simpl. rewrite IH. rewrite app_assoc. reflexivity.
+Qed.
+
+Theorem rev_twice : forall (A : Type) (l : list A),
+  rev (rev l) = l.
+Proof.
+  induction l; simpl; auto.
+  rewrite rev_app. rewrite IHl. reflexivity.
+Qed.

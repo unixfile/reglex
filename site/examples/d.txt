@@ -1,0 +1,27 @@
+import std.algorithm, std.range, std.stdio, std.string;
+
+/// The words of a text, with how often each comes
+size_t[string] countWords(R)(R lines) if (isInputRange!R)
+{
+    size_t[string] counts;
+    foreach (line; lines)
+        foreach (word; line.toLower.splitter)
+            ++counts[word.idup];
+    return counts;
+}
+
+unittest
+{
+    auto c = countWords(["to be or", "not to be"]);
+    assert(c["to"] == 2 && c["not"] == 1);
+}
+
+void main()
+{
+    auto counts = stdin.byLine.countWords;
+    scope (exit) writeln("done");
+
+    auto top = counts.byKeyValue.array.sort!((a, b) => a.value > b.value);
+    foreach (i, e; top.take(10).enumerate(1))
+        writefln!"%2d. %-12s %5d"(i, e.key, e.value);
+}

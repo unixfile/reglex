@@ -1,0 +1,32 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define BUCKETS 1024
+
+typedef struct entry {
+	struct entry *next;
+	unsigned count;
+	char word[];
+} entry;
+
+static entry *table[BUCKETS];
+
+/* FNV-1a, a hash that is short and good enough here */
+static unsigned hash(const char *s) {
+	unsigned h = 2166136261u;
+	while (*s) h = (h ^ (unsigned char)*s++) * 16777619u;
+	return h % BUCKETS;
+}
+
+int main(void) {
+	char word[64];
+	while (scanf("%63s", word) == 1) {
+		entry **e = &table[hash(word)];
+		while (*e && strcmp((*e)->word, word) != 0) e = &(*e)->next;
+		if (!*e) *e = calloc(1, sizeof **e + strlen(word) + 1);
+		if (!(*e)->count++) strcpy((*e)->word, word);
+		printf("%s: %u\n", word, (*e)->count);
+	}
+	return EXIT_SUCCESS;
+}

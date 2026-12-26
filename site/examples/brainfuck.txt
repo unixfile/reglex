@@ -1,0 +1,10 @@
+Print Hi and a newline
+
+++++++++             eight
+[>+++++++++<-]       times nine is 72
+>.                   which is H
+<+++                 three
+[>+++++++++++<-]     times eleven is 33 more
+>.                   which makes 105 and is i
+[-]                  back to zero
+++++++++++.          ten is the newline

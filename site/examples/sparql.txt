@@ -1,0 +1,22 @@
+# The highest mountains, and the country each stands in
+PREFIX wd:   <http://www.wikidata.org/entity/>
+PREFIX wdt:  <http://www.wikidata.org/prop/direct/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT DISTINCT ?mountain ?name (MAX(?metres) AS ?height) ?country
+WHERE {
+  ?mountain wdt:P31/wdt:P279* wd:Q8502 ;
+            wdt:P2044 ?metres ;
+            rdfs:label ?name .
+  OPTIONAL {
+    ?mountain wdt:P17 ?land .
+    ?land rdfs:label ?country .
+    FILTER (lang(?country) = "en")
+  }
+  FILTER (?metres > 8000 && lang(?name) = "en")
+  FILTER NOT EXISTS { ?mountain a wd:Q1234 }
+}
+GROUP BY ?mountain ?name ?country
+HAVING (COUNT(*) >= 1)
+ORDER BY DESC(?height)
+LIMIT 14

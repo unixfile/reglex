@@ -1,0 +1,36 @@
+# A page with a menu and the content of its columns
+page = PAGE
+page {
+  typeNum = 0
+  includeCSS.main = EXT:site/Resources/Public/main.css
+
+  10 = FLUIDTEMPLATE
+  10 {
+    templateName = Default
+    variables {
+      year = TEXT
+      year.data = date : U
+      year.strftime = %Y
+    }
+  }
+}
+
+// The menu, two levels deep
+lib.menu = HMENU
+lib.menu {
+  special = directory
+  special.value = 1
+  1 = TMENU
+  1.NO.wrapItemAndSub = <li>|</li>
+  2 < .1
+  2.expAll = 1
+}
+
+/* Visitors who are logged in see their name */
+[frontend.user.isLoggedIn]
+  lib.greeting = TEXT
+  lib.greeting.value = Welcome back
+[global]
+
+config.no_cache = 0
+config.contentObjectExceptionHandler >

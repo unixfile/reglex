@@ -1,0 +1,21 @@
+#include <MsgBoxConstants.au3>
+
+; Start the calculator and add two numbers with it
+Global $sTitle = "Calculator"
+
+Run("calc.exe")
+Local $hWnd = WinWaitActive($sTitle, "", 10)
+If $hWnd = 0 Then
+    MsgBox($MB_ICONERROR, "Error", "The calculator did not open.")
+    Exit 1
+EndIf
+
+AddNumbers(27, 15)
+
+Func AddNumbers($iFirst, $iSecond)
+    Send($iFirst & "{+}" & $iSecond & "=")
+    For $i = 1 To 3
+        Sleep(500)
+        ConsoleWrite("Waited " & $i * 500 & " ms" & @CRLF)
+    Next
+EndFunc

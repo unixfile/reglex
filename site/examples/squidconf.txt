@@ -1,0 +1,22 @@
+# A proxy for the machines of an office
+http_port 3128
+visible_hostname proxy.example.org
+
+acl office src 192.168.1.0/24
+acl safe_ports port 80 443
+acl work_hours time MTWHF 08:00-17:00
+acl video dstdomain .video.example.com
+
+# The first rule that fits decides
+http_access deny !safe_ports
+http_access deny video work_hours
+http_access allow office
+http_access deny all
+
+cache_mem 256 MB
+cache_dir ufs /var/spool/squid 4096 16 256
+maximum_object_size 64 MB
+refresh_pattern -i \.(png|jpg|css)$ 1440 50% 10080
+
+access_log /var/log/squid/access.log
+cache_mgr admin@example.org

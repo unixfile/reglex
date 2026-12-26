@@ -1,0 +1,30 @@
+import std.io
+
+const LIMIT = 3
+
+/* A task has a title,
+   and may be done. */
+struct Task {
+    title: string
+    done: bool
+}
+
+function describe(task: Task) -> string {
+    if task.done { "{task.title} (done)" } else { task.title }
+}
+
+let tasks = [
+    Task { title: "Write the lexer", done: true },
+    Task { title: "Test it", done: false },
+]
+
+// The index is only for the first few.
+let mut shown: int = 0
+for task in tasks {
+    if shown >= LIMIT { break }
+    io.writeLine("{shown + 1}. {describe(task)}")
+    shown = shown + 1
+}
+
+let share: float = 0.5
+io.writeLine("half is {share}")

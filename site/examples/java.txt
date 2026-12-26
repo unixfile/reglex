@@ -1,0 +1,33 @@
+package org.example.shapes;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Collectors;
+
+/** Shapes and their areas. */
+public final class Main {
+	sealed interface Shape permits Circle, Box {}
+
+	record Circle(double radius) implements Shape {}
+
+	record Box(double width, double height) implements Shape {}
+
+	static double area(Shape shape) {
+		return switch (shape) {
+			case Circle c -> Math.PI * c.radius() * c.radius();
+			case Box(var w, var h) when w == h -> Math.pow(w, 2);
+			case Box(var w, var h) -> w * h;
+		};
+	}
+
+	@SuppressWarnings("unused")
+	public static void main(String[] args) {
+		List<Shape> shapes = List.of(new Circle(1.5), new Box(2, 3), new Box(4, 4));
+		// The largest first
+		String areas = shapes.stream()
+			.sorted(Comparator.comparingDouble(Main::area).reversed())
+			.map(s -> "%.2f".formatted(area(s)))
+			.collect(Collectors.joining(", "));
+		System.out.println("Areas: " + areas);
+	}
+}

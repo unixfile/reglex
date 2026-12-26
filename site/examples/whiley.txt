@@ -1,0 +1,34 @@
+import std::ascii
+import std::io
+
+// A natural number, which the compiler checks
+type nat is (int n) where n >= 0
+
+/* The largest item of a list that is not empty */
+function max(int[] items) -> (int r)
+requires |items| > 0
+ensures all { i in 0..|items| | r >= items[i] }
+ensures some { i in 0..|items| | r == items[i] }:
+    nat i = 1
+    int best = items[0]
+    //
+    while i < |items|
+    where i <= |items|
+    where all { k in 0..i | best >= items[k] }:
+        if items[i] > best:
+            best = items[i]
+        i = i + 1
+    //
+    return best
+
+type Shape is { int width, int height } | null
+
+function area(Shape s) -> int:
+    if s is null:
+        return 0
+    else:
+        return s.width * s.height
+
+public export method main(ascii::string[] args):
+    io::println(max([3, 1, 4, 1, 5]))
+    assert area(null) == 0

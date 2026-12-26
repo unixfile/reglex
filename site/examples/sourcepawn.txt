@@ -1,0 +1,41 @@
+#include <sourcemod>
+#include <sdktools>
+
+#pragma semicolon 1
+#pragma newdecls required
+
+public Plugin myinfo = {
+	name = "Welcome",
+	author = "ada",
+	description = "Greets players and counts their visits",
+	version = "1.2",
+	url = "https://example.org"
+};
+
+ConVar g_cvEnabled;
+int g_iVisits[MAXPLAYERS + 1];
+
+public void OnPluginStart() {
+	g_cvEnabled = CreateConVar("sm_welcome", "1", "Greet players", _, true, 0.0, true, 1.0);
+	RegConsoleCmd("sm_visits", Command_Visits);
+}
+
+public void OnClientPutInServer(int client) {
+	// Bots need no greeting
+	if (!g_cvEnabled.BoolValue || IsFakeClient(client))
+		return;
+	g_iVisits[client]++;
+	CreateTimer(3.0, Timer_Greet, GetClientUserId(client));
+}
+
+public Action Timer_Greet(Handle timer, any userid) {
+	int client = GetClientOfUserId(userid);
+	if (client > 0)
+		PrintToChat(client, "Welcome, %N!", client);
+	return Plugin_Stop;
+}
+
+public Action Command_Visits(int client, int args) {
+	ReplyToCommand(client, "You came %d times", g_iVisits[client]);
+	return Plugin_Handled;
+}

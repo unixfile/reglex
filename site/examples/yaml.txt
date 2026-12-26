@@ -1,0 +1,35 @@
+# A service, its database, and what they share
+name: notes
+version: "1.4"
+
+x-common: &common
+  restart: unless-stopped
+  logging: { driver: journald }
+
+services:
+  web:
+    <<: *common
+    image: example.org/notes:1.4.0
+    ports:
+      - "8080:80"
+    environment:
+      LOG_LEVEL: info
+      WORKERS: 4
+      DEBUG: false
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/healthz"]
+      interval: 30s
+  db:
+    <<: *common
+    image: postgres:17
+    volumes: [data:/var/lib/postgresql/data]
+    command: |
+      postgres
+        -c shared_buffers=256MB
+
+volumes:
+  data: ~
+
+notes: >-
+  Folded lines become
+  one paragraph.

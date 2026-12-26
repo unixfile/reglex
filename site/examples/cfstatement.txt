@@ -1,0 +1,15 @@
+// The total of an order, with a discount for large ones
+order = getOrder(url.id);
+total = 0;
+
+for (i = 1; i lte arrayLen(order.lines); i = i + 1) {
+	line = order.lines[i];
+	total = total + line.price * line.count;
+}
+
+/* Members get a tenth off */
+if (session.member and total gt 100) {
+	total = total * 0.9;
+}
+
+writeOutput("Total: " & dollarFormat(total));

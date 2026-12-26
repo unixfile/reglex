@@ -1,0 +1,30 @@
+{-# LANGUAGE ScopedTypeVariables #-}
+module Main (main) where
+
+import Data.Char (isAlpha, toLower)
+import qualified Data.Map.Strict as Map
+
+-- | A tree that keeps its values in order.
+data Tree a = Leaf | Node (Tree a) a (Tree a)
+  deriving (Show, Eq)
+
+insert :: Ord a => a -> Tree a -> Tree a
+insert x Leaf = Node Leaf x Leaf
+insert x t@(Node l y r)
+  | x < y     = Node (insert x l) y r
+  | x > y     = Node l y (insert x r)
+  | otherwise = t
+
+instance Foldable Tree where
+  foldMap _ Leaf         = mempty
+  foldMap f (Node l x r) = foldMap f l <> f x <> foldMap f r
+
+frequencies :: String -> Map.Map String Int
+frequencies = Map.fromListWith (+) . map (\w -> (w, 1)) . words . map toLower
+
+main :: IO ()
+main = do
+  text <- getContents
+  let tree = foldr insert Leaf (Map.keys (frequencies text))
+  putStrLn $ "Different words: " ++ show (length tree)
+  mapM_ putStrLn (filter (all isAlpha) (foldr (:) [] tree))

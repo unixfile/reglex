@@ -1,0 +1,27 @@
+@0xdbb9ad1f14bf0b36;
+
+using Cxx = import "/capnp/c++.capnp";
+$Cxx.namespace("addressbook");
+
+struct Person {
+  id @0 :UInt32;
+  name @1 :Text;
+  email @2 :Text;
+  phones @3 :List(PhoneNumber);
+
+  struct PhoneNumber {
+    number @0 :Text;
+    type @1 :Type = mobile;
+
+    enum Type {
+      mobile @0;
+      home @1;
+      work @2;
+    }
+  }
+}
+
+# A server that finds people by name
+interface Directory {
+  find @0 (name :Text, limit :UInt16 = 10) -> (people :List(Person));
+}

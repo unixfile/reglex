@@ -1,0 +1,24 @@
+import core.collection.{Array, HashMap}
+
+/// A word and how often it came.
+struct Count {
+  word: String
+  times: Int64
+}
+
+fun countWords(words: Array[String]): HashMap[String, Int64] {
+  let counts = HashMap[String, Int64].new()
+  var i = 0
+  while i < words.size {
+    let seen = counts.getOrDefault(words(i), 0)
+    counts(words(i)) = seen + 1
+    i = i + 1
+  }
+  counts
+}
+
+@test
+fun testCount(): Unit {
+  let counts = countWords(Array("to", "be", "or", "not", "to", "be"))
+  assertEq(counts("be"), 2)
+}

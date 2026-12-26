@@ -1,0 +1,40 @@
+using { /Fortnite.com/Devices }
+using { /Verse.org/Simulation }
+
+# A door that opens when enough coins are collected
+door_device := class(creative_device):
+
+    @editable
+    Button : button_device = button_device{}
+
+    @editable
+    Price : int = 10
+
+    var Coins : int = 0
+    var Names : [string]int = map{}
+
+    OnBegin<override>()<suspends>:void =
+        Button.InteractedWithEvent.Subscribe(OnPressed)
+        loop:
+            Sleep(1.0)
+            set Coins += 1
+            if (Coins >= Price):
+                Print("The door can open")
+                break
+
+    OnPressed(Agent : agent) : void =
+        if (Pay[Price]):
+            Print("Open, {Coins} coins are left")
+        else:
+            Print("Too few coins")
+
+    <# A function that fails
+       takes nothing. #>
+    Pay(Amount : int)<decides><transacts> : void =
+        Coins >= Amount
+        set Coins -= Amount
+
+    Sum(Numbers : []int) : int =
+        var Total : int = 0
+        for (N : Numbers, N > 0) { set Total += N }
+        return Total

@@ -1,0 +1,32 @@
+% Who is related to whom
+parent(ada, byron).
+parent(ada, anne).
+parent(ralph, ada).
+parent(anne_isabella, ada).
+
+ancestor(X, Y) :- parent(Y, X).
+ancestor(X, Y) :- parent(Y, Z), ancestor(X, Z).
+
+siblings(X, Y) :-
+    parent(X, P),
+    parent(Y, P),
+    X \= Y.
+
+/* Lists: the sum, and a sort */
+sum([], 0).
+sum([N|Ns], Total) :-
+    sum(Ns, Rest),
+    Total is N + Rest.
+
+quicksort([], []).
+quicksort([P|Xs], Sorted) :-
+    partition([X]>>(X < P), Xs, Small, Large),
+    quicksort(Small, S),
+    quicksort(Large, L),
+    append(S, [P|L], Sorted).
+
+:- initialization(main).
+main :-
+    forall(ancestor(A, ralph), (write(A), nl)),
+    quicksort([3, 1, 4, 1, 5], L),
+    format("~w~n", [L]).

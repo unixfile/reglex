@@ -1,0 +1,18 @@
+# syntax=docker/dockerfile:1
+FROM golang:1.27-trixie AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -o /out/server ./cmd/server
+
+# Nothing but the program goes into the image that runs.
+FROM scratch
+LABEL org.opencontainers.image.source="https://example.org/server"
+COPY --from=build /out/server /server
+ENV PORT=8080 \
+    LOG_LEVEL=info
+EXPOSE 8080/tcp
+USER 65532:65532
+HEALTHCHECK --interval=30s CMD ["/server", "--health"]
+ENTRYPOINT ["/server"]

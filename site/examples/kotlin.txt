@@ -1,0 +1,34 @@
+package org.example.todo
+
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+enum class State { OPEN, DONE }
+
+data class Task(val id: Int, val title: String, val state: State = State.OPEN)
+
+class Board {
+    private val tasks = MutableStateFlow<List<Task>>(emptyList())
+
+    /** The tasks that are left. */
+    val open: Flow<List<Task>> = tasks.map { all -> all.filter { it.state == State.OPEN } }
+
+    fun add(title: String) = tasks.update { it + Task(it.size + 1, title) }
+
+    fun finish(id: Int) = tasks.update { all ->
+        all.map { if (it.id == id) it.copy(state = State.DONE) else it }
+    }
+}
+
+fun main() = runBlocking {
+    val board = Board()
+    val job = launch {
+        board.open.collect { println("${it.size} open: ${it.joinToString { t -> t.title }}") }
+    }
+    board.add("Write the lexer")
+    board.add("Test it")
+    delay(100L)
+    board.finish(1)
+    delay(100L)
+    job.cancel() // the flow never ends by itself
+}

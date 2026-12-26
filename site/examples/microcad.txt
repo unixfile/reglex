@@ -1,0 +1,25 @@
+/// A plate with a hole in each corner.
+use std::geo2d::*;
+use std::ops::*;
+
+const THICKNESS = 3mm;
+
+part Plate(width: Length, height: Length, hole = 4mm) {
+    prop area = width * height;
+
+    // Keep the holes away from the edge.
+    inset = hole * 1.5;
+    body = Rect(width, height);
+    holes = Circle(radius = hole / 2)
+        .translate(x = [inset, width - inset], y = [inset, height - inset]);
+
+    if area > 100cm² {
+        std::log::info("A large plate");
+    } else {
+        std::log::info("A small plate");
+    }
+
+    (body - holes).extrude(THICKNESS);
+}
+
+Plate(width = 80mm, height = 50mm).rotate(45deg);

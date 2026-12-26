@@ -1,0 +1,34 @@
+<script lang="ts">
+  import { fade } from "svelte/transition";
+
+  let { items = [] }: { items: string[] } = $props();
+  let query = $state("");
+  const found = $derived(items.filter((i) => i.includes(query)));
+
+  // Clear the field, and say so
+  function clear(): void {
+    query = "";
+    console.log(`${items.length} items again`);
+  }
+</script>
+
+<label>
+  Search <input bind:value={query} placeholder="tea" />
+</label>
+<button onclick={clear} disabled={query === ""}>Clear</button>
+
+{#if found.length > 0}
+  <ul>
+    {#each found as item, i (item)}
+      <li class:odd={i % 2 === 1} transition:fade>{item}</li>
+    {/each}
+  </ul>
+{:else}
+  <p>Nothing is called <em>{query}</em>.</p>
+{/if}
+
+<style>
+  .odd {
+    background: #eee;
+  }
+</style>

@@ -1,0 +1,44 @@
+///|
+/// A stack that never fails.
+pub struct Stack[T] {
+  mut items : Array[T]
+}
+
+///|
+pub fn[T] Stack::new() -> Stack[T] {
+  { items: [] }
+}
+
+///|
+pub fn[T] Stack::push(self : Stack[T], item : T) -> Unit {
+  self.items.push(item)
+}
+
+///|
+enum Expr {
+  Num(Int)
+  Add(Expr, Expr)
+  Mul(Expr, Expr)
+} derive(Show, Eq)
+
+///|
+fn eval(e : Expr) -> Int {
+  match e {
+    Num(n) => n
+    Add(a, b) => eval(a) + eval(b)
+    Mul(a, b) => eval(a) * eval(b)
+  }
+}
+
+///|
+test "eval" {
+  let e = Expr::Add(Num(2), Mul(Num(4), Num(10)))
+  inspect(eval(e), content="42")
+}
+
+///|
+fn main {
+  for i = 0; i < 3; i = i + 1 {
+    println("square \{i * i}")
+  }
+}

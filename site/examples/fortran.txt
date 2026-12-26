@@ -1,0 +1,30 @@
+! Solve the heat equation along a rod
+program heat
+  implicit none
+  integer, parameter :: n = 100, steps = 5000
+  real(kind=8), parameter :: alpha = 0.01d0
+  real(kind=8) :: u(0:n), next(0:n)
+  integer :: i, t
+
+  u = 0.0
+  u(0) = 100.0      ! one end is hot
+  next = u
+
+  do t = 1, steps
+    do concurrent (i = 1:n-1)
+      next(i) = u(i) + alpha * (u(i-1) - 2.0 * u(i) + u(i+1))
+    end do
+    if (maxval(abs(next - u)) < 1.0e-6) exit
+    u = next
+  end do
+
+  write (*, '(a, i0, a, f8.3)') 'After ', t, ' steps the middle is at ', u(n/2)
+
+contains
+
+  pure function mean(x) result(m)
+    real(kind=8), intent(in) :: x(:)
+    real(kind=8) :: m
+    m = sum(x) / size(x)
+  end function mean
+end program heat

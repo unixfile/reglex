@@ -1,0 +1,28 @@
+defmodule Counter do
+  @moduledoc "Counts the words of a text, one process for each line."
+
+  use GenServer
+
+  def start_link(opts \\ []), do: GenServer.start_link(__MODULE__, %{}, opts)
+  def add(pid, word), do: GenServer.cast(pid, {:add, word})
+  def get(pid), do: GenServer.call(pid, :get)
+
+  @impl true
+  def init(counts), do: {:ok, counts}
+
+  @impl true
+  def handle_cast({:add, word}, counts) do
+    {:noreply, Map.update(counts, word, 1, &(&1 + 1))}
+  end
+
+  @impl true
+  def handle_call(:get, _from, counts), do: {:reply, counts, counts}
+end
+
+{:ok, pid} = Counter.start_link()
+
+"to be or not to be"
+|> String.split(~r/\s+/)
+|> Enum.each(&Counter.add(pid, &1))
+
+IO.inspect(Counter.get(pid), label: "counts")

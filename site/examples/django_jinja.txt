@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ article.title|title }}{% endblock %}
+
+{% block content %}
+  {# Drafts show a banner #}
+  {% if article.is_draft and user.is_staff %}
+    <p class="banner">Not published yet</p>
+  {% endif %}
+
+  <img src="{% static 'img/cover.png' %}" alt="">
+  <p>By {{ article.author|default:"nobody" }} on {{ article.date|date:"j F Y" }}</p>
+
+  {% for tag in article.tags.all %}
+    <a href="{% url 'tag' slug=tag.slug %}">{{ tag.name }}</a>{% if not forloop.last %}, {% endif %}
+  {% empty %}
+    <span>No tags</span>
+  {% endfor %}
+{% endblock %}

@@ -1,0 +1,24 @@
+; Win+N opens Notepad, or brings it to the front
+#n::
+{
+    if WinExist("ahk_class Notepad")
+        WinActivate
+    else
+        Run "notepad.exe"
+}
+
+; Typing btw and a space writes it out
+::btw::by the way
+
+; Ctrl+Alt+T types the date
+^!t::
+{
+    now := FormatTime(, "yyyy-MM-dd")
+    SendInput now
+    Loop 3
+    {
+        ToolTip "Today is " . now
+        Sleep 200
+    }
+    ToolTip
+}

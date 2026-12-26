@@ -1,0 +1,37 @@
+use std::ops::reduce_or;
+
+/// The colour that a lamp shows
+enum Colour {
+    Red,
+    Green { level: uint<4> },
+}
+
+// Blinks a lamp by counting the clock
+entity blink(clk: clock, rst: bool, btn: bool) -> bool {
+    reg(clk) counter: uint<24> reset(rst: 0) = trunc(counter + 1);
+    let slow = counter > 8_000_000;
+    if btn { false } else { slow }
+}
+
+fn brightness(c: Colour) -> uint<4> {
+    match c {
+        Colour::Red => 15,
+        Colour::Green(level) => level,
+    }
+}
+
+// Two multiplications and a sum, in three clocks
+pipeline(3) sum_of_products(clk: clock, a: int<18>, b: int<18>, c: int<18>) -> int<37> {
+        let left = a * c;
+        let right = b * c;
+    reg;
+        let sum = left + right;
+    reg;
+    reg;
+        sum
+}
+
+entity top(clk: clock, btn: bool) -> bool {
+    let rst = false;
+    inst blink(clk, rst, btn)
+}

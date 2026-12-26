@@ -1,0 +1,36 @@
+// A queue in hardware, with a check that it never overflows
+module fifo #(
+    parameter int WIDTH = 8,
+    parameter int DEPTH = 16
+) (
+    input  logic             clk, rst_n,
+    input  logic             push, pop,
+    input  logic [WIDTH-1:0] din,
+    output logic [WIDTH-1:0] dout,
+    output logic             full, empty
+);
+    logic [WIDTH-1:0] memory [DEPTH];
+    logic [$clog2(DEPTH):0] count;
+    logic [$clog2(DEPTH)-1:0] head, tail;
+
+    assign full  = (count == DEPTH);
+    assign empty = (count == '0);
+    assign dout  = memory[head];
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            {head, tail, count} <= '0;
+        end else begin
+            if (push && !full) begin
+                memory[tail] <= din;
+                tail <= tail + 1'b1;
+            end
+            if (pop && !empty) head <= head + 1'b1;
+            count <= count + (push && !full) - (pop && !empty);
+        end
+    end
+
+    /* Checked by the simulator at each clock */
+    assert property (@(posedge clk) disable iff (!rst_n) count <= DEPTH)
+        else $error("overflow at %0t", $time);
+endmodule : fifo

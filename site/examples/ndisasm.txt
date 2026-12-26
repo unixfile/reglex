@@ -1,0 +1,15 @@
+00000000  B80100            mov ax,0x1
+00000003  8ED8              mov ds,ax
+00000005  31C9              xor cx,cx
+00000007  AC                lodsb
+00000008  3C00              cmp al,0x0
+0000000A  7408              jz 0x14
+0000000C  B40E              mov ah,0xe
+0000000E  CD10              int 0x10
+00000010  41                inc cx
+00000011  EBF4              jmp short 0x7
+00000013  90                nop
+00000014  F4                hlt
+00000015  EBFD              jmp short 0x14
+00000017  8B460A            mov ax,[bp+0xa]
+0000001A  C3                ret

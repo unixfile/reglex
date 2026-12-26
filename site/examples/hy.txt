@@ -1,0 +1,26 @@
+#!/usr/bin/env hy
+(import collections [Counter]
+        pathlib [Path])
+(require hyrule [-> ->>])
+
+(defn words [path]
+  "The words of a file, in lower case."
+  (-> (Path path)
+      (.read-text :encoding "utf-8")
+      (.lower)
+      (.split)))
+
+(defclass Report []
+  (defn __init__ [self path]
+    (setv self.counts (Counter (words path))))
+
+  (defn top [self [n 5]]
+    (.most-common self.counts n)))
+
+;; Print the words that come most often
+(for [[word n] (.top (Report "notes.txt") 10)]
+  (when (> n 1)
+    (print f"{word :<12} {n :5d}")))
+
+(setv squares (lfor x (range 10) :if (% x 2) (** x 2)))
+(print (sum squares))

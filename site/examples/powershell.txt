@@ -1,0 +1,35 @@
+<#
+.SYNOPSIS
+    Lists the largest files of a directory.
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [string]$Path,
+    [ValidateRange(1, 100)]
+    [int]$Count = 10
+)
+
+function Format-Size([long]$Bytes) {
+    switch ($Bytes) {
+        { $_ -ge 1GB } { return '{0:N1} GB' -f ($_ / 1GB) }
+        { $_ -ge 1MB } { return '{0:N1} MB' -f ($_ / 1MB) }
+        default { return "$_ B" }
+    }
+}
+
+try {
+    Get-ChildItem -Path $Path -Recurse -File -ErrorAction Stop |
+        Sort-Object -Property Length -Descending |
+        Select-Object -First $Count |
+        ForEach-Object {
+            [PSCustomObject]@{
+                Name = $_.Name
+                Size = Format-Size $_.Length
+                Age  = ((Get-Date) - $_.LastWriteTime).Days
+            }
+        }
+} catch {
+    Write-Error "Cannot read ${Path}: $($_.Exception.Message)"
+    exit 1
+}

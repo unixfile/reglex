@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="library.xsl"?>
+<!DOCTYPE library SYSTEM "library.dtd">
+<library xmlns="http://example.org/library"
+         xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <!-- Two books, one of them lent -->
+  <book id="b-001" lent="true">
+    <dc:title>The Art of Computer Programming</dc:title>
+    <dc:creator>Donald E. Knuth</dc:creator>
+    <pages>650</pages>
+  </book>
+  <book id="b-002">
+    <dc:title>Fish &amp; Chips &#8212; a history</dc:title>
+    <summary><![CDATA[Where <salt> meets & greets vinegar.]]></summary>
+    <cover src="covers/b-002.png"/>
+  </book>
+</library>

@@ -1,0 +1,22 @@
+(program 1.0.0
+  [
+    [
+      (lam x (con integer)
+        (lam y (con integer)
+          [
+            [
+              [
+                { (builtin ifThenElse) (con integer) }
+                [ [ (builtin lessThanInteger) x ] y ]
+              ]
+              y
+            ]
+            x
+          ]
+        )
+      )
+      (con integer 41)
+    ]
+    (con integer 42)
+  ]
+)

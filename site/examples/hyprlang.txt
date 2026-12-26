@@ -1,0 +1,28 @@
+# A small desktop
+$mod = SUPER
+$terminal = foot
+
+monitor = eDP-1, 2560x1600@120, 0x0, 1.25
+exec-once = waybar & hyprpaper
+env = XCURSOR_SIZE,24
+
+general {
+  gaps_in = 4
+  gaps_out = 8
+  border_size = 2
+  col.active_border = rgba(88c0d0ff) rgba(5e81acff) 45deg
+  layout = dwindle
+}
+
+input {
+  kb_layout = us,se
+  follow_mouse = 1
+  touchpad {
+    natural_scroll = true
+  }
+}
+
+bind = $mod, Return, exec, $terminal
+bind = $mod SHIFT, Q, killactive,
+bindm = $mod, mouse:272, movewindow
+windowrulev2 = float, class:^(pavucontrol)$

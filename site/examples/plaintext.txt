@@ -1,0 +1,6 @@
+Plain text has no syntax, so its lexer has one rule: everything is text.
+
+It is here for a program that asks for a lexer by name and must always get
+one, also for a file that is in no language at all.
+
+    Indented lines, "quotes", 1234 and # signs all stay as they are.

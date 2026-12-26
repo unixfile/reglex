@@ -1,0 +1,23 @@
+@ Print a line on Linux, for a 32 bit ARM
+        .global _start
+        .text
+
+_start:
+        mov     r7, #4          @ the number of write
+        mov     r0, #1          @ to the terminal
+        ldr     r1, =message
+        mov     r2, #12
+        svc     0
+
+/* The sum of 4 * 10 and 2 becomes the exit code */
+sum:
+        mov     r4, #0x0a
+        lsl     r4, r4, #2
+        add     r4, r4, #2
+        mov     r0, r4
+        mov     r7, #1          @ the number of exit
+        svc     0
+
+        .data
+message: .asciz "Hello, ARM!"
+answer: .word 0x2a

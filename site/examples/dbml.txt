@@ -1,0 +1,29 @@
+// The tables of a small blog
+Project blog {
+  database_type: 'PostgreSQL'
+  Note: 'Posts, their authors and tags'
+}
+
+Enum post_status {
+  draft
+  published [note: 'Everyone can read it']
+}
+
+Table users {
+  id integer [primary key, increment]
+  email varchar(255) [unique, not null]
+  created_at timestamp [default: `now()`]
+}
+
+Table posts {
+  id integer [pk]
+  author_id integer [ref: > users.id]
+  title varchar [not null]
+  status post_status
+
+  indexes {
+    (author_id, title) [unique]
+  }
+}
+
+Ref: posts.author_id > users.id [delete: cascade]

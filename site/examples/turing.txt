@@ -1,0 +1,45 @@
+% A ball that bounces in a window
+View.Set ("graphics:400;300,offscreenonly")
+
+const radius : int := 12
+var x, y : int := 50
+var dx, dy : real := 3.5
+var name : string
+
+type point :
+    record
+	x, y : int
+    end record
+
+function clamp (n, low, high : int) : int
+    if n < low then
+	result low
+    elsif n > high then
+	result high
+    end if
+    result n
+end clamp
+
+procedure drawBall (colour : int)
+    drawfilloval (x, y, radius, radius, colour)
+end drawBall
+
+put "What is your name? " ..
+get name
+
+loop
+    cls
+    x := clamp (round (x + dx), 0, maxx)
+    y := clamp (round (y + dy), 0, maxy)
+    if x = 0 or x = maxx then
+	dx := -dx
+    end if
+    if y = 0 or y = maxy then
+	dy := -dy
+    end if
+    drawBall (brightred)
+    View.Update
+    delay (15)
+    exit when hasch
+end loop
+put "Goodbye, ", name

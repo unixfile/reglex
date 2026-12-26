@@ -1,0 +1,28 @@
+require "http/server"
+require "json"
+
+# A quote and who said it
+record Quote, text : String, author : String do
+  include JSON::Serializable
+end
+
+QUOTES = [
+  Quote.new("Simplicity is prerequisite for reliability.", "Dijkstra"),
+  Quote.new("Controlling complexity is the essence of programming.", "Kernighan"),
+]
+
+server = HTTP::Server.new do |context|
+  case context.request.path
+  when "/random"
+    context.response.content_type = "application/json"
+    context.response.print QUOTES.sample.to_json
+  when /^\/by\/(\w+)$/
+    found = QUOTES.select { |q| q.author == $1 }
+    context.response.print found.to_json
+  else
+    context.response.status = :not_found
+  end
+end
+
+puts "Listening on http://#{server.bind_tcp 8080}"
+server.listen

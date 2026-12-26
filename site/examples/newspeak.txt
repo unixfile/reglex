@@ -1,0 +1,31 @@
+Newsqueak2
+'Examples'
+class Shapes usingPlatform: platform = (
+	"Shapes that know their area."
+	| private Transcript = platform transcript. |
+)
+(
+class Circle radius: r = (
+	| public radius = r. |
+)
+(
+public area = (
+	^3.14159 * radius * radius
+)
+)
+class Square side: s = (
+	| public side ::= s. |
+)
+(
+public area = (
+	^side * side
+)
+public grow: factor = (
+	side:: side * factor.
+)
+)
+public show: shapes <Collection> = (
+	shapes do: [:each | Transcript show: each area printString; cr].
+	^shapes isEmpty ifTrue: ['none'] ifFalse: ['done']
+)
+)

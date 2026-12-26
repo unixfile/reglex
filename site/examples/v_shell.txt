@@ -1,0 +1,30 @@
+#!/usr/bin/env -S v run
+// Build a release for each platform
+
+import os
+
+const targets = ['linux', 'windows', 'macos']
+
+fn sh(cmd string) {
+	println('> ${cmd}')
+	res := execute_or_exit(cmd)
+	print(res.output)
+}
+
+if !exists('dist') {
+	mkdir('dist')!
+}
+
+for target in targets {
+	mut name := 'dist/reader-${target}'
+	if target == 'windows' {
+		name += '.exe'
+	}
+	sh('v -prod -os ${target} -o ${name} .')
+	size := file_size(name) / 1024
+	println('${name}: ${size} kB')
+}
+
+files := ls('dist') or { [] }
+println('Built ${files.len} files')
+rmdir_all('build') or {}

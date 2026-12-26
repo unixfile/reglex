@@ -1,0 +1,39 @@
+using Gtk;
+
+/**
+ * A window that counts how often its button is clicked.
+ */
+public class Counter : ApplicationWindow {
+    private int clicks = 0;
+    public string noun { get; construct set; default = "click"; }
+
+    public signal void counted (int total);
+
+    public Counter (Gtk.Application app) {
+        Object (application: app, title: "Counter", noun: "click");
+        var button = new Button.with_label ("Click me");
+        button.clicked.connect (() => {
+            clicks++;
+            button.label = @"$clicks $(noun)s";
+            counted (clicks);
+        });
+        child = button;
+    }
+}
+
+errordomain ReadError { MISSING }
+
+async string read (File file) throws Error {
+    if (!file.query_exists ())
+        throw new ReadError.MISSING ("no %s", file.get_path ());
+    uint8[] data;
+    yield file.load_contents_async (null, out data, null);
+    return (string) data;
+}
+
+int main (string[] args) {
+    var app = new Gtk.Application ("org.example.counter", ApplicationFlags.DEFAULT_FLAGS);
+    app.activate.connect (() => new Counter (app).present ());
+    // The exit code is that of the application
+    return app.run (args);
+}

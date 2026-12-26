@@ -1,0 +1,26 @@
+// Pi, by throwing darts on all cores
+use Random, Math;
+
+config const n = 10_000_000;
+config const seed = 314159;
+
+proc insideCircle(x: real, y: real): bool {
+  return x**2 + y**2 <= 1.0;
+}
+
+const D = {1..n};
+var xs, ys: [D] real;
+
+fillRandom(xs, seed);
+fillRandom(ys, seed + 1);
+
+var hits = 0;
+forall i in D with (+ reduce hits) do
+  if insideCircle(xs[i], ys[i]) then
+    hits += 1;
+
+writeln("pi is about ", 4.0 * hits / n);
+
+coforall loc in Locales do on loc {
+  writeln("Hello from locale ", here.id, " of ", numLocales);
+}

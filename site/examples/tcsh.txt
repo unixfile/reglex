@@ -1,0 +1,32 @@
+#!/bin/tcsh -f
+# Back up the directories that are named
+set dest = ~/backups
+set stamp = `date +%Y-%m-%d`
+@ done = 0
+
+if ($#argv == 0) then
+    echo "usage: $0 DIR ..."
+    exit 1
+endif
+
+if (! -d $dest) mkdir -p $dest
+
+foreach dir ($argv)
+    if (! -d $dir) then
+        echo "${dir}: no such directory"
+        continue
+    endif
+    tar -czf $dest/$dir:t-$stamp.tar.gz $dir >& /dev/null
+    if ($status == 0) @ done++
+end
+
+switch ($done)
+    case 0:
+        echo "Nothing was backed up"
+        breaksw
+    default:
+        echo "Backed up $done of $#argv"
+endsw
+
+setenv LAST_BACKUP $stamp
+alias ll 'ls -lh'

@@ -1,0 +1,39 @@
+// A sphere lit by one lamp
+cbuffer Frame : register(b0)
+{
+	float4x4 worldViewProjection;
+	float3 lamp;
+	float shininess;
+};
+
+Texture2D albedo : register(t0);
+SamplerState linearWrap : register(s0);
+
+struct Vertex
+{
+	float3 position : POSITION;
+	float3 normal : NORMAL;
+	float2 uv : TEXCOORD0;
+};
+
+struct Pixel
+{
+	float4 position : SV_POSITION;
+	float3 normal : NORMAL;
+	float2 uv : TEXCOORD0;
+};
+
+Pixel VSMain(Vertex v)
+{
+	Pixel p;
+	p.position = mul(worldViewProjection, float4(v.position, 1.0f));
+	p.normal = v.normal;
+	p.uv = v.uv;
+	return p;
+}
+
+float4 PSMain(Pixel p) : SV_TARGET
+{
+	float light = saturate(dot(normalize(p.normal), normalize(lamp)));
+	return albedo.Sample(linearWrap, p.uv) * (0.1f + light);
+}

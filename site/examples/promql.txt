@@ -1,0 +1,17 @@
+# The share of requests that failed in five minutes, for each service
+sum by (service) (rate(http_requests_total{job="api", status=~"5.."}[5m]))
+  /
+sum by (service) (rate(http_requests_total{job="api"}[5m]))
+  > 0.01
+
+# The time that 95 of 100 requests stay under
+histogram_quantile(0.95,
+  sum by (le) (rate(http_request_duration_seconds_bucket[5m]))
+)
+
+# Disks that are full in four hours if nothing changes
+predict_linear(node_filesystem_free_bytes{mountpoint="/"}[1h], 4 * 3600) < 0
+
+topk(5, max_over_time(process_resident_memory_bytes[1d]) / 1024 / 1024)
+
+up == 0 unless on (instance) maintenance == 1

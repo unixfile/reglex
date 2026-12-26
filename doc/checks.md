@@ -53,7 +53,7 @@ One more test parses the help of the commands with docopt-ng, the maintained Pyt
 
 ## The pipeline
 
-[ci/check.sh](../ci/check.sh) is a small check for each change. It compares all lexers with chroma on chroma's samples, as instructions and as JavaScript, and those of 25 common languages as C, built by gcc and by clang. It leaves out `TestCross`, `TestRules` and `TestDepartures`, the slow tests, and the generated Go. `bench/check.sh` runs those.
+[ci/check.sh](../ci/check.sh) is a small check for each change. It compares all lexers with chroma on chroma's samples, as instructions and as JavaScript, and those of 25 common languages as C, built by gcc and by clang. It checks [the page](site.md) too. It leaves out `TestCross`, `TestRules` and `TestDepartures`, the slow tests, and the generated Go. `bench/check.sh` runs those.
 
 The workflow `.github/workflows/check.yml` runs it in the image of `ci/Dockerfile`, when started by hand. Any machine with docker runs the same:
 

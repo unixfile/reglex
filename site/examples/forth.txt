@@ -1,0 +1,25 @@
+\ Prime numbers with the sieve of Eratosthenes
+1000 constant limit
+create sieve limit allot
+
+: composite? ( n -- flag ) sieve + c@ ;
+: strike ( n -- ) \ mark every multiple of n
+   dup dup * begin
+      dup limit <
+   while
+      1 over sieve + c!
+      over +
+   repeat 2drop ;
+
+: primes ( -- )
+   sieve limit erase
+   limit 2 do
+      i composite? 0= if
+         i . i strike
+      then
+   loop ;
+
+: greet ." The primes below " limit . cr ;
+
+greet primes
+variable count   0 count !

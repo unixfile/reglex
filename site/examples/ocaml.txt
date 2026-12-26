@@ -1,0 +1,30 @@
+(* An evaluator for small expressions *)
+type expr =
+  | Num of float
+  | Var of string
+  | Add of expr * expr
+  | Mul of expr * expr
+  | Let of { name : string; value : expr; body : expr }
+
+module Env = Map.Make (String)
+
+exception Unbound of string
+
+let rec eval env = function
+  | Num n -> n
+  | Var x -> (
+      match Env.find_opt x env with
+      | Some v -> v
+      | None -> raise (Unbound x))
+  | Add (a, b) -> eval env a +. eval env b
+  | Mul (a, b) -> eval env a *. eval env b
+  | Let { name; value; body } ->
+      eval (Env.add name (eval env value) env) body
+
+let () =
+  let e =
+    Let { name = "x"; value = Num 6.; body = Mul (Var "x", Add (Var "x", Num 1.)) }
+  in
+  match eval Env.empty e with
+  | v -> Printf.printf "The answer is %g\n" v
+  | exception Unbound x -> prerr_endline ("unbound: " ^ x)

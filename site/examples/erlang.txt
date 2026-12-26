@@ -1,0 +1,31 @@
+-module(bank).
+-export([start/0, deposit/2, balance/1]).
+
+%% An account is a process, and its state is an argument of its loop.
+start() ->
+    spawn(fun() -> loop(0) end).
+
+deposit(Account, Amount) when Amount > 0 ->
+    Account ! {deposit, Amount},
+    ok.
+
+balance(Account) ->
+    Ref = make_ref(),
+    Account ! {balance, self(), Ref},
+    receive
+        {Ref, Balance} -> {ok, Balance}
+    after 1000 ->
+        {error, timeout}
+    end.
+
+loop(Balance) ->
+    receive
+        {deposit, Amount} ->
+            loop(Balance + Amount);
+        {balance, From, Ref} ->
+            From ! {Ref, Balance},
+            loop(Balance);
+        Other ->
+            io:format("~p is unknown~n", [Other]),
+            loop(Balance)
+    end.

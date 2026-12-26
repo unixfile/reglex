@@ -1,0 +1,17 @@
+<section class="orders">
+  {{! Only signed-in users have orders }}
+  {{#if user}}
+    <h2>Orders of {{user.name}}</h2>
+    {{#each orders}}
+      <div class="order {{#if paid}}paid{{/if}}">
+        {{number}}. {{formatDate date "D MMMM"}}
+        <strong>{{currency total symbol="€"}}</strong>
+      </div>
+    {{else}}
+      <p>No orders yet.</p>
+    {{/each}}
+  {{else}}
+    {{> login-form action="/login"}}
+  {{/if}}
+  {{{footerHtml}}}
+</section>

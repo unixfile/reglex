@@ -1,0 +1,27 @@
+<%inherit file="base.html"/>
+<%namespace name="forms" file="forms.html"/>
+<%!
+    from datetime import date
+
+    def shout(text):
+        return text.upper() + "!"
+%>
+<%def name="row(item)">
+  <tr>
+    <td>${item.name | h}</td>
+    <td>${"%.2f" % item.price}</td>
+  </tr>
+</%def>
+
+## The basket, or a line that says it is empty
+% if basket:
+  <table>
+  % for item in basket:
+    ${row(item)}
+  % endfor
+  </table>
+% else:
+  <p>${shout("nothing here")}</p>
+% endif
+
+<footer>${date.today().year}</footer>

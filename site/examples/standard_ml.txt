@@ -1,0 +1,36 @@
+(* A dictionary as a tree, behind a signature *)
+signature DICT =
+sig
+  type 'a dict
+  val empty  : 'a dict
+  val insert : 'a dict * string * 'a -> 'a dict
+  val lookup : 'a dict * string -> 'a option
+end
+
+structure Tree :> DICT =
+struct
+  datatype 'a dict = Leaf
+                   | Node of 'a dict * (string * 'a) * 'a dict
+
+  val empty = Leaf
+
+  fun insert (Leaf, k, v) = Node (Leaf, (k, v), Leaf)
+    | insert (Node (l, (k', v'), r), k, v) =
+        case String.compare (k, k') of
+          LESS    => Node (insert (l, k, v), (k', v'), r)
+        | GREATER => Node (l, (k', v'), insert (r, k, v))
+        | EQUAL   => Node (l, (k, v), r)
+
+  fun lookup (Leaf, _) = NONE
+    | lookup (Node (l, (k', v), r), k) =
+        if k = k' then SOME v
+        else if k < k' then lookup (l, k)
+        else lookup (r, k)
+end
+
+val ages = foldl (fn ((k, v), d) => Tree.insert (d, k, v)) Tree.empty
+             [("ada", 36), ("alan", 41)]
+
+val () = case Tree.lookup (ages, "ada") of
+           SOME n => print ("Ada: " ^ Int.toString n ^ "\n")
+         | NONE   => print "unknown\n"

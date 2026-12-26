@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <h1>Hello, ${user.name}!</h1>
+    <!-- The orders, newest first -->
+    <table py:if="orders" class="orders">
+      <tr py:for="order in reversed(orders)">
+        <td>${order.number}</td>
+        <td py:content="'%.2f' % order.total">0.00</td>
+      </tr>
+    </table>
+    <p py:if="not orders">You have no orders &mdash; yet.</p>
+    <a href="/logout" title="$user.email">Log out</a>
+  </body>
+</html>

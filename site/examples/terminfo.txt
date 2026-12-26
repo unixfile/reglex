@@ -1,0 +1,13 @@
+# A terminal of 80 columns by 24 lines
+vt100|vt100-am|dec vt100 with automatic margins,
+	am, mc5i, msgr, xenl, xon,
+	cols#80, it#8, lines#24, vt#3,
+	bel=^G, cr=\r, cub1=^H, cud1=\n, ht=^I,
+	clear=\E[H\E[J$<50>, cup=\E[%i%p1%d;%p2%dH$<5>,
+	ed=\E[J$<50>, el=\E[K$<3>, home=\E[H,
+	bold=\E[1m$<2>, rev=\E[7m$<2>, smul=\E[4m$<2>, rmul=\E[m$<2>,
+	kcub1=\EOD, kcud1=\EOB, kcuf1=\EOC, kcuu1=\EOA,
+
+# One that is wider, and the same otherwise
+vt100-w|dec vt100 with 132 columns,
+	cols#132, lines#24, rs2=\E>\E[?3h, use=vt100,

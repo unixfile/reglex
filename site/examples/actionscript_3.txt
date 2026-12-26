@@ -1,0 +1,22 @@
+package com.example {
+	import flash.display.Sprite;
+	import flash.events.MouseEvent;
+
+	/** A button that counts its clicks. */
+	public class Counter extends Sprite {
+		private var clicks:int = 0;
+
+		public function Counter() {
+			graphics.beginFill(0x336699);
+			graphics.drawRoundRect(0, 0, 120, 40, 8);
+			graphics.endFill();
+			buttonMode = true;
+			addEventListener(MouseEvent.CLICK, onClick);
+		}
+
+		private function onClick(event:MouseEvent):void {
+			clicks++;
+			trace("Clicked " + clicks + " times");
+		}
+	}
+}

@@ -1,0 +1,19 @@
+# The packages of a lock file that are larger than a limit
+def megabytes: . / 1048576 | . * 10 | round / 10;
+
+def summary($limit):
+  .packages
+  | to_entries
+  | map(select(.value.size > $limit))
+  | sort_by(-.value.size)
+  | map({
+      name: (.key | ltrimstr("node_modules/")),
+      size: "\(.value.size | megabytes) MB",
+      dev: (.value.dev // false)
+    });
+
+if (.packages | length) == 0 then
+  error("no packages")
+else
+  summary(1048576) | .[:10]
+end

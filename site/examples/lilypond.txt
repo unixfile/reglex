@@ -1,0 +1,28 @@
+\version "2.24.0"
+
+\header {
+  title = "A Walk in the Snow"
+  composer = "Anonymous"
+}
+
+melody = \relative c'' {
+  \key g \major
+  \time 3/4
+  \tempo "Andante" 4 = 88
+  % The theme, twice
+  \repeat volta 2 {
+    g4\p a8( b) c4 |
+    d2 b4 |
+    a8-. g-. fis4 a |
+    g2.\fermata
+  }
+}
+
+\score {
+  <<
+    \new Staff \melody
+    \new Staff { \clef bass \key g \major g2. b, d g, }
+  >>
+  \layout { indent = 0\mm }
+  \midi { }
+}

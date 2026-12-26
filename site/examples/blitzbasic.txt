@@ -1,0 +1,26 @@
+; A ship that turns and moves with the arrow keys
+Graphics 640, 480, 32, 2
+SetBuffer BackBuffer()
+
+Type Ship
+	Field x#, y#, angle#
+End Type
+
+Global player.Ship = New Ship
+player\x = 320
+player\y = 240
+
+While Not KeyHit(1)
+	Cls
+	If KeyDown(203) Then player\angle = player\angle - 4
+	If KeyDown(205) Then player\angle = player\angle + 4
+	If KeyDown(200) Then MoveShip(player, 3.5)
+	Oval player\x - 5, player\y - 5, 10, 10, True
+	Text 10, 10, "Angle: " + player\angle
+	Flip
+Wend
+
+Function MoveShip(s.Ship, speed#)
+	s\x = s\x + Cos(s\angle) * speed
+	s\y = s\y + Sin(s\angle) * speed
+End Function

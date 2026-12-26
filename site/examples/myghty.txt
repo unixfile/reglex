@@ -1,0 +1,28 @@
+<%args>
+    title
+    items = []
+</%args>
+
+<%python scope="global">
+    import time
+    def year():
+        return time.strftime("%Y")
+</%python>
+
+<h2><% title | h %></h2>
+% if len(items) == 0:
+    <p>There is nothing here.</p>
+% else:
+    <ul>
+%   for item in items:
+        <li><& entry, name=item.name &></li>
+% # end of the list
+    </ul>
+% #
+
+<%def entry>
+<%args>name</%args>
+    <em><% name %></em>
+</%def>
+
+<footer><% year() %></footer>

@@ -1,0 +1,29 @@
+#!/bin/sed -nEf
+# Turn a file of settings into shell variables
+# Leave out comments and empty lines
+/^[[:space:]]*(#|$)/d
+
+# A section becomes a prefix, kept in the hold space
+/^\[(.*)\]$/ {
+	s//\1_/
+	h
+	d
+}
+
+# name = value becomes NAME='value'
+/^([a-z_]+)[[:space:]]*=[[:space:]]*(.*)$/ {
+	s//\1='\2'/
+	G
+	s/^(.*)\n(.*)$/\2\1/
+	p
+}
+
+:join
+/\\$/ {
+	N
+	s/\\\n[[:space:]]*//
+	t join
+}
+
+y/abc/ABC/
+$!d

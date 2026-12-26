@@ -1,0 +1,19 @@
+; The squares of the even numbers up to twenty
+squares: map select 1..20 => even? 'x -> x ^ 2
+print squares
+
+factorial: function [n][
+    if n =< 1 -> return 1
+    return n * factorial n - 1
+]
+
+loop 1..5 'n [
+    print ["factorial of" n "is" factorial n]
+]
+
+user: #[
+    name: "Ada"
+    born: 1815
+]
+
+print ~"|user\name| was born in |user\born|"

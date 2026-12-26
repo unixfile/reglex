@@ -1,0 +1,33 @@
+"A page of posts, newest first"
+type PostPage {
+  posts: [Post!]!
+  next: ID
+}
+
+type Post implements Node @key(fields: "id") {
+  id: ID!
+  title: String!
+  status: Status = DRAFT
+  tags(first: Int = 10): [String!]
+}
+
+enum Status {
+  DRAFT
+  PUBLISHED
+}
+
+# What the front page asks for
+query FrontPage($after: ID, $drafts: Boolean = false) {
+  page: posts(first: 20, after: $after) {
+    next
+    posts {
+      ...Card
+      status @include(if: $drafts)
+    }
+  }
+}
+
+fragment Card on Post {
+  id
+  title
+}

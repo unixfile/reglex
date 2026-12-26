@@ -1,0 +1,29 @@
+% Find the main frequency of a noisy signal
+fs = 1000;
+t = 0:1/fs:1-1/fs;
+x = 0.7 * sin(2*pi*50*t) + sin(2*pi*120*t);
+y = x + 0.5 * randn(size(t));
+
+[f, power] = spectrum(y, fs);
+[~, i] = max(power);
+fprintf('The main frequency is %.1f Hz\n', f(i));
+
+figure;
+plot(f, power, 'LineWidth', 1.5);
+xlabel('Frequency (Hz)');
+title("Spectrum");
+
+if any(isnan(y))
+    error('spectrum:nan', 'The signal has gaps.');
+end
+
+%{
+The power at each frequency,
+from the fast Fourier transform
+%}
+function [f, power] = spectrum(y, fs)
+    n = length(y);
+    c = fft(y);
+    power = abs(c(1:n/2+1)).^2 / n;
+    f = fs * (0:n/2) / n;
+end

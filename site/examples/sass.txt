@@ -1,0 +1,35 @@
+// A menu whose colours come from a map
+@use "sass:color"
+
+$accent: #a3261b
+$sizes: (small: 0.875rem, large: 1.25rem)
+
+=button($colour, $radius: 4px)
+  background: $colour
+  border-radius: $radius
+  &:hover
+    background: color.adjust($colour, $lightness: -10%)
+
+.menu
+  display: flex
+  gap: 1rem
+
+  a
+    +button($accent)
+    color: white
+
+    &.active
+      font-weight: 600
+
+@for $i from 1 through 3
+  .menu-#{$i}
+    order: $i
+
+@media (max-width: 40em)
+  .menu
+    flex-direction: column
+
+/* Kept in the output */
+.footer
+  @extend .menu
+  width: calc(100% - 2rem)

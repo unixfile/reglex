@@ -1,0 +1,34 @@
+#!/usr/bin/env ucode
+'use strict';
+
+import { open, readfile } from "fs";
+import * as ubus from "ubus";
+
+const LIMIT = 10;
+
+/* The interfaces of a router, with how much each has sent */
+function interfaces(conn) {
+	let reply = conn.call("network.interface", "dump") ?? { interface: [] };
+	return map(reply.interface, (i) => ({
+		name: i.interface,
+		up: i.up == true,
+		sent: i.statistics?.tx_bytes ?? 0,
+	}));
+}
+
+let conn = ubus.connect();
+if (!conn) {
+	warn("no connection\n");
+	exit(1);
+}
+
+// The busiest first
+let list = sort(interfaces(conn), (a, b) => b.sent - a.sent);
+for (let i = 0; i < min(length(list), LIMIT); i++) {
+	let kb = list[i].sent / 1024.0;
+	printf("%-10s %8.1f kB %s\n", list[i].name, kb, list[i].up ? "up" : "down");
+}
+
+let host = trim(readfile("/proc/sys/kernel/hostname"));
+print(`This is ${host}\n`);
+for (let word in split("a,b,c", /,/)) print(uc(word), "\n");

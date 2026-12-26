@@ -1,0 +1,22 @@
+@echo off
+setlocal enabledelayedexpansion
+rem Copy every photo into a folder for its year
+
+set "SOURCE=%USERPROFILE%\Pictures"
+set /a COUNT=0
+
+if not exist "%SOURCE%" (
+    echo %SOURCE% does not exist 1>&2
+    exit /b 1
+)
+
+for %%F in ("%SOURCE%\*.jpg") do (
+    set "STAMP=%%~tF"
+    set "YEAR=!STAMP:~6,4!"
+    if not exist "D:\Photos\!YEAR!" mkdir "D:\Photos\!YEAR!"
+    copy /y "%%F" "D:\Photos\!YEAR!\" >nul
+    set /a COUNT+=1
+)
+
+echo Copied %COUNT% photos.
+goto :eof

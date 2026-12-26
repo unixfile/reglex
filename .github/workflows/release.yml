@@ -1,6 +1,5 @@
 # Builds the files of a release in the image of ci/Dockerfile, when started by
-# hand, and keeps them with the run. It publishes nothing. act runs this file
-# locally: act workflow_dispatch -W .github/workflows/release.yml
+# hand, and keeps them with the run. It publishes nothing.
 name: Release
 
 on:

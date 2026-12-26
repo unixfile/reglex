@@ -1,0 +1,19 @@
+{
+	id: "minecraft:diamond_sword",
+	count: 1b,
+	components: {
+		"minecraft:custom_name": '{"text":"Dawn","italic":false}',
+		"minecraft:damage": 12,
+		"minecraft:enchantments": {
+			levels: {sharpness: 5, unbreaking: 3}
+		},
+		"minecraft:unbreakable": {}
+	},
+	Pos: [128.5d, 64.0d, -32.25d],
+	Motion: [0.0f, -0.08f, 0.0f],
+	UUID: [I; 1498693494, 1027158888, 1898994005, 860320107],
+	Data: [B; 1b, 0b, 1b],
+	Age: 120s,
+	Seed: 4611686018427387904L,
+	OnGround: true
+}

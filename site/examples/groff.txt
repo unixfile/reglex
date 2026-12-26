@@ -1,0 +1,22 @@
+.\" The manual of a small command
+.TH READER 1 "26 December 2026" "reader 1.2" "User Commands"
+.SH NAME
+reader \- show a text without distraction
+.SH SYNOPSIS
+.B reader
+[\fB\-w\fR \fIWIDTH\fR]
+.IR FILE ...
+.SH DESCRIPTION
+.B reader
+prints each
+.I FILE
+in a column of 66 characters.
+.SH OPTIONS
+.TP
+.BR \-w ", " \-\-width =\fIWIDTH\fR
+Use a column of
+.I WIDTH
+characters.
+.SH "SEE ALSO"
+.BR less (1),
+.BR man (1)

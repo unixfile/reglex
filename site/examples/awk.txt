@@ -1,0 +1,20 @@
+#!/usr/bin/awk -f
+# Bytes and requests per address, from a web server's log
+BEGIN {
+	FS = " "
+	printf "%-16s %8s %12s\n", "address", "requests", "bytes"
+}
+
+$9 ~ /^[23]/ {
+	requests[$1]++
+	bytes[$1] += $10
+}
+
+$9 == 404 { missing[$7]++ }
+
+END {
+	for (ip in requests)
+		printf "%-16s %8d %12d\n", ip, requests[ip], bytes[ip] | "sort -k2 -rn"
+	close("sort -k2 -rn")
+	print length(missing), "pages were not found"
+}

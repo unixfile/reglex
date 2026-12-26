@@ -1,0 +1,24 @@
+cmake_minimum_required(VERSION 3.20)
+project(lexer VERSION 1.2.0 LANGUAGES C)
+
+option(LEXER_TESTS "Build the tests" ON)
+
+# Every lexer that reglex wrote, and the runtime
+file(GLOB SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/out/*.c")
+add_library(lexer STATIC ${SOURCES})
+target_include_directories(lexer PUBLIC out)
+target_compile_features(lexer PRIVATE c_std_11)
+
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(lexer PRIVATE -O2 -Wall)
+endif()
+
+add_executable(colour main.c)
+target_link_libraries(colour PRIVATE lexer)
+
+if(LEXER_TESTS)
+  enable_testing()
+  add_test(NAME json COMMAND colour json)
+endif()
+
+message(STATUS "Building ${PROJECT_NAME} ${PROJECT_VERSION}")

@@ -1,0 +1,23 @@
+% Put n queens on a board so that none attacks another
+include "alldifferent.mzn";
+
+int: n = 8;
+set of int: ROW = 1..n;
+
+% The column of the queen in each row
+array[ROW] of var ROW: q;
+
+constraint alldifferent(q);
+constraint alldifferent([q[i] + i | i in ROW]);
+constraint alldifferent([q[i] - i | i in ROW]);
+
+% Of a board and its mirror image, take one.
+constraint q[1] < q[n];
+
+solve :: int_search(q, first_fail, indomain_median, complete) satisfy;
+
+output [
+  if fix(q[i]) = j then "Q " else ". " endif ++
+  if j = n then "\n" else "" endif
+  | i, j in ROW
+];

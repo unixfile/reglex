@@ -1,0 +1,26 @@
+# A shop that knows its prices
+class Shop
+  constructor: (@name, @prices = {}) ->
+
+  total: (basket) ->
+    sum = 0
+    sum += @prices[item] * count for item, count of basket
+    sum
+
+  greet: => "Welcome to #{@name}!"
+
+shop = new Shop 'The Corner',
+  tea: 2.5
+  cake: 4
+
+console.log shop.greet()
+console.log "Total: #{shop.total tea: 2, cake: 1}"
+
+squares = (n * n for n in [1..10] when n % 2 is 0)
+[first, others...] = squares
+
+###
+A block comment
+###
+isYear = /^\d{4}$/
+alert 'Happy new year' if isYear.test('2027') and first?

@@ -1,0 +1,22 @@
+REPORT z_flight_overview.
+
+DATA: lt_flights TYPE TABLE OF sflight,
+      ls_flight  TYPE sflight,
+      lv_free    TYPE i.
+
+PARAMETERS p_carr TYPE sflight-carrid DEFAULT 'LH'.
+
+START-OF-SELECTION.
+  SELECT * FROM sflight INTO TABLE lt_flights
+    WHERE carrid = p_carr.
+
+  IF sy-subrc <> 0.
+    WRITE / 'No flights found.'.
+    RETURN.
+  ENDIF.
+
+  " Seats that are left on each flight
+  LOOP AT lt_flights INTO ls_flight.
+    lv_free = ls_flight-seatsmax - ls_flight-seatsocc.
+    WRITE: / ls_flight-connid, ls_flight-fldate, lv_free.
+  ENDLOOP.

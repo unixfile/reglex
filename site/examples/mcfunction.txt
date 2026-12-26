@@ -1,0 +1,14 @@
+# Give a sword to everyone who stands on diamond
+execute as @a at @s if block ~ ~-1 ~ minecraft:diamond_block run tag @s add worthy
+
+give @a[tag=worthy,limit=1] minecraft:diamond_sword{display:{Name:'{"text":"Dawn"}'},Unbreakable:1b} 1
+effect give @a[tag=worthy] minecraft:glowing 10 0 true
+playsound minecraft:entity.player.levelup master @a[distance=..16] ~ ~ ~ 1.0 1.5
+
+scoreboard players add @a[tag=worthy] swords 1
+execute if score @p swords matches 3.. run function example:reward/crown
+tellraw @a {"text":"A sword was given","color":"gold","bold":true}
+
+summon minecraft:armor_stand ~2 ~ ~ {NoGravity:1b,Tags:["statue"]}
+tag @a remove worthy
+schedule clear example:check

@@ -1,0 +1,24 @@
+#extends site.base
+#import time
+#set year = time.strftime("%Y")
+
+#def body
+<h1>$title</h1>
+## Only people who are logged in see their orders
+#if self.user
+<table>
+  #for order in self.orders
+  <tr>
+    <td>$order.id</td>
+    <td>${order.date}</td>
+    <td>#echo "%.2f" % order.total#</td>
+  </tr>
+  #end for
+</table>
+#else
+<p>Please log in.</p>
+#end if
+#* This is left out
+   of the page *#
+<footer>&copy; $year</footer>
+#end def

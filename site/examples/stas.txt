@@ -1,0 +1,34 @@
+include 'std.stas'
+
+const LIMIT { 20 }
+
+; (n -- bool)
+fn is_even 1 1 {
+	2 % 0 =
+}
+
+; (n -- sum) the sum of the even numbers below n
+fn sum_even 1 1 {
+	pop n
+	0 pop sum
+	0 while dup n < {
+		dup is_even if {
+			dup sum + pop sum
+		}
+		1 +
+	} drop
+	sum
+}
+
+; (argc argv -- exit)
+fn main 0 0 {
+	"The sum is " puts
+	LIMIT sum_even putn
+	"\n" puts
+
+	LIMIT 10 > if {
+		"a high limit\n" puts
+	} else {
+		"a low limit\n" puts
+	}
+}

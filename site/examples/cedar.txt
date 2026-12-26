@@ -1,0 +1,19 @@
+// Members of the team may read and comment on its documents
+permit (
+  principal in Team::"writers",
+  action in [Action::"read", Action::"comment"],
+  resource in Folder::"drafts"
+);
+
+// An owner may do anything with their own document
+permit (principal, action, resource is Document)
+when { resource.owner == principal };
+
+// Nobody touches a locked document from outside the office
+@id("office-only")
+forbid (principal, action == Action::"edit", resource)
+when {
+  resource.locked &&
+  !context.source_ip.isInRange(ip("10.0.0.0/8"))
+}
+unless { principal has admin && principal.admin == true };

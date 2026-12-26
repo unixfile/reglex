@@ -1,0 +1,26 @@
+#!/usr/bin/env perl
+use strict;
+use warnings;
+
+# Count the requests for each path in a web server's log
+my (%hits, %bytes);
+
+while (my $line = <>) {
+	next unless $line =~ m{
+		^(\S+) .*? \[ ([^\]]+) \] \s      # address and time
+		"(?:GET|POST) \s (\S+) [^"]*" \s  # path
+		(\d{3}) \s (\d+)                  # status and bytes
+	}x;
+	my ($ip, $time, $path, $status, $size) = ($1, $2, $3, $4, $5);
+	$path =~ s/\?.*//;
+	$hits{$path}++ if $status == 200;
+	$bytes{$path} += $size;
+}
+
+my @top = sort { $hits{$b} <=> $hits{$a} || $a cmp $b } keys %hits;
+printf "%-30s %6d %8.1f kB\n", $_, $hits{$_}, $bytes{$_} / 1024
+	for grep { defined } @top[0 .. 9];
+
+print <<"END" unless @top;
+Nothing was read from @{[ scalar @ARGV ]} files.
+END

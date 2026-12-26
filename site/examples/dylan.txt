@@ -1,0 +1,29 @@
+Module: shapes
+Synopsis: Areas by generic functions
+
+define abstract class <shape> (<object>)
+end class <shape>;
+
+define class <circle> (<shape>)
+  constant slot radius :: <real>, required-init-keyword: radius:;
+end class <circle>;
+
+define class <square> (<shape>)
+  constant slot side :: <real> = 1, init-keyword: side:;
+end class <square>;
+
+define generic area (shape :: <shape>) => (area :: <real>);
+
+define method area (shape :: <circle>) => (area :: <real>)
+  3.14159 * shape.radius ^ 2
+end method area;
+
+define method area (shape :: <square>) => (area :: <real>)
+  shape.side * shape.side
+end method area;
+
+// Print the area of each shape
+let shapes = list(make(<circle>, radius: 2), make(<square>, side: 3));
+for (shape in shapes)
+  format-out("%=\n", area(shape));
+end for;

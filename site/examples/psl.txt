@@ -1,0 +1,24 @@
+    #PACKAGE shop
+    #OPTION ResultClass ON
+
+/* The total of a customer's open orders */
+public Number openTotal(Number customer) {
+    type Number total = 0
+    type Number id = ""
+    type String name
+
+    // One order after another, in the order of their numbers
+    for  set id = ^ORDER(customer,id).order() quit:id.isNull()  {
+        if ^ORDER(customer,id,"STATE") = "PAID" quit
+        set total = total + ^ORDER(customer,id,"TOTAL")
+    }
+
+    set name = $$nameOf^Customers(customer)
+    if total > 1000.50 do warn(name, total)
+    quit total
+}
+
+private void warn(String name, Number total) {
+    write name_" owes "_total,!
+    quit
+}

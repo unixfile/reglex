@@ -1,0 +1,32 @@
+/* Two processes that share a printer, and a proof that they take turns */
+#define N 2
+
+mtype = { request, grant, release };
+chan server = [N] of { mtype, byte };
+chan client[N] = [1] of { mtype };
+byte printing = 0;
+
+active [N] proctype User() {
+	byte id = _pid;
+	do
+	:: server ! request, id;
+	   client[id] ? grant;
+	   printing++;
+	   assert(printing == 1);
+	   printf("%d prints\n", id);
+	   printing--;
+	   server ! release, id
+	od
+}
+
+active proctype Server() {
+	byte who;
+end:
+	do
+	:: server ? request, who ->
+	   client[who] ! grant;
+	   server ?? release, eval(who)
+	od
+}
+
+ltl one_at_a_time { [] (printing <= 1) }

@@ -1,0 +1,28 @@
+#include <algorithm>
+#include <iostream>
+#include <ranges>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+template <typename T>
+concept Printable = requires(T t, std::ostream &os) { os << t; };
+
+template <Printable T>
+void show(const std::vector<T> &items, char sep = ' ') {
+	for (const auto &item : items) std::cout << item << sep;
+	std::cout << '\n';
+}
+
+int main() {
+	std::vector<std::string> words{"lexer", "token", "state", "token"};
+	std::unordered_map<std::string, int> count;
+	for (const auto &w : words) ++count[w];
+
+	// The words that come once, in order
+	auto once = words | std::views::filter([&](const auto &w) { return count[w] == 1; });
+	std::vector<std::string> out(once.begin(), once.end());
+	std::ranges::sort(out);
+	show(out);
+	return 0;
+}

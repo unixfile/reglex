@@ -1,0 +1,31 @@
+' Guess the number
+DECLARE SUB Greet (who$)
+DIM SHARED tries AS INTEGER
+
+RANDOMIZE TIMER
+CLS
+CALL Greet("player")
+secret% = INT(RND * 100) + 1
+
+DO
+    INPUT "Your guess"; guess%
+    tries = tries + 1
+    IF guess% < secret% THEN
+        PRINT "Higher"
+    ELSEIF guess% > secret% THEN
+        PRINT "Lower"
+    ELSE
+        PRINT "Right, after"; tries; "tries"
+    END IF
+LOOP UNTIL guess% = secret%
+
+FOR i = 1 TO 5
+    SOUND 400 + i * 50, 2
+NEXT i
+END
+
+SUB Greet (who$)
+    LOCATE 2, 10
+    COLOR 14
+    PRINT "Hello, "; who$; "!"
+END SUB

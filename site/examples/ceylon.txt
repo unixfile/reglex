@@ -1,0 +1,26 @@
+import ceylon.collection { HashMap }
+
+"A shape that knows its area."
+shared interface Shape {
+    shared formal Float area;
+}
+
+shared class Circle(shared Float radius) satisfies Shape {
+    area => 3.14159 * radius ^ 2;
+}
+
+shared class Rectangle(Float width, Float height) satisfies Shape {
+    area => width * height;
+}
+
+shared void run() {
+    value shapes = [Circle(1.0), Rectangle(2.0, 3.5)];
+    for (index -> shape in shapes.indexed) {
+        // A union type needs no cast after `is`.
+        if (is Circle shape) {
+            print("``index``: a circle of radius ``shape.radius``");
+        } else {
+            print("``index``: area ``shape.area``");
+        }
+    }
+}

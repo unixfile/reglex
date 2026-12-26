@@ -1,0 +1,31 @@
+; Fill the screen of a ZX Spectrum with a pattern, then print a line
+SCREEN  equ $4000
+SIZE    equ 6144
+PRINT   equ $10
+
+        org $8000
+
+start:  ld hl, SCREEN
+        ld de, SCREEN + 1
+        ld bc, SIZE - 1
+        ld (hl), %10101010
+        ldir                    ; copy each byte to the next
+
+        ld a, 2
+        call $1601              ; open the channel of the screen
+        ld hl, message
+next:   ld a, (hl)
+        or a
+        jr z, done
+        rst PRINT
+        inc hl
+        jr next
+done:   ld b, 50
+wait:   halt
+        djnz wait
+        ret
+
+message:
+        db "Hello from 1982", 13, 0
+
+        end start

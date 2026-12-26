@@ -1,0 +1,44 @@
+.class public Lorg/example/Counter;
+.super Ljava/lang/Object;
+.source "Counter.java"
+
+# instance fields
+.field private count:I
+
+.field public static final LIMIT:I = 0xa
+
+# direct methods
+.method public constructor <init>()V
+    .registers 2
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    const/4 v0, 0x0
+    iput v0, p0, Lorg/example/Counter;->count:I
+
+    return-void
+.end method
+
+# virtual methods
+.method public add(I)Z
+    .registers 4
+    .param p1, "n"    # I
+
+    .prologue
+    .line 12
+    iget v0, p0, Lorg/example/Counter;->count:I
+    add-int/2addr v0, p1
+    iput v0, p0, Lorg/example/Counter;->count:I
+
+    const/16 v1, 0xa
+    if-le v0, v1, :cond_small
+
+    const-string v1, "full"
+    invoke-static {v1}, Lorg/example/Log;->show(Ljava/lang/String;)V
+    const/4 v0, 0x0
+    return v0
+
+    :cond_small
+    const/4 v0, 0x1
+    return v0
+.end method

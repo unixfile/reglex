@@ -1,0 +1,41 @@
+**free
+// The total of a customer's open orders
+ctl-opt dftactgrp(*no) option(*srcstmt);
+
+dcl-f ORDERS usage(*input) keyed;
+
+dcl-s total packed(11:2) inz(0);
+dcl-s count int(10);
+dcl-c LIMIT 1000;
+
+dcl-ds customer qualified;
+  number zoned(6:0);
+  name char(30);
+end-ds;
+
+customer.number = 4711;
+customer.name = 'Hopper';
+
+setll customer.number ORDERS;
+reade customer.number ORDERS;
+dow not %eof(ORDERS);
+  if STATUS = 'OPEN';
+    total += AMOUNT;
+    count += 1;
+  endif;
+  reade customer.number ORDERS;
+enddo;
+
+if total > LIMIT;
+  dsply (%trim(customer.name) + ' owes ' + %char(total));
+endif;
+
+*inlr = *on;
+return;
+
+dcl-proc withTax;
+  dcl-pi *n packed(11:2);
+    net packed(11:2) const;
+  end-pi;
+  return net * 1.25;
+end-proc;

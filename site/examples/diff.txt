@@ -1,0 +1,18 @@
+diff --git a/lexer.go b/lexer.go
+index 3f1a9c2..b7e04d1 100644
+--- a/lexer.go
++++ b/lexer.go
+@@ -12,9 +12,10 @@ type Lexer struct {
+ 	rules map[string][]Rule
+ }
+ 
+-// Next gives the next token, or nil.
+-func (l *Lexer) Next() *Token {
+-	if l.pos == len(l.text) {
++// Next gives the next token, and false at the end.
++func (l *Lexer) Next() (Token, bool) {
++	if l.pos >= len(l.text) {
++		return Token{}, false
+ 	}
+ 	return l.match(l.state[len(l.state)-1])
+ }

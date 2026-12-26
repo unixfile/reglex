@@ -1,0 +1,22 @@
+@prefix ex:   <http://example.org/books/> .
+@prefix dc:   <http://purl.org/dc/terms/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@base <http://example.org/> .
+
+# A book, who wrote it, and what it is about
+ex:taocp a ex:Book ;
+    dc:title "The Art of Computer Programming"@en ;
+    dc:creator ex:knuth ;
+    dc:issued "1968"^^xsd:gYear ;
+    ex:volumes 4 ;
+    ex:rating 4.8 ;
+    ex:inPrint true ;
+    dc:subject "algorithms", "mathematics" .
+
+ex:knuth a foaf:Person ;
+    foaf:name "Donald E. Knuth" ;
+    foaf:homepage <https://www-cs-faculty.stanford.edu/~knuth/> ;
+    foaf:knows [ a foaf:Person ; foaf:name "Leslie Lamport" ] .
+
+ex:shelf ex:holds ( ex:taocp ex:sicp ) .

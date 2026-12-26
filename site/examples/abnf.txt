@@ -1,0 +1,18 @@
+; A date and time, after RFC 3339
+date-time      = full-date "T" full-time
+full-date      = date-fullyear "-" date-month "-" date-mday
+full-time      = partial-time time-offset
+
+date-fullyear  = 4DIGIT
+date-month     = 2DIGIT  ; 01-12
+date-mday      = 2DIGIT  ; 01-31
+
+partial-time   = time-hour ":" time-minute ":" time-second [time-secfrac]
+time-hour      = 2DIGIT  ; 00-23
+time-minute    = 2DIGIT  ; 00-59
+time-second    = 2DIGIT  ; 00-60, with leap seconds
+time-secfrac   = "." 1*DIGIT
+time-offset    = "Z" / time-numoffset
+time-numoffset = ("+" / "-") time-hour ":" time-minute
+
+DIGIT          = %x30-39

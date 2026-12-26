@@ -1,0 +1,31 @@
+$accent = #a3261b
+$ground ?= #ffffff
+$line = #dddddd
+
+.button
+  background: $accent
+  color: $ground
+  border-color: $line
+  text-align: center
+  display: inline-block
+
+.quiet
+  @extend .button
+  background: none
+  if $accent == $ground
+    color: black
+  else
+    color: $accent
+
+ul li a
+  text-decoration: underline
+  color: $accent
+
+  .active
+    color: darkslateblue
+    text-transform: uppercase
+
+.menu
+  display: flex
+  flex-direction: column
+  overflow: hidden

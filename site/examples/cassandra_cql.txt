@@ -1,0 +1,21 @@
+-- Readings of sensors, one partition for each sensor and day
+CREATE KEYSPACE IF NOT EXISTS telemetry
+  WITH replication = {'class': 'NetworkTopologyStrategy', 'dc1': 3};
+
+CREATE TABLE telemetry.readings (
+  sensor_id uuid,
+  day date,
+  at timestamp,
+  celsius decimal,
+  tags set<text>,
+  PRIMARY KEY ((sensor_id, day), at)
+) WITH CLUSTERING ORDER BY (at DESC);
+
+INSERT INTO telemetry.readings (sensor_id, day, at, celsius, tags)
+VALUES (uuid(), '2026-12-26', toTimestamp(now()), 21.5, {'indoor', 'lab'})
+USING TTL 86400;
+
+SELECT at, celsius FROM telemetry.readings
+WHERE sensor_id = 5b6962dd-3f90-4c93-8f61-eabfa4a803e2
+  AND day = '2026-12-26'
+LIMIT 100;

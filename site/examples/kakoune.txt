@@ -1,0 +1,23 @@
+# Settings, and keys of my own
+set-option global tabstop 4
+set-option global scrolloff 5,0
+add-highlighter global/ number-lines -relative
+
+map global normal <c-p> ': fzf-mode<ret>'
+map global user w ':write<ret>' -docstring 'write the buffer'
+
+hook global WinSetOption filetype=go %{
+    set-option window formatcmd 'gofmt'
+    hook window BufWritePre .* format
+}
+
+define-command -docstring 'count the words of the selection' \
+count-words %{
+    evaluate-commands %sh{
+        n=$(printf '%s' "$kak_selection" | wc -w)
+        echo "echo -markup '{Information}$n words'"
+    }
+}
+
+face global LineNumbers rgb:888888,default
+colorscheme gruvbox-dark

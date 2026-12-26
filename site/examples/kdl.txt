@@ -1,0 +1,27 @@
+// A window manager's settings
+input {
+    keyboard {
+        xkb layout="us,se" options="grp:alt_shift_toggle"
+        repeat-rate 40
+    }
+    touchpad tap=true natural-scroll=true
+}
+
+output "eDP-1" scale=1.25 {
+    mode "2560x1600@120.0"
+    position x=0 y=0
+}
+
+/* Keys, with what each one does */
+binds {
+    Mod+Return { spawn "foot"; }
+    Mod+Q { close-window; }
+}
+
+/-debug {
+    render-drm-device null
+}
+
+path r"C:\Users\ada"
+ratio 0.5
+flags 0xff 0b1010

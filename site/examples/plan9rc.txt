@@ -1,0 +1,32 @@
+#!/bin/rc
+# Print each file with its number of lines, the longest first
+rfork e
+
+fn usage {
+	echo 'usage: longest [-n count] file ...' >[1=2]
+	exit usage
+}
+
+count=10
+if(~ $1 -n){
+	count=$2
+	shift 2
+}
+if(~ $#* 0)
+	usage
+
+fn lines { wc -l < $1 | awk '{print $1}' }
+
+for(f in $*){
+	if(test -f $f)
+		echo `{lines $f} $f
+	if not
+		echo $0: $f is no file >[1=2]
+} | sort -rn | sed $count^q
+
+switch($status){
+case ''
+	echo done
+case *
+	exit $status
+}

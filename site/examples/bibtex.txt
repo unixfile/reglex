@@ -1,0 +1,21 @@
+% The paper that gave us regular expressions in an editor
+@article{thompson1968,
+  author  = {Ken Thompson},
+  title   = {Regular Expression Search Algorithm},
+  journal = {Communications of the {ACM}},
+  volume  = 11,
+  number  = 6,
+  pages   = "419--422",
+  year    = 1968,
+  doi     = {10.1145/363347.363387}
+}
+
+@string{aw = "Addison-Wesley"}
+
+@book{knuth1997,
+  author    = "Donald E. Knuth",
+  title     = {The Art of Computer Programming},
+  publisher = aw,
+  edition   = {3rd},
+  year      = 1997
+}

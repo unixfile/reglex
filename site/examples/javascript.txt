@@ -1,0 +1,31 @@
+import { readFile } from "node:fs/promises";
+
+// The words of a text, with how often each comes
+export function countWords(text) {
+	const counts = new Map();
+	for (const [word] of text.toLowerCase().matchAll(/\p{L}+/gu)) {
+		counts.set(word, (counts.get(word) ?? 0) + 1);
+	}
+	return counts;
+}
+
+class Report {
+	#counts;
+	constructor(counts) {
+		this.#counts = counts;
+	}
+
+	*top(n = 10) {
+		const sorted = [...this.#counts].sort(([, a], [, b]) => b - a);
+		yield* sorted.slice(0, n);
+	}
+}
+
+const file = process.argv[2] ?? "notes.txt";
+try {
+	const report = new Report(countWords(await readFile(file, "utf8")));
+	for (const [word, n] of report.top(5)) console.log(`${word}: ${n}`);
+} catch (err) {
+	console.error(`Cannot read ${file}: ${err.message}`);
+	process.exitCode = 1;
+}

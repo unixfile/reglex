@@ -1,0 +1,32 @@
+using LinearAlgebra, Statistics
+
+"""
+    fit(x, y)
+
+The line through points that is closest to them, by least squares.
+"""
+function fit(x::AbstractVector{T}, y::AbstractVector{T}) where {T<:Real}
+    A = [ones(T, length(x)) x]
+    a, b = A \ y
+    return (; intercept = a, slope = b)
+end
+
+abstract type Shape end
+struct Circle <: Shape
+    r::Float64
+end
+struct Square <: Shape
+    side::Float64
+end
+
+area(c::Circle) = π * c.r^2
+area(s::Square) = s.side^2
+
+x = collect(0:0.1:10)
+y = 2.5 .* x .+ 1 .+ 0.1 .* randn(length(x))
+line = fit(x, y)
+@show line.slope
+
+shapes = Shape[Circle(1), Square(2)]
+println("The areas are $(join(round.(area.(shapes); digits = 2), " and "))")
+@assert mean(area, shapes) > 3 "too small"

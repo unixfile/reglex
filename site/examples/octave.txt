@@ -1,0 +1,27 @@
+% Fit a line to points, and tell how good the fit is
+x = linspace (0, 10, 50)';
+y = 2.5 * x + 1 + 0.3 * randn (size (x));
+
+A = [ones(size (x)), x];
+p = A \ y;
+printf ("y = %.2f x + %.2f\n", p(2), p(1));
+
+r = y - A * p;
+if (norm (r) > 5)
+  warning ("the points are far from a line");
+end
+
+## A function in a script, with a default
+function s = spread (v, scale = 1)
+  s = scale * std (v);
+endfunction
+
+i = 0;
+do
+  i++;
+until (i >= 3 || spread (r) < 0.5)
+
+names = {"slope", "start"};
+for k = 1:numel (names)
+  disp ([names{k}, ": ", num2str(p(k))]);
+endfor

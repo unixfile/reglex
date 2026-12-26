@@ -1,0 +1,18 @@
+-- Tell the user how many notes are due today
+property listName : "Today"
+
+on plural(n, word)
+	if n is 1 then return "1 " & word
+	return (n as string) & " " & word & "s"
+end plural
+
+tell application "Reminders"
+	set due to reminders of list listName whose completed is false
+	set howMany to count of due
+end tell
+
+if howMany > 0 then
+	display notification plural(howMany, "reminder") with title "Due today"
+else
+	display dialog "Nothing left for today." buttons {"OK"} default button 1
+end if

@@ -1,0 +1,38 @@
+// A lock that one of many clients can hold
+module lock {
+  const CLIENTS: Set[str]
+
+  type State = Free | Held(str)
+  var state: State
+  var waiting: Set[str]
+
+  pure def isFree(s: State): bool =
+    match s {
+      | Free => true
+      | Held(_) => false
+    }
+
+  action init = all {
+    state' = Free,
+    waiting' = Set(),
+  }
+
+  /// A client that waits takes the lock.
+  action acquire(c: str): bool = all {
+    waiting.contains(c),
+    isFree(state),
+    state' = Held(c),
+    waiting' = waiting.exclude(Set(c)),
+  }
+
+  action step = {
+    nondet c = oneOf(CLIENTS)
+    any {
+      acquire(c),
+      all { state' = Free, waiting' = waiting.union(Set(c)) },
+    }
+  }
+
+  // Whoever holds the lock does not wait for it.
+  val safe = CLIENTS.forall(c => state == Held(c) implies not(waiting.contains(c)))
+}

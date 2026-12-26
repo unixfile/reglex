@@ -1,0 +1,46 @@
+# A bucket for a site, with a name of its own in each environment
+terraform {
+  required_version = ">= 1.6"
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
+
+variable "env" {
+  type        = string
+  default     = "dev"
+  description = "Where this runs"
+  validation {
+    condition     = contains(["dev", "prod"], var.env)
+    error_message = "Choose dev or prod."
+  }
+}
+
+locals {
+  name = "site-${var.env}"
+  tags = { env = var.env, managed = true }
+}
+
+resource "aws_s3_bucket" "site" {
+  bucket = local.name
+  tags   = merge(local.tags, { cost = 0.5 })
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_object" "page" {
+  for_each     = fileset("${path.module}/public", "**/*.html")
+  bucket       = aws_s3_bucket.site.id
+  key          = each.value
+  source       = "public/${each.value}"
+  content_type = "text/html"
+}
+
+output "url" {
+  value = var.env == "prod" ? "https://example.org" : aws_s3_bucket.site.bucket_domain_name
+}

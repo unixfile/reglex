@@ -1,0 +1,7 @@
+<INCLUDE_TYPOSCRIPT: source="FILE:EXT:site/setup.ts">
+<div class="page">
+<h1>###TITLE###</h1>
+<p>{$site.greeting}</p>
+<a href="/">{LLL:home}</a>
+<p>{field:subtitle}</p>
+</div>

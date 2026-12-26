@@ -1,0 +1,27 @@
+#!/usr/bin/env hemlock
+import { sqrt } from "@stdlib/math";
+
+define Point { x: f64, y: f64, label?: string }
+
+enum Axis { X, Y }
+
+// The length of a path through points
+fn length(path: array): f64 {
+    let sum = 0.0;
+    for (let i = 1; i < path.length; i++) {
+        let dx = path[i].x - path[i - 1].x;
+        let dy = path[i].y - path[i - 1].y;
+        sum += sqrt(dx * dx + dy * dy);
+    }
+    return sum;
+}
+
+let path = [
+    { x: 0.0, y: 0.0 },
+    { x: 3.0, y: 4.0, label: "corner" },
+    { x: 3.0, y: 10.0 }
+];
+
+let total = length(path);
+print(`The path is ${total} long`);
+if (total > 0xA) { print("over ten\n"); }

@@ -1,0 +1,31 @@
+use bufio;
+use fmt;
+use io;
+use os;
+use strings;
+
+type counts = struct {
+	lines: size,
+	words: size,
+};
+
+// Counts the lines and the words of a file.
+fn count(in: io::handle) (counts | io::error) = {
+	let c = counts { ... };
+	for (true) {
+		const line = match (bufio::read_line(in)?) {
+		case let b: []u8 =>
+			yield strings::fromutf8(b)!;
+		case io::EOF =>
+			break;
+		};
+		c.lines += 1;
+		c.words += len(strings::split(line, " "));
+	};
+	return c;
+};
+
+export fn main() void = {
+	const c = count(os::stdin)!;
+	fmt::printfln("{} lines, {} words", c.lines, c.words)!;
+};

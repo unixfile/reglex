@@ -1,0 +1,21 @@
+# The cheapest diet that meets every need
+set FOOD;
+set NUTRIENT;
+
+param cost {FOOD} > 0;
+param need {NUTRIENT} >= 0;
+param amount {NUTRIENT, FOOD} >= 0;
+
+var Buy {f in FOOD} >= 0, <= 10;
+
+minimize Total_Cost:
+    sum {f in FOOD} cost[f] * Buy[f];
+
+subject to Diet {n in NUTRIENT}:
+    sum {f in FOOD} amount[n, f] * Buy[f] >= need[n];
+
+data;
+set FOOD := bread milk apples;
+set NUTRIENT := energy protein;
+param cost := bread 2.5  milk 1.2  apples 3.0;
+param need := energy 2000  protein 60;

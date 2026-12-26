@@ -1,0 +1,39 @@
+// Blink a light, and count how often on a display
+module blink #(
+    parameter CLOCK = 50_000_000
+) (
+    input  wire       clk,
+    input  wire       reset,
+    output reg        led,
+    output wire [6:0] segments
+);
+    reg [25:0] ticks;
+    reg [3:0]  seconds;
+
+    always @(posedge clk or posedge reset) begin
+        if (reset) begin
+            ticks   <= 26'd0;
+            seconds <= 4'h0;
+            led     <= 1'b0;
+        end else if (ticks == CLOCK / 2 - 1) begin
+            ticks <= 0;
+            led   <= ~led;
+            if (led) seconds <= (seconds == 4'd9) ? 4'd0 : seconds + 4'd1;
+        end else begin
+            ticks <= ticks + 1;
+        end
+    end
+
+    /* One bit for each segment, from g to a */
+    assign segments = digit(seconds);
+
+    function [6:0] digit(input [3:0] n);
+        case (n)
+            4'd0: digit = 7'b0111111;
+            4'd1: digit = 7'b0000110;
+            default: digit = 7'b1000000;
+        endcase
+    endfunction
+
+    initial $display("clock: %0d Hz", CLOCK);
+endmodule

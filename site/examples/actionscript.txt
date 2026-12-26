@@ -1,0 +1,22 @@
+// A ball that bounces off the edges of the stage
+var ball:MovieClip = _root.createEmptyMovieClip("ball", 1);
+var speedX:Number = 4;
+var speedY:Number = 3;
+
+ball.beginFill(0xCC3333, 100);
+ball.moveTo(-10, -10);
+ball.lineTo(10, -10);
+ball.lineTo(10, 10);
+ball.lineTo(-10, 10);
+ball.endFill();
+
+ball.onEnterFrame = function():Void {
+	this._x += speedX;
+	this._y += speedY;
+	if (this._x < 10 || this._x > Stage.width - 10) {
+		speedX = -speedX;
+	}
+	if (this._y < 10 || this._y > Stage.height - 10) {
+		speedY = -speedY;
+	}
+};

@@ -1,0 +1,22 @@
+USING: io kernel math math.functions math.ranges prettyprint
+sequences ;
+IN: examples
+
+! A word takes its input from the stack and leaves its output there.
+: square ( x -- y ) dup * ;
+
+: hypotenuse ( a b -- c ) [ square ] bi@ + sqrt ;
+
+: fizz ( n -- str )
+    dup 15 mod zero? [ drop "FizzBuzz" ] [
+        dup 3 mod zero? [ drop "Fizz" ] [
+            dup 5 mod zero? [ drop "Buzz" ] [ unparse ] if
+        ] if
+    ] if ;
+
+TUPLE: point x y ;
+C: <point> point
+
+3 4 hypotenuse .
+20 [1,b] [ fizz print ] each
+{ 1 2 3 } [ square ] map sum .

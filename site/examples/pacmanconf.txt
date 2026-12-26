@@ -1,0 +1,21 @@
+# /etc/pacman.conf
+[options]
+HoldPkg     = pacman glibc
+Architecture = auto
+Color
+CheckSpace
+ParallelDownloads = 5
+IgnorePkg   = linux linux-headers
+SigLevel    = Required DatabaseOptional
+LocalFileSigLevel = Optional
+
+# The first repository that has a package wins
+[core]
+Include = /etc/pacman.d/mirrorlist
+
+[extra]
+Include = /etc/pacman.d/mirrorlist
+
+[local]
+SigLevel = Optional TrustAll
+Server = file:///srv/packages/$repo/$arch

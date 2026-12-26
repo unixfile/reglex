@@ -1,0 +1,31 @@
+plugins {
+    id 'java'
+    id 'application'
+}
+
+group = 'org.example'
+version = '1.4.0'
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'com.google.guava:guava:33.0.0-jre'
+    testImplementation "org.junit.jupiter:junit-jupiter:5.11.0"
+}
+
+// Print what goes into the jar
+tasks.register('report') {
+    dependsOn 'jar'
+    doLast {
+        def sizes = sourceSets.main.output.files.collectEntries { f ->
+            [(f.name): f.length()]
+        }
+        sizes.findAll { k, v -> v > 1024 }.each { name, size ->
+            println "${name}: ${size.intdiv(1024)} kB"
+        }
+    }
+}
+
+test { useJUnitPlatform() }

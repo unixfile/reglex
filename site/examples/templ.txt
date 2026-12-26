@@ -1,0 +1,37 @@
+package pages
+
+import "fmt"
+
+type Post struct {
+	Slug  string
+	Title string
+	Draft bool
+}
+
+css button() {
+	background-color: #a3261b;
+	color: white;
+}
+
+// A list of posts, or a line that says there are none
+templ List(title string, posts []Post) {
+	<section class="posts">
+		<h2>{ title }</h2>
+		if len(posts) == 0 {
+			<p>Nothing yet.</p>
+		} else {
+			<ul>
+				for _, p := range posts {
+					<li>
+						<a href={ templ.URL("/posts/" + p.Slug) }>{ p.Title }</a>
+					</li>
+				}
+			</ul>
+		}
+		<button class={ button() } type="button">More</button>
+	</section>
+}
+
+func count(posts []Post) string {
+	return fmt.Sprintf("%d posts", len(posts))
+}

@@ -1,0 +1,27 @@
+module filesystem
+
+abstract sig Object {}
+sig File extends Object {}
+sig Dir extends Object {
+  contents: set Object
+}
+one sig Root extends Dir {}
+
+fact Tree {
+  // Everything hangs from the root, and nothing contains itself.
+  Object in Root.*contents
+  no d: Dir | d in d.^contents
+  all o: Object | lone o.~contents
+}
+
+pred show {
+  some File
+  #Dir > 1
+}
+
+assert RootHasNoParent {
+  no Root.~contents
+}
+
+check RootHasNoParent for 5
+run show for 4

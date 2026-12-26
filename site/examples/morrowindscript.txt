@@ -1,0 +1,33 @@
+; A door that opens only for those who know the word
+Begin ex_secret_door
+
+short state
+float timer
+short button
+
+if ( MenuMode == 1 )
+	return
+endif
+
+if ( state == 0 )
+	if ( OnActivate == 1 )
+		MessageBox "What is the word?", "Friend", "Enemy"
+		set state to 1
+	endif
+elseif ( state == 1 )
+	set button to GetButtonPressed
+	if ( button == 0 )
+		PlaySound "Door Stone Open"
+		set state to 2
+	elseif ( button == 1 )
+		player->ModCurrentHealth -10
+		set state to 0
+	endif
+elseif ( state == 2 )
+	set timer to ( timer + GetSecondsPassed )
+	if ( timer < 3.0 )
+		Rotate z 30
+	endif
+endif
+
+End ex_secret_door

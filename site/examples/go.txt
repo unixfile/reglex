@@ -1,0 +1,40 @@
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+	"sync"
+)
+
+// Counter counts words from many goroutines at once.
+type Counter[K comparable] struct {
+	mu sync.Mutex
+	n  map[K]int
+}
+
+func (c *Counter[K]) Add(key K) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.n[key]++
+}
+
+func main() {
+	c := Counter[string]{n: map[string]int{}}
+	lines := make(chan string, 64)
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for line := range lines {
+				c.Add(line)
+			}
+		})
+	}
+	in := bufio.NewScanner(os.Stdin)
+	for in.Scan() {
+		lines <- in.Text()
+	}
+	close(lines)
+	wg.Wait()
+	fmt.Printf("%d lines differ, %q comes %d times\n", len(c.n), "", c.n[""])
+}

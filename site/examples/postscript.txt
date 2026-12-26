@@ -1,0 +1,30 @@
+%!PS-Adobe-3.0
+%%BoundingBox: 0 0 400 400
+%%Title: A flower
+
+/petal {        % angle petal -
+  gsave
+    rotate
+    newpath
+    0 0 moveto
+    40 60 40 120 0 150 curveto
+    -40 120 -40 60 0 0 curveto
+    closepath
+    gsave 0.8 0.3 0.4 setrgbcolor fill grestore
+    0.5 setlinewidth stroke
+  grestore
+} def
+
+200 200 translate
+0 30 330 { petal } for
+
+newpath 0 0 18 0 360 arc
+1 0.8 0.2 setrgbcolor fill
+
+/Times-Italic findfont 24 scalefont setfont
+0 setgray
+-60 -185 moveto
+(A flower) show
+
+showpage
+%%EOF

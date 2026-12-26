@@ -1,0 +1,28 @@
+using System;
+using System.Collections;
+
+namespace Shapes
+{
+	struct Vec2 : this(float x, float y)
+	{
+		public static Self operator +(Self a, Self b) => .(a.x + b.x, a.y + b.y);
+	}
+
+	class Program
+	{
+		public static int Main(String[] args)
+		{
+			// The scope frees the list when Main returns.
+			let points = scope List<Vec2>();
+			for (int i < 4)
+				points.Add(.(i, i * 0.5f));
+
+			var sum = Vec2(0, 0);
+			for (let p in points)
+				sum = sum + p;
+
+			Console.WriteLine($"Sum: {sum.x}, {sum.y}");
+			return 0;
+		}
+	}
+}

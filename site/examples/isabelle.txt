@@ -1,0 +1,24 @@
+theory Reverse
+  imports Main
+begin
+
+fun rev' :: "'a list \<Rightarrow> 'a list" where
+  "rev' [] = []"
+| "rev' (x # xs) = rev' xs @ [x]"
+
+lemma rev'_append: "rev' (xs @ ys) = rev' ys @ rev' xs"
+  by (induction xs) auto
+
+(* Reversing twice gives the list back. *)
+theorem rev'_rev': "rev' (rev' xs) = xs"
+proof (induction xs)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons x xs)
+  have "rev' (rev' (x # xs)) = rev' (rev' xs @ [x])" by simp
+  also have "\<dots> = x # rev' (rev' xs)" by (simp add: rev'_append)
+  finally show ?case using Cons.IH by simp
+qed
+
+end

@@ -1,0 +1,32 @@
+/** A person who logs in */
+definition user {}
+
+/** People who work together */
+definition team {
+	relation lead: user
+	relation member: user | team#member
+	permission belong = lead + member
+}
+
+caveat at_work(busy bool, home bool) {
+	busy && !home
+}
+
+// Whoever can edit a document can read it too
+definition document {
+	relation folder: folder
+	relation owner: user
+	relation editor: user | team#member with at_work
+	relation banned: user
+	relation viewer: user:*
+
+	permission edit = owner + editor - banned
+	permission view = (edit + viewer + folder->view) - banned
+	permission delete = owner & folder->manage
+}
+
+definition folder {
+	relation manager: user | team#lead
+	permission manage = manager
+	permission view = manager
+}

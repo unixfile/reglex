@@ -1,0 +1,22 @@
+-- The pages that are read longest, from a log of visits
+REGISTER 'geo.jar';
+DEFINE City com.example.geo.CityOf();
+
+visits = LOAD '/logs/visits' USING PigStorage('\t')
+    AS (user:chararray, page:chararray, seconds:int, ip:chararray);
+
+long = FILTER visits BY seconds > 30 AND page IS NOT NULL;
+placed = FOREACH long GENERATE page, seconds, City(ip) AS city;
+
+/* One group for each page and city */
+groups = GROUP placed BY (page, city);
+times = FOREACH groups GENERATE
+    FLATTEN(group) AS (page, city),
+    COUNT(placed) AS visits,
+    AVG(placed.seconds) AS mean;
+
+sorted = ORDER times BY mean DESC;
+top = LIMIT sorted 20;
+
+STORE top INTO '/reports/longest' USING PigStorage(',');
+DUMP top;

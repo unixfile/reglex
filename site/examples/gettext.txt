@@ -1,0 +1,25 @@
+# Swedish translation of reader
+# This file is distributed under the same license as the reader package.
+msgid ""
+msgstr ""
+"Project-Id-Version: reader 1.2\n"
+"Language: sv\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/window.c:42
+msgid "Open a file"
+msgstr "Öppna en fil"
+
+#. Shown at the bottom of the window
+#: src/status.c:17
+#, c-format
+msgid "%d page"
+msgid_plural "%d pages"
+msgstr[0] "%d sida"
+msgstr[1] "%d sidor"
+
+#, fuzzy
+msgctxt "menu"
+msgid "Quit"
+msgstr "Avsluta"

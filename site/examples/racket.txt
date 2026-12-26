@@ -1,0 +1,30 @@
+#lang racket
+
+;; A macro for loops that count, and a contract that guards a function
+(require racket/contract)
+
+(define-syntax-rule (times n body ...)
+  (for ([_ (in-range n)]) body ...))
+
+(struct account (owner [balance #:mutable]) #:transparent)
+
+(define/contract (deposit! a amount)
+  (-> account? (and/c real? positive?) real?)
+  (set-account-balance! a (+ (account-balance a) amount))
+  (account-balance a))
+
+(define ada (account "Ada" 100))
+(times 3 (deposit! ada 25.5))
+
+(match ada
+  [(account name (? (lambda (b) (> b 150)))) (printf "~a is rich\n" name)]
+  [_ (displayln "not yet")])
+
+#| A list that names
+   what is in it |#
+(define (summary a)
+  (list 'account (account-owner a) #t #\a))
+
+(define words (string-split "to be or not to be"))
+(for/hash ([group (group-by values words)])
+  (values (first group) (length group)))

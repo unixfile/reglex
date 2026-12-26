@@ -1,0 +1,36 @@
+import 'dart:async';
+import 'dart:convert';
+
+sealed class Shape {
+  const Shape();
+}
+
+class Circle extends Shape {
+  final double radius;
+  const Circle(this.radius);
+}
+
+class Box extends Shape {
+  const Box({required this.width, this.height = 1.0});
+  final double width, height;
+}
+
+double area(Shape s) => switch (s) {
+      Circle(:final radius) => 3.14159 * radius * radius,
+      Box(:final width, :final height) => width * height,
+    };
+
+/// Counts down, one number a second.
+Stream<int> countdown(int from) async* {
+  for (var i = from; i > 0; i--) {
+    yield i;
+    await Future.delayed(const Duration(seconds: 1));
+  }
+}
+
+Future<void> main() async {
+  await for (final n in countdown(3)) {
+    print('$n...');
+  }
+  print(jsonEncode({'area': area(const Box(width: 2.5))}));
+}

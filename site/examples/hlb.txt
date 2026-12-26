@@ -1,0 +1,26 @@
+# Build a site and keep only what it serves.
+fs default() {
+	build
+}
+
+fs source() {
+	local "." with includePatterns("src/**", "package*.json")
+}
+
+fs build() {
+	image "node:22-alpine"
+	dir "/app"
+	copy source "/" "/app"
+	run "npm ci" with option {
+		mount fs { scratch; } "/root/.npm" as npmCache
+		env "NODE_ENV" "production"
+	}
+	run <<~SCRIPT
+		npm run build
+		rm -rf node_modules
+	SCRIPT
+}
+
+string tag() {
+	format "example/site:%s" "1.4"
+}

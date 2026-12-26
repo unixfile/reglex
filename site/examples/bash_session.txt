@@ -1,0 +1,15 @@
+$ git clone https://github.com/unixfile/reglex
+Cloning into 'reglex'...
+$ cd reglex
+$ go build && ./reglex js out json
+$ ls -1 out
+LICENSE.reglex
+all.js
+json.js
+reglex.js
+tables.js
+$ for f in out/*.js; do wc -c "$f"; done | sort -n
+$ sudo cp reglex /usr/local/bin/
+[sudo] password for ada:
+$ echo "exit code: $?"
+exit code: 0

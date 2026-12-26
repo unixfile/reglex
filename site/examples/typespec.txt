@@ -1,0 +1,44 @@
+import "@typespec/http";
+import "@typespec/rest";
+
+using TypeSpec.Http;
+
+/** A library that lends books. */
+@service(#{ title: "Library" })
+@server("https://api.example.org", "The only server")
+namespace Library;
+
+enum State {
+  in,
+  out,
+}
+
+model Book {
+  @key id: string;
+
+  @minLength(1)
+  title: string;
+
+  authors: string[];
+  pages?: int32 = 100;
+  state: State;
+}
+
+@error
+model NotFound {
+  @statusCode _: 404;
+  message: string;
+}
+
+alias Paged = {
+  @query limit?: int32;
+  @query after?: string;
+};
+
+// What a client can ask for
+@route("/books")
+interface Books {
+  @get list(...Paged): Book[];
+  @get read(@path id: string): Book | NotFound;
+  @post add(@body book: Book): Book;
+}

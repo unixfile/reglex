@@ -1,0 +1,28 @@
+//@version=5
+strategy("Two averages", overlay=true, initial_capital=10000)
+
+// How many bars each average looks back
+fast = input(9, title="Fast")
+slow = input(21, title="Slow")
+showStop = input(true, title="Show the stop")
+
+quick = sma(close, fast)
+steady = sma(close, slow)
+range = atr(14)
+
+up = crossover(quick, steady)
+down = crossunder(quick, steady)
+
+if (up and strategy.position_size == 0)
+    strategy.entry("Long", strategy.long)
+    label.new(bar_index, low, "buy", color=color.green)
+if (down)
+    strategy.close("Long")
+
+stop = close - 2.5 * range
+plot(quick, color=color.blue, linewidth=2)
+plot(steady, color=#FF6D00)
+plot(showStop ? stop : na, color=color.red)
+
+for i = 0 to 3
+    bgcolor(up[i] ? color.new(color.green, 90) : na)

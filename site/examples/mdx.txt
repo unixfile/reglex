@@ -1,0 +1,20 @@
+---
+title: A chart in a page
+---
+
+import { Chart } from "../components/chart.js";
+
+export const data = [3, 1, 4, 1, 5];
+
+# Snowfall
+
+Last week it snowed **{data.length} times**, as the chart shows.
+
+<Chart data={data} colour="#4477aa" onClick={() => alert("snow")} />
+
+- Monday was the *calmest* day
+- Friday was not
+
+```js
+const most = Math.max(...data);
+```

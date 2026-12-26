@@ -1,0 +1,29 @@
+/* Customers who owe more than a limit */
+DEFINE INPUT  PARAMETER pdLimit AS DECIMAL   NO-UNDO.
+DEFINE OUTPUT PARAMETER piCount AS INTEGER   NO-UNDO.
+
+DEFINE VARIABLE cLine AS CHARACTER NO-UNDO.
+
+DEFINE TEMP-TABLE ttDebt NO-UNDO
+    FIELD CustNum AS INTEGER
+    FIELD Balance AS DECIMAL
+    INDEX idxBalance IS PRIMARY Balance DESCENDING.
+
+FOR EACH Customer NO-LOCK
+    WHERE Customer.Balance > pdLimit
+    BY Customer.Name:
+
+    CREATE ttDebt.
+    ASSIGN
+        ttDebt.CustNum = Customer.CustNum
+        ttDebt.Balance = Customer.Balance
+        piCount        = piCount + 1.
+END.
+
+// Show the worst first
+FIND FIRST ttDebt NO-ERROR.
+IF AVAILABLE ttDebt THEN DO:
+    cLine = "Most is owed by " + STRING(ttDebt.CustNum).
+    MESSAGE cLine VIEW-AS ALERT-BOX.
+END.
+ELSE RETURN "none".

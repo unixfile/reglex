@@ -1,0 +1,48 @@
+import Foundation
+
+/// A forecast for one day.
+struct Forecast: Codable, Identifiable {
+    let id: UUID
+    let day: Date
+    var celsius: Double
+
+    var isCold: Bool { celsius < 0 }
+}
+
+enum WeatherError: Error {
+    case badStatus(Int)
+    case empty
+}
+
+actor Client {
+    private var cache: [String: [Forecast]] = [:]
+
+    func forecasts(for city: String) async throws -> [Forecast] {
+        if let known = cache[city] { return known }
+        guard let url = URL(string: "https://api.example.org/\(city)") else { throw WeatherError.empty }
+
+        let (data, response) = try await URLSession.shared.data(from: url)
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw WeatherError.badStatus(http.statusCode)
+        }
+        let days = try JSONDecoder().decode([Forecast].self, from: data)
+        cache[city] = days
+        return days
+    }
+}
+
+extension Array where Element == Forecast {
+    var coldest: Forecast? { self.min { $0.celsius < $1.celsius } }
+}
+
+@main
+struct Main {
+    static func main() async {
+        do {
+            let days = try await Client().forecasts(for: "kiruna")
+            print("Cold days: \(days.filter(\.isCold).count) of \(days.count)")
+        } catch {
+            print("No forecast: \(error)")
+        }
+    }
+}

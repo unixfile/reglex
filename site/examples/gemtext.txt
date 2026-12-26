@@ -1,0 +1,20 @@
+# A capsule about lexers
+
+Gemtext has one kind of thing on each line, so a reader needs no parser.
+
+=> gemini://example.org/notes/ Older notes
+=> https://pygments.org Pygments, where these rules began
+
+## What a line can be
+
+* a heading
+* a link
+* an item of a list
+
+> A quotation fits on one line, however long that line is.
+
+```sh
+reglex js out json
+```
+
+### Until next time

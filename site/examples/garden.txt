@@ -1,0 +1,24 @@
+import ("strings" "io")
+
+#! A line of a shopping list.
+fn line(name: Str count: Int) Str {
+    let label = strings.upper(name) # shown in capitals
+    label
+}
+
+#! What everything costs together.
+fn total(prices: List<Double>) Double {
+    match {
+        prices.len() == 0 { 0.0 }
+        { prices.sum() * 1.25 }
+    }
+}
+
+extern "clock" {
+    #! The hour of the day.
+    fn hour() Int
+}
+
+let basket = { name: "tea" count: 3 }
+let prices = [2.5 4.0 1.25]
+let open = true

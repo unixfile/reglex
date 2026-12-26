@@ -1,0 +1,25 @@
+# A web service that is restarted when it fails
+[Unit]
+Description=Notes, a small web service
+Documentation=https://example.org/notes man:notes(8)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=notes
+Environment=PORT=8080 "GREETING=Hello there"
+EnvironmentFile=-/etc/notes.env
+ExecStart=/usr/bin/notes --port ${PORT} \
+    --data /var/lib/notes
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5s
+
+; Keep it away from the rest of the system
+ProtectSystem=strict
+PrivateTmp=true
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

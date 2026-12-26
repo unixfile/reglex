@@ -1,0 +1,26 @@
+import ballerina/http;
+import ballerina/log;
+
+type Album record {|
+    readonly string id;
+    string title;
+    decimal price;
+|};
+
+table<Album> key(id) albums = table [
+    {id: "1", title: "Blue Train", price: 56.99},
+    {id: "2", title: "Jeru", price: 17.99}
+];
+
+service /store on new http:Listener(9090) {
+    resource function get albums() returns Album[] {
+        return albums.toArray();
+    }
+
+    // A new album, or an error if the id is taken
+    resource function post albums(@http:Payload Album album) returns Album|error {
+        check albums.add(album);
+        log:printInfo("added " + album.title);
+        return album;
+    }
+}

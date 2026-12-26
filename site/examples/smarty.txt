@@ -1,0 +1,24 @@
+{extends file="layout.tpl"}
+
+{* The basket, for people who are logged in *}
+{block name="content"}
+  {assign var="total" value=0}
+  <h1>{$title|escape:"html"}</h1>
+
+  {if $user.loggedIn && $basket|@count > 0}
+    <table>
+      {foreach from=$basket item=line key=i}
+        <tr class="{if $i is even}even{else}odd{/if}">
+          <td>{$line.name|truncate:30:"..."}</td>
+          <td>{$line.price|string_format:"%.2f"} kr</td>
+        </tr>
+        {math equation="t + p" t=$total p=$line.price assign="total"}
+      {/foreach}
+    </table>
+    <p>Total: {$total}</p>
+  {else}
+    <p>{#emptyText#}</p>
+  {/if}
+
+  {include file="footer.tpl" year=$smarty.now|date_format:"%Y"}
+{/block}

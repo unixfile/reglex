@@ -1,0 +1,18 @@
+<!-- A library of books -->
+<!ELEMENT library (book+)>
+<!ELEMENT book (title, author+, year?, summary?)>
+<!ATTLIST book
+  id       ID              #REQUIRED
+  language (en | sv | fr)  "en"
+  isbn     CDATA           #IMPLIED>
+
+<!ELEMENT title   (#PCDATA)>
+<!ELEMENT author  (#PCDATA)>
+<!ELEMENT year    (#PCDATA)>
+<!ELEMENT summary (#PCDATA | em)*>
+<!ELEMENT em      (#PCDATA)>
+
+<!ENTITY % text "CDATA">
+<!ENTITY publisher "Example Press">
+<!ENTITY logo SYSTEM "logo.svg" NDATA svg>
+<!NOTATION svg PUBLIC "-//W3C//DTD SVG 1.1//EN">

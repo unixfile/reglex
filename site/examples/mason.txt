@@ -1,0 +1,23 @@
+<%doc>A list with a heading, where each item is a hash</%doc>
+% my $count = 0;
+<h2><% $title |h %></h2>
+% my @items = grep { $_->{price} > 0 } @{ $shop->items };
+% if (@items) {
+<ul>
+%   foreach my $item (sort { $a->{name} cmp $b->{name} } @items) {
+  <li class="<% $item->{new} ? 'new' : 'old' %>">
+    <% $item->{name} %>, <% sprintf("%.2f", $item->{price}) %>
+  </li>
+%     $count++;
+%   }
+</ul>
+% } else {
+<p>There is nothing here.</p>
+% }
+# A comment that the page does not hold
+
+<& /shared/note.mas, text => "All prices are with tax" &>
+<&| /shared/box.mas, width => 40 &>
+  <p><% $count %> items in all</p>
+</&>
+<& /shared/footer.mas, year => 2026 &>

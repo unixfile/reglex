@@ -1,0 +1,20 @@
+package shop
+namespace shop.orders
+
+# What an order is made of
+entity Order id "urn:shop:order"
+entity Receipt id "urn:shop:receipt"
+entity Amount id "urn:shop:amount"
+
+/* An activity takes entities and gives one.
+   Its body is Go. */
+activity Total(Order) -> Amount id "urn:shop:order:total" computes `
+	sum := 0
+	for _, line := range input.Lines {
+		sum += line.Price * line.Count
+	}
+	return sum
+`
+
+// Paying ends an order.
+activity Pay(Order) -> Receipt computes `return receipt(input)`

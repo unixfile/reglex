@@ -1,0 +1,25 @@
+require ["fileinto", "envelope", "vacation", "imap4flags"];
+
+# Lists go to folders of their own
+if header :contains "List-Id" "lexers" {
+    fileinto "Lists/Lexers";
+    stop;
+}
+
+if anyof (
+    address :domain :is "from" "example.org",
+    header :matches "subject" ["*invoice*", "*receipt*"]
+) {
+    addflag "\\Flagged";
+    fileinto "Money";
+} elsif size :over 10M {
+    reject "That is too large, please send a link.";
+}
+
+/* While I am away */
+if not envelope :all "to" "ada+list@example.org" {
+    vacation :days 7 :subject "Away" text:
+I am back in January.
+.
+    ;
+}

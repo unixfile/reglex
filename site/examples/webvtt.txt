@@ -1,0 +1,22 @@
+WEBVTT - A walk in the snow
+
+STYLE
+::cue(b) {
+  color: tomato;
+}
+
+NOTE
+Times are from the start of the film.
+
+1
+00:00:01.000 --> 00:00:04.500 align:start line:80%
+<v Ada>It snowed <b>all</b> night.
+
+2
+00:00:05.000 --> 00:00:08.250
+<v Grace>Then we need the <i>big</i> shovel.
+
+3
+00:00:09.000 --> 00:00:12.000 position:50%
+- And tea.
+- And tea.

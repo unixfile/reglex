@@ -1,0 +1,25 @@
+-- Books, who borrowed them, and which are late
+CREATE TABLE loans (
+  id        INTEGER PRIMARY KEY,
+  book_id   INTEGER NOT NULL REFERENCES books (id),
+  member    VARCHAR(80) NOT NULL,
+  borrowed  DATE DEFAULT CURRENT_DATE,
+  returned  DATE
+);
+
+INSERT INTO loans (book_id, member, borrowed)
+VALUES (1, 'Ada', '2026-11-02'), (3, 'Grace', '2026-12-20');
+
+SELECT b.title,
+       l.member,
+       COUNT(*) AS times,
+       CASE WHEN MAX(l.borrowed) < '2026-12-01' THEN 'late' ELSE 'fine' END AS state
+FROM books AS b
+LEFT JOIN loans AS l ON l.book_id = b.id AND l.returned IS NULL
+WHERE b.price BETWEEN 10.5 AND 99
+GROUP BY b.title, l.member
+HAVING COUNT(*) > 0
+ORDER BY times DESC;
+
+/* Give everyone two more weeks */
+UPDATE loans SET borrowed = borrowed + 14 WHERE returned IS NULL;

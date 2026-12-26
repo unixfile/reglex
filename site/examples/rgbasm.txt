@@ -1,0 +1,44 @@
+; Fill the screen with a tile, on a Game Boy
+INCLUDE "hardware.inc"
+
+DEF TILE_COUNT EQU 1
+DEF FRAME_RATE EQU 60
+
+SECTION "Header", ROM0[$0100]
+	nop
+	jp Start
+	ds $0150 - @, 0
+
+SECTION "Main", ROM0
+Start:
+	di
+	ld sp, $fffe
+.wait:
+	ldh a, [rLY]
+	cp 144
+	jr c, .wait
+	xor a
+	ldh [rLCDC], a          ; off while the tiles change
+
+	ld hl, _VRAM
+	ld de, Tile
+	ld bc, Tile.end - Tile
+.copy:
+	ld a, [de]
+	ld [hl+], a
+	inc de
+	dec bc
+	ld a, b
+	or c
+	jr nz, .copy
+
+	ld a, %10010001
+	ldh [rLCDC], a
+.forever:
+	halt
+	jr .forever
+
+Tile:
+	db $00, $3c, $42, $81, $81, $42, $3c, $00
+	dw `01230123
+.end

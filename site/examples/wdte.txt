@@ -1,0 +1,20 @@
+# Fibonacci numbers, by pattern matching
+let io => import 'io';
+let m => import 'math';
+let a => import 'arrays';
+
+let memo fib n => switch n {
+	== 0 => 0;
+	== 1 => 1;
+	default => + (fib (- n 1)) (fib (- n 2));
+};
+
+let half n => / n 2.0;
+
+let show title n => (
+	io.writeln io.stdout title;
+	fib n -- io.writeln io.stdout;
+);
+
+show "The thirtieth is" 30;
+[1; 2; 3] -> a.stream -> io.writeln io.stdout;

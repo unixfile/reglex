@@ -1,0 +1,19 @@
+grammar Calc;
+
+@header {
+package calc;
+}
+
+prog : (expr NEWLINE)* ;
+
+expr
+    : expr op=('*' | '/') expr
+    | expr op=('+' | '-') expr
+    | INT
+    | '(' expr ')'
+    ;
+
+/* The tokens */
+INT     : [0-9]+ ;
+NEWLINE : '\r'? '\n' ;
+WS      : [ \t]+ -> skip ; // spaces mean nothing here

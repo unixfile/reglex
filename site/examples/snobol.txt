@@ -1,0 +1,19 @@
+* Count the words of the input
+          &TRIM     =  1
+          &ANCHOR   =  0
+          LETTERS   =  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+          WORD      =  BREAK(LETTERS) SPAN(LETTERS) . W
+          COUNT     =  TABLE(100)
+
+NEXT      LINE      =  INPUT                      :F(SHOW)
+MORE      LINE      WORD =                        :F(NEXT)
+          COUNT<W>  =  COUNT<W> + 1               :(MORE)
+
+* Print them, the most common first
+SHOW      RESULT    =  RSORT(COUNT, 2)            :F(EMPTY)
+          I         =  0
+PRINT     I         =  I + 1
+          OUTPUT    =  RESULT<I,1> ' ' RESULT<I,2>   :S(PRINT)F(END)
+
+EMPTY     OUTPUT    =  "There were no words."
+END

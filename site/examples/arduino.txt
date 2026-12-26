@@ -1,0 +1,24 @@
+// Fade a lamp up and down, and report a button
+const int LED_PIN = 9;
+const int BUTTON_PIN = 2;
+
+int brightness = 0;
+int step = 5;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(LED_PIN, OUTPUT);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+}
+
+void loop() {
+  analogWrite(LED_PIN, brightness);
+  brightness += step;
+  if (brightness <= 0 || brightness >= 255) {
+    step = -step;
+  }
+  if (digitalRead(BUTTON_PIN) == LOW) {
+    Serial.println("Pressed");
+  }
+  delay(30);
+}

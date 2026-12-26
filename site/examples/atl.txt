@@ -1,0 +1,26 @@
+-- Turns each class of a model into a table of a database
+module Class2Table;
+create OUT : Relational from IN : Class;
+
+helper context Class!Attribute def : isKey : Boolean =
+	self.name = 'id' and self.type = 'Integer';
+
+rule Class2Table {
+	from
+		c : Class!Class
+	to
+		t : Relational!Table (
+			name <- c.name,
+			columns <- c.attributes->select(a | not a.multiValued)
+		)
+}
+
+rule Attribute2Column {
+	from
+		a : Class!Attribute (not a.multiValued)
+	to
+		col : Relational!Column (
+			name <- a.name,
+			key <- a.isKey
+		)
+}

@@ -1,0 +1,35 @@
+MODULE Primes;
+
+FROM InOut IMPORT WriteString, WriteCard, WriteLn;
+
+CONST
+  Limit = 100;
+
+TYPE
+  Sieve = ARRAY [2..Limit] OF BOOLEAN;
+
+VAR
+  composite : Sieve;
+  i, j      : CARDINAL;
+
+(* Mark every multiple of a prime *)
+PROCEDURE Strike(VAR s : Sieve; p : CARDINAL);
+BEGIN
+  j := p * p;
+  WHILE j <= Limit DO
+    s[j] := TRUE;
+    INC(j, p)
+  END
+END Strike;
+
+BEGIN
+  FOR i := 2 TO Limit DO composite[i] := FALSE END;
+  WriteString("The primes are"); WriteLn;
+  FOR i := 2 TO Limit DO
+    IF NOT composite[i] THEN
+      WriteCard(i, 4);
+      IF i * i <= Limit THEN Strike(composite, i) END
+    END
+  END;
+  WriteLn
+END Primes.

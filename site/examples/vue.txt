@@ -1,0 +1,35 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+
+const props = defineProps<{ items: string[] }>();
+const emit = defineEmits(["pick"]);
+
+const query = ref("");
+// Only the items that hold the text
+const found = computed(() =>
+  props.items.filter((i) => i.includes(query.value)),
+);
+</script>
+
+<template>
+  <section class="search">
+    <input v-model="query" placeholder="Search" />
+    <ul v-if="found.length > 0">
+      <li
+        v-for="(item, i) in found"
+        :key="item"
+        :class="{ odd: i % 2 === 1 }"
+        @click="emit('pick', item)"
+      >
+        {{ item }}
+      </li>
+    </ul>
+    <p v-else>Nothing is called {{ query }}.</p>
+  </section>
+</template>
+
+<style scoped>
+.odd {
+  background: silver;
+}
+</style>

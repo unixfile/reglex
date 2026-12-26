@@ -1,0 +1,40 @@
+# Prices with tax, in a small shop
+load "stdlib.ring"
+
+func main
+	shop = new Shop("Corner")
+	shop.add("tea", 25)
+	shop.add("cake", 60.5)
+	shop.show()
+
+	see "How many cakes? "
+	give n
+	if number(n) > 10
+		? "That is many"
+	but number(n) = 0
+		? "None then"
+	else
+		? "Total: " + shop.price("cake") * n
+	ok
+
+class Shop
+	name
+	items = []
+
+	func init cName
+		name = cName
+
+	func add cItem, nPrice
+		items + [cItem, nPrice]
+
+	func price cItem
+		for item in items
+			if item[1] = cItem return item[2] * 1.25 ok
+		next
+		return 0
+
+	func show
+		// One line for each item
+		for i = 1 to len(items)
+			see "" + i + ". " + items[i][1] + nl
+		next

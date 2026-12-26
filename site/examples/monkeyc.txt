@@ -1,0 +1,31 @@
+using Toybox.Graphics as Gfx;
+using Toybox.System as Sys;
+using Toybox.WatchUi as Ui;
+
+// A watch face with the time and the battery
+class ClockView extends Ui.WatchFace {
+    private var _low = false;
+    const LIMIT = 15;
+
+    function initialize() {
+        WatchFace.initialize();
+    }
+
+    function onUpdate(dc) {
+        var time = Sys.getClockTime();
+        var text = Lang.format("$1$:$2$", [time.hour, time.min.format("%02d")]);
+        _low = Sys.getSystemStats().battery < LIMIT;
+
+        dc.setColor(_low ? Gfx.COLOR_RED : Gfx.COLOR_WHITE, Gfx.COLOR_BLACK);
+        dc.clear();
+        dc.drawText(dc.getWidth() / 2, 80, Gfx.FONT_NUMBER_HOT, text, Gfx.TEXT_JUSTIFY_CENTER);
+        for (var i = 0; i < 12; i++) {
+            drawMark(dc, i * 30);
+        }
+    }
+
+    hidden function drawMark(dc, degrees) {
+        /* A short line at each hour */
+        dc.drawArc(120, 120, 118, Gfx.ARC_CLOCKWISE, degrees + 1, degrees - 1);
+    }
+}

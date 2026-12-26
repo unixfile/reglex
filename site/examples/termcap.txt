@@ -1,0 +1,13 @@
+# A terminal of 80 columns by 24 lines
+vt100|vt100-am|dec vt100 with automatic margins:\
+	:am:bs:ms:xn:xo:pt:\
+	:co#80:it#8:li#24:vt#3:\
+	:bl=^G:cr=^M:do=^J:le=^H:ta=^I:\
+	:cl=50\E[H\E[J:cm=5\E[%i%d;%dH:\
+	:ce=3\E[K:cd=50\E[J:ho=\E[H:\
+	:md=2\E[1m:mr=2\E[7m:us=2\E[4m:ue=2\E[m:me=2\E[m:\
+	:ku=\EOA:kd=\EOB:kr=\EOC:kl=\EOD:
+
+# One that is wider, and the same otherwise
+vt100-w|dec vt100 with 132 columns:\
+	:co#132:li#24:rs=\E>\E[?3h:tc=vt100:

@@ -1,0 +1,19 @@
+model BouncingBall "A ball that loses height with each bounce"
+  import Modelica.Units.SI;
+  parameter Real e = 0.8 "How much speed is left after a bounce";
+  parameter SI.Height h0 = 1.0;
+  constant SI.Acceleration g = 9.81;
+  SI.Height h(start = h0, fixed = true);
+  SI.Velocity v(start = 0, fixed = true);
+  Boolean flying(start = true);
+equation
+  der(h) = v;
+  der(v) = if flying then -g else 0;
+
+  // The ball meets the ground
+  when h <= 0 then
+    flying = v < -0.01;
+    reinit(v, if flying then -e * pre(v) else 0);
+  end when;
+  annotation (experiment(StopTime = 3.0, Interval = 0.01));
+end BouncingBall;

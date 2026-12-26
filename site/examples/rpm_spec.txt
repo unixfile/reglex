@@ -1,0 +1,38 @@
+%global forgeurl https://example.org/reader
+%bcond_without docs
+
+Name:           reader
+Version:        1.4.0
+Release:        1%{?dist}
+Summary:        Shows a text without distraction
+
+License:        MIT
+URL:            %{forgeurl}
+Source0:        %{url}/archive/%{name}-%{version}.tar.gz
+BuildRequires:  gcc, meson >= 1.0
+Requires:       gtk4%{?_isa}
+
+%description
+Reader sets a text in a column of 66 characters.
+
+%prep
+%autosetup -n %{name}-%{version}
+
+%build
+%meson
+%meson_build
+
+%install
+%meson_install
+# The manual comes along unless it is switched off
+%if %{with docs}
+install -Dm644 reader.1 %{buildroot}%{_mandir}/man1/reader.1
+%endif
+
+%files
+%license LICENSE
+%{_bindir}/reader
+
+%changelog
+* Sat Dec 26 2026 Ada <ada@example.org> - 1.4.0-1
+- Update to 1.4.0

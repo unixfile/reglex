@@ -1,0 +1,27 @@
+# proto-file: library.proto
+# proto-message: Library
+name: "The town library"
+opened: 1908
+open_on_sunday: false
+rating: 4.5
+
+books {
+  id: "b-001"
+  title: "The Art of Computer Programming"
+  authors: ["Donald E. Knuth"]
+  state: STATE_OUT
+  labels { key: "room" value: "B2" }
+}
+
+books {
+  id: "b-002"
+  title: 'A Pattern '
+         'Language'
+  state: STATE_IN
+  pages: 0x4a1
+}
+
+[example.ext.contact] {
+  mail: "library@example.org"
+  hours: { from: 9 to: 18 }
+}

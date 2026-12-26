@@ -1,0 +1,20 @@
+# Log in, then make a post and read it back
+POST https://api.example.org/login
+Content-Type: application/json
+{
+  "user": "ada",
+  "password": "{{password}}"
+}
+HTTP 200
+[Captures]
+token: jsonpath "$.token"
+
+POST https://api.example.org/posts
+Authorization: Bearer {{token}}
+[FormParams]
+title: Hello
+HTTP 201
+[Asserts]
+header "Location" startsWith "/posts/"
+jsonpath "$.tags" count == 2
+duration < 500

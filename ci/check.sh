@@ -19,7 +19,7 @@ step() {
 
 formatted() {
 	local files=''
-	files=$(gofmt -l -- *.go rt native)
+	files=$(gofmt -l -- *.go rt native site)
 	[ -z "$files" ] || {
 		printf 'not formatted: %s\n' "$files" >&2
 		return 1
@@ -34,7 +34,7 @@ write_c() {
 }
 
 step format formatted
-step vet go vet . ./rt
+step vet go vet . ./rt ./site
 step build go build -o reglex .
 step instructions go test -count=1 -skip '^(TestCross|TestRules|TestDepartures)$' .
 for cc in gcc clang; do
@@ -43,3 +43,4 @@ for cc in gcc clang; do
 done
 step 'write JavaScript' ./reglex js --all jslexers
 step 'check JavaScript' go test -tags node -count=1 -run '^(TestSamples|TestJS.*)$' .
+step 'check the page' go test -count=1 ./site

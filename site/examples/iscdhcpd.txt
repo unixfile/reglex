@@ -1,0 +1,23 @@
+# Addresses for an office of some hundred machines
+authoritative;
+default-lease-time 3600;
+max-lease-time 86400;
+
+option domain-name "example.org";
+option domain-name-servers 192.168.1.1, 9.9.9.9;
+
+subnet 192.168.1.0 netmask 255.255.255.0 {
+  range 192.168.1.100 192.168.1.200;
+  option routers 192.168.1.1;
+  option broadcast-address 192.168.1.255;
+}
+
+# The printer always gets the same address
+host printer {
+  hardware ethernet 00:1b:63:84:45:e6;
+  fixed-address 192.168.1.20;
+}
+
+class "phones" {
+  match if option vendor-class-identifier = "phone";
+}

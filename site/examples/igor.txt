@@ -1,0 +1,31 @@
+#pragma rtGlobals=3
+
+Constant kThreshold = 0.5
+StrConstant ksUnits = "mV"
+
+Structure Peak
+	Variable position
+	Variable height
+EndStructure
+
+// Find the highest point of a trace
+Function FindPeak(w, p)
+	Wave w
+	STRUCT Peak &p
+
+	WaveStats/Q w
+	p.position = V_maxloc
+	p.height = V_max
+	if (p.height < kThreshold)
+		Print "No peak in " + NameOfWave(w)
+		return -1
+	endif
+	return 0
+End
+
+Macro ShowTrace(name)
+	String name
+	Display/K=1 $name
+	Label left "Signal (" + ksUnits + ")"
+	ModifyGraph rgb=(0, 0, 65535)
+EndMacro

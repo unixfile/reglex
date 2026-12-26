@@ -1,0 +1,14 @@
+# The longest run of numbers that go up
+Runs ← {(+`0∾(1↓𝕩)≤¯1↓𝕩)⊔𝕩}
+Longest ← {⊑⍒≠¨𝕩}⊸⊑
+
+nums ← ⟨3,1,4,5,9,2,6,5,3,5,8,9,7⟩
+•Show Longest Runs nums
+
+# Quicksort, and the mean of a list
+Quick ← {1≥≠𝕩 ? 𝕩 ; p←⊑𝕩 ⋄ (𝕊 𝕩/˜𝕩<p)∾(𝕩/˜𝕩=p)∾𝕊 𝕩/˜𝕩>p}
+Mean ← +´÷≠
+
+•Show Quick nums
+•Show Mean ⟨1.5,2,¯3⟩
+•Out "Done"

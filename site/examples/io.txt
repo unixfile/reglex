@@ -1,0 +1,28 @@
+# Everything is an object, and a message makes it do something.
+Account := Object clone do(
+	balance ::= 0
+	owner := "nobody"
+
+	deposit := method(amount,
+		setBalance(balance + amount)
+		self
+	)
+
+	show := method(
+		(owner .. " has " .. balance asString) println
+	)
+)
+
+ada := Account clone
+ada owner = "Ada"
+ada deposit(120) deposit(30) show
+
+fib := method(n, if(n < 2, n, fib(n - 1) + fib(n - 2)))
+for(i, 1, 10, fib(i) print; " " print)
+"" println
+
+// Double the even numbers of a list
+list(1, 2, 3, 4) select(isEven) map(x, x * 2) println
+
+e := try(1 unknown)
+e catch(Exception, "That went wrong" println)

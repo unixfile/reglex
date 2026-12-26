@@ -1,0 +1,23 @@
+@cart
+Feature: Paying for a basket
+  A customer pays once for everything in the basket.
+
+  Background:
+    Given a shop that sells "tea" for 25 kr
+
+  Scenario: Two of the same thing
+    When I put 2 "tea" in the basket
+    And I pay
+    Then the total is 50 kr
+    But no discount is given
+
+  # Members pay a tenth less
+  Scenario Outline: Members
+    Given I am a "<level>" member
+    When I put <count> "tea" in the basket
+    Then the total is <total> kr
+
+    Examples:
+      | level  | count | total |
+      | silver | 1     | 25    |
+      | gold   | 4     | 90    |

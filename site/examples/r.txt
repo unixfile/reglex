@@ -1,0 +1,29 @@
+# The weight of chicks by what they ate
+library(ggplot2)
+
+data(ChickWeight)
+last <- subset(ChickWeight, Time == max(Time))
+
+means <- aggregate(weight ~ Diet, data = last, FUN = mean)
+print(means)
+
+#' The standard error of a vector
+#' @param x numbers, where NA is left out
+se <- function(x, ...) {
+  x <- x[!is.na(x)]
+  if (length(x) < 2L) {
+    return(NA_real_)
+  }
+  sd(x) / sqrt(length(x))
+}
+
+errors <- sapply(split(last$weight, last$Diet), se)
+fit <- lm(weight ~ Diet, data = last)
+cat(sprintf("Diet explains %.1f%%\n", 100 * summary(fit)$r.squared))
+
+ggplot(last, aes(x = Diet, y = weight, fill = Diet)) +
+  geom_boxplot(alpha = 0.6) +
+  labs(title = "Chicks after 21 days", y = 'Weight (g)') +
+  theme_minimal()
+
+squares <- (1:10)^2 |> Filter(f = \(n) n %% 2 == 0)

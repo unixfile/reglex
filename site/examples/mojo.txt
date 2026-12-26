@@ -1,0 +1,32 @@
+from math import sqrt
+
+alias WIDTH = 8
+
+
+@fieldwise_init
+struct Point(Copyable, Movable):
+    var x: Float64
+    var y: Float64
+
+    fn __add__(self, other: Self) -> Self:
+        return Point(self.x + other.x, self.y + other.y)
+
+    fn length(self) -> Float64:
+        """The distance to the origin."""
+        return sqrt(self.x * self.x + self.y * self.y)
+
+
+fn total(values: List[Float64]) raises -> Float64:
+    if len(values) == 0:
+        raise Error("no values")
+    var sum = 0.0
+    for v in values:
+        sum += v
+    return sum
+
+
+def main():
+    # fn is strict where def is not
+    var p = Point(3.0, 4.0) + Point(0.5, 0.5)
+    print("length:", p.length())
+    print("total:", total([1.0, 2.5, 4.0]))

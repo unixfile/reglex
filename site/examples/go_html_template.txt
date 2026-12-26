@@ -1,0 +1,20 @@
+{{define "list"}}
+<ul class="{{.Class}}">
+  {{- range $i, $post := .Posts}}
+  <li id="post-{{$i}}">
+    <a href="/posts/{{$post.Slug}}">{{$post.Title | html}}</a>
+    {{with $post.Author}}by <em>{{.Name}}</em>{{end}}
+  </li>
+  {{- else}}
+  <li>Nothing yet</li>
+  {{- end}}
+</ul>
+{{end}}
+
+{{/* The page around the list */}}
+<!DOCTYPE html>
+<title>{{block "title" .}}Notes{{end}}</title>
+{{if and .User (gt (len .Posts) 0)}}
+  {{template "list" .}}
+{{end}}
+<script>const count = {{len .Posts}};</script>

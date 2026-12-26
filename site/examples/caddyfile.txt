@@ -1,0 +1,28 @@
+# A site, its API and a file share, each with TLS of its own
+{
+	email admin@example.org
+}
+
+(common) {
+	encode zstd gzip
+	header -Server
+}
+
+example.org, www.example.org {
+	import common
+	root * /srv/www
+	file_server
+
+	@api path /api/*
+	reverse_proxy @api localhost:8080 {
+		health_uri /healthz
+	}
+}
+
+files.example.org {
+	import common
+	basic_auth {
+		ada $2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT
+	}
+	file_server browse
+}

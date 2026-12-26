@@ -1,0 +1,7 @@
+city,country,population,area_km2,coastal
+Stockholm,Sweden,984748,188.0,true
+Reykjavik,Iceland,139875,273.0,true
+"Washington, D.C.",United States,689545,177.0,false
+La Paz,Bolivia,755732,472.0,false
+"Nuku'alofa",Tonga,27600,11.4,true
+Wellington,New Zealand,215900,290.0,true

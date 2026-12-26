@@ -1,0 +1,17 @@
+; Settings of a small server
+[server]
+host = 127.0.0.1
+port = 8080
+name = "Notes"
+debug = false
+
+[database]
+path = /var/lib/notes/notes.db
+timeout = 2.5
+readonly = no
+
+# Who gets a mail when a backup fails
+[backup.mail]
+to = admin@example.org
+every = 24
+keep = 7

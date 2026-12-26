@@ -1,0 +1,14 @@
+# Settings of the log
+rootLogger.level = info
+appender.file.type = RollingFile
+appender.file.fileName = ${sys:user.home}/logs/app.log
+appender.file.policies.size = 10MB
+
+! An older way to write a comment
+greeting=Hello\, world
+greeting.sv: V\u00e4lkommen
+path=C:\\data\\input
+columns=id,\
+        name,\
+        price
+empty=

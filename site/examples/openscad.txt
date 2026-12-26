@@ -1,0 +1,30 @@
+// A box with a lid that slides, for a board
+width = 60;
+depth = 40;
+height = 20;
+wall = 2;
+$fn = 48;
+
+module rounded(size, r = 3) {
+    hull() {
+        for (x = [r, size[0] - r], y = [r, size[1] - r])
+            translate([x, y, 0]) cylinder(h = size[2], r = r);
+    }
+}
+
+module box() {
+    difference() {
+        rounded([width, depth, height]);
+        translate([wall, wall, wall])
+            rounded([width - 2 * wall, depth - 2 * wall, height]);
+        // A hole for the cable
+        translate([width / 2, -1, height / 2])
+            rotate([-90, 0, 0]) cylinder(h = wall + 2, d = 6);
+    }
+}
+
+function lid_depth(gap = 0.2) = depth - 2 * gap;
+
+box();
+color("tomato") translate([0, depth + 10, 0]) cube([width, lid_depth(), wall]);
+echo(str("The lid is ", lid_depth(), " mm deep"));

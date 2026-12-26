@@ -1,0 +1,34 @@
+reader(1) "reader 1.4" "User Commands"
+
+; The manual of a small command
+
+# NAME
+
+reader - show a text without distraction
+
+# SYNOPSIS
+
+*reader* [-w _WIDTH_] _FILE_...
+
+# DESCRIPTION
+
+*reader* prints each _FILE_ in a column that is easy to read.
+
+# OPTIONS
+
+*-w* _WIDTH_
+	Use a column of _WIDTH_ characters.
+
+*-h*
+	Show a short help.
+
+. The default is 66
+. The least is 20
+
+```
+reader -w 72 notes.txt
+```
+
+# SEE ALSO
+
+*less*(1), *man*(1)

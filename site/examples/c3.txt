@@ -1,0 +1,25 @@
+module stack{Type};
+import std::io;
+
+struct Stack
+{
+	usz capacity;
+	usz size;
+	Type* elems;
+}
+
+fn void Stack.push(Stack* this, Type element)
+{
+	if (this.capacity == this.size)
+	{
+		this.capacity = this.capacity ? this.capacity * 2 : 16;
+		this.elems = realloc(this.elems, Type.sizeof * this.capacity);
+	}
+	this.elems[this.size++] = element;
+}
+
+<* @require this.size > 0 "the stack is empty" *>
+fn Type Stack.pop(Stack* this)
+{
+	return this.elems[--this.size];
+}

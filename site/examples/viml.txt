@@ -1,0 +1,33 @@
+" Settings, and a command that strips blanks at the ends of lines
+set nocompatible number relativenumber
+set tabstop=4 shiftwidth=4 noexpandtab
+let mapleader = "\<Space>"
+let g:notes_dir = expand('~/notes')
+
+function! s:Strip() abort
+  let l:view = winsaveview()
+  silent! %s/\s\+$//e
+  call winrestview(l:view)
+  if &modified
+    echomsg 'Stripped ' . bufname('%')
+  endif
+endfunction
+
+command! -nargs=0 Strip call s:Strip()
+
+augroup my_files
+  autocmd!
+  autocmd BufWritePre *.go,*.py call s:Strip()
+  autocmd FileType markdown setlocal textwidth=80 spell
+augroup END
+
+nnoremap <silent> <leader>s :Strip<CR>
+inoremap jk <Esc>
+
+for s:name in ['one', 'two']
+  if filereadable(g:notes_dir . '/' . s:name . '.vim')
+    execute 'source' g:notes_dir . '/' . s:name . '.vim'
+  endif
+endfor
+
+highlight Comment ctermfg=8 guifg=#808080

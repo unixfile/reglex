@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Back up a directory and keep the last seven copies.
+set -euo pipefail
+
+src=${1:?usage: backup DIR}
+dest="${BACKUP_DIR:-$HOME/backups}"
+name="$(basename "$src")-$(date +%F).tar.gz"
+
+log() { printf '%s  %s\n' "$(date +%T)" "$*" >&2; }
+
+mkdir -p "$dest"
+if ! tar -czf "$dest/$name" -C "$(dirname "$src")" "$(basename "$src")"; then
+	log "could not write $name"
+	exit 1
+fi
+log "wrote $name"
+
+mapfile -t old < <(ls -1t "$dest"/*.tar.gz | tail -n +8)
+for f in "${old[@]}"; do
+	rm -- "$f" && log "removed ${f##*/}"
+done

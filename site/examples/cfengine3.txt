@@ -1,0 +1,26 @@
+# Keep the SSH server installed, set up and running
+body common control
+{
+      bundlesequence => { "ssh" };
+      inputs => { "$(sys.libdir)/stdlib.cf" };
+}
+
+bundle agent ssh
+{
+  vars:
+      "config" string => "/etc/ssh/sshd_config";
+      "settings[PermitRootLogin]" string => "no";
+
+  packages:
+    debian::
+      "openssh-server" policy => "present";
+
+  files:
+      "$(config)"
+        edit_line => set_config_values("ssh.settings"),
+        classes => if_repaired("restart_sshd");
+
+  services:
+    restart_sshd::
+      "ssh" service_policy => "restart";
+}

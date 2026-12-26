@@ -1,0 +1,12 @@
+/* The total of each customer's paid orders */
+(
+  $rate := 1.25;
+  $gross := function($net) { $round($net * $rate, 2) };
+
+  Account.Order[paid = true].{
+    "customer": Customer.(FirstName & " " & $uppercase(LastName)),
+    "items": $count(Product),
+    "total": $gross($sum(Product.(Price * Quantity))),
+    "large": $sum(Product.Quantity) > 10 ? "yes" : "no"
+  }^(>total)
+)

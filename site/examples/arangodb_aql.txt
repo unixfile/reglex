@@ -1,0 +1,14 @@
+// The friends of a user's friends, with the most in common first
+FOR friend, edge, path IN 2..2 ANY @user GRAPH "social"
+  OPTIONS { bfs: true, uniqueVertices: "path" }
+  FILTER friend._id != @user
+  FILTER edge.since >= DATE_ISO8601("2020-01-01")
+  COLLECT person = friend WITH COUNT INTO shared
+  SORT shared DESC, person.name ASC
+  LIMIT 10
+  RETURN {
+    name: UPPER(person.name),
+    shared,
+    /* An index makes this lookup cheap */
+    city: DOCUMENT("cities", person.city).name
+  }

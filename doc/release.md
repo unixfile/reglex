@@ -12,16 +12,17 @@ It writes them into `release/`, which git ignores:
 reglex-VERSION-OS-ARCH.tar.gz  the command, for Linux, macOS and Windows on amd64 and arm64
 reglex-VERSION-c.tar.xz        all 320 lexers as C, with the runtime
 reglex-VERSION-js.tar.gz       all 320 lexers as JavaScript, with the runtime
+site/                          the page that offers all of these, and each lexer alone
 SHA256SUMS                     the sums of the files this run wrote
 ```
 
-Name what to build to leave out the rest, eg `./release.sh linux/arm64 js`. `./release.sh -h` has the options. The C takes three minutes on eight threads, most of it for `xz`.
+Name what to build to leave out the rest, eg `./release.sh linux/arm64 js`. `./release.sh -h` has the options. `site` brings the others along. The C takes three minutes on eight threads, most of it for `xz`, and the page six. [site.md](site.md) describes the page.
 
 No file may pass 25 MiB, the most that [Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/) serves, and the script fails on a larger one. The C is 260 MB unpacked, 24 MB with gzip and 6.7 MB with xz, so it alone is a `.tar.xz`.
 
 ## In a container
 
-[ci/Dockerfile](../ci/Dockerfile) holds the tools, with the Go image pinned by its digest. So this needs podman and nothing else, and docker takes the same arguments:
+[ci/Dockerfile](../ci/Dockerfile) holds the tools, with the Go image pinned by its digest. So this needs podman and a network, and docker takes the same arguments:
 
 ```sh
 podman build --target release --output release -f ci/Dockerfile .
@@ -29,7 +30,7 @@ podman build --target release --output release -f ci/Dockerfile .
 
 Two builds of one commit give the same `SHA256SUMS`. `--build-arg FORCE=1` passes `--force` on.
 
-`.github/workflows/release.yml` runs this build on GitHub when started by hand, and keeps the files with the run for a week. It makes no release.
+`.github/workflows/release.yml` runs this build on GitHub when started by hand, and keeps the files with the run for a week. It makes no release. It has not run yet, neither there nor under `act`: on 2026-12-26 the socket of podman 4.3.1 on Debian 12 started none of the containers that `act` asked for.
 
 ## The archives
 

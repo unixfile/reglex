@@ -1,0 +1,31 @@
+# The largest files under a directory
+def largest [
+    dir: path = "."   # where to look
+    --count (-n): int = 10
+] {
+    ls ...(glob $"($dir)/**/*")
+    | where type == file and size > 1mb
+    | sort-by size --reverse
+    | first $count
+    | select name size modified
+}
+
+let config = (open config.toml)
+$env.EDITOR = "vim"
+
+for user in $config.users {
+    if $user.active {
+        print $"Hello, ($user.name)!"
+    } else {
+        print "nobody"
+    }
+}
+
+# Requests per status, from a log
+open access.log
+| lines
+| parse "{ip} {path} {status}"
+| group-by status
+| transpose status rows
+| each {|it| { status: $it.status, n: ($it.rows | length) } }
+| to json

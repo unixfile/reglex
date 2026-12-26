@@ -1,0 +1,36 @@
+#import <Foundation/Foundation.h>
+
+@protocol Shape <NSObject>
+- (double)area;
+@end
+
+/** A circle that knows its area. */
+@interface Circle : NSObject <Shape>
+@property (nonatomic, readonly) double radius;
+- (instancetype)initWithRadius:(double)radius;
+@end
+
+@implementation Circle
+
+- (instancetype)initWithRadius:(double)radius {
+	if ((self = [super init])) {
+		_radius = radius;
+	}
+	return self;
+}
+
+- (double)area {
+	return M_PI * self.radius * self.radius;
+}
+
+@end
+
+int main(void) {
+	@autoreleasepool {
+		NSArray<id<Shape>> *shapes = @[ [[Circle alloc] initWithRadius:1.5] ];
+		[shapes enumerateObjectsUsingBlock:^(id<Shape> s, NSUInteger i, BOOL *stop) {
+			NSLog(@"Shape %lu has the area %.2f", (unsigned long)i, [s area]);
+		}];
+	}
+	return 0;
+}

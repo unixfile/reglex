@@ -1,0 +1,34 @@
+------------------------------ MODULE Transfer ------------------------------
+(* Money moves between accounts, and none is lost on the way. *)
+EXTENDS Integers, FiniteSets
+
+CONSTANTS Accounts, Total
+VARIABLES balance, pending
+
+vars == <<balance, pending>>
+
+TypeOK ==
+  /\ balance \in [Accounts -> 0..Total]
+  /\ pending \in 0..Total
+
+Init ==
+  /\ balance = [a \in Accounts |-> Total \div Cardinality(Accounts)]
+  /\ pending = 0
+
+\* Take from one account; the money is then on its way.
+Withdraw(a, n) ==
+  /\ balance[a] >= n
+  /\ balance' = [balance EXCEPT ![a] = @ - n]
+  /\ pending' = pending + n
+
+Deposit(a) ==
+  /\ pending > 0
+  /\ balance' = [balance EXCEPT ![a] = @ + pending]
+  /\ pending' = 0
+
+Next == \E a \in Accounts : Deposit(a) \/ \E n \in 1..Total : Withdraw(a, n)
+
+Spec == Init /\ [][Next]_vars /\ WF_vars(\E a \in Accounts : Deposit(a))
+
+Arrives == (pending > 0) ~> (pending = 0)
+=============================================================================

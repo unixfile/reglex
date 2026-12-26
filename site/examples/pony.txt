@@ -1,0 +1,39 @@
+use "collections"
+
+actor Counter
+  """Counts words; no lock is needed, since it does one thing at a time."""
+  let _counts: Map[String, U64] = _counts.create()
+  let _out: OutStream
+
+  new create(out: OutStream) =>
+    _out = out
+
+  be add(word: String) =>
+    _counts(word) = _counts.get_or_else(word, 0) + 1
+
+  be show() =>
+    for (word, n) in _counts.pairs() do
+      _out.print(word + ": " + n.string())
+    end
+
+class val Point
+  let x: F64
+  let y: F64
+  new val create(x': F64, y': F64) =>
+    x = x'
+    y = y'
+  fun distance(): F64 => ((x * x) + (y * y)).sqrt()
+
+actor Main
+  new create(env: Env) =>
+    let counter = Counter(env.out)
+    for word in "to be or not to be".split(" ").values() do
+      counter.add(consume word)
+    end
+    counter.show()
+    try
+      // An index may be out of bounds, so it is partial.
+      env.out.print(env.args(1)?)
+    else
+      env.err.print("no argument")
+    end

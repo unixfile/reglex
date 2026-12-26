@@ -1,0 +1,23 @@
+;; A tiny game loop for LÖVE, in a Lisp that compiles to Lua
+(local player {:x 100 :y 200 :speed 120})
+(var score 0)
+
+(fn clamp [n low high]
+  "Keep n between low and high."
+  (math.max low (math.min n high)))
+
+(fn love.update [dt]
+  (each [key [dx dy] (pairs {:left [-1 0] :right [1 0]
+                             :up [0 -1] :down [0 1]})]
+    (when (love.keyboard.isDown key)
+      (set player.x (clamp (+ player.x (* dx player.speed dt)) 0 800))
+      (set player.y (clamp (+ player.y (* dy player.speed dt)) 0 600))))
+  (set score (+ score dt)))
+
+(fn love.draw []
+  (love.graphics.circle :fill player.x player.y 12)
+  (love.graphics.print (.. "Score: " (math.floor score)) 10 10))
+
+(let [half (/ score 2)
+      names [:ada "grace" nil]]
+  (each [i name (ipairs names)] (print i name half)))

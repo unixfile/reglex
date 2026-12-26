@@ -1,0 +1,46 @@
+module example-lamp {
+  yang-version 1.1;
+  namespace "urn:example:lamp";
+  prefix lamp;
+
+  import ietf-yang-types {
+    prefix yang;
+  }
+
+  organization "Example";
+  description "The lamps of a building.";
+
+  revision 2026-12-26 {
+    description "The first version.";
+  }
+
+  typedef percent {
+    type uint8 {
+      range "0 .. 100";
+    }
+    units "percent";
+  }
+
+  container lamps {
+    list lamp {
+      key "name";
+      leaf name { type string; }
+      leaf brightness {
+        type percent;
+        default 100;
+      }
+      leaf lit { type boolean; mandatory true; }
+      // Nobody can write this
+      leaf changed {
+        type yang:date-and-time;
+        config false;
+      }
+    }
+  }
+
+  rpc switch-all {
+    input {
+      leaf lit { type boolean; }
+    }
+  }
+}

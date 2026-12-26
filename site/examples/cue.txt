@@ -1,0 +1,26 @@
+package deploy
+
+import "strings"
+
+// Every service has to look like this
+#Service: {
+	name:     string & =~"^[a-z][a-z0-9-]*$"
+	port:     int & >0 & <65536
+	replicas: int | *1
+	env: [string]: string
+	image: "registry.example.org/\(name):\(tag)"
+	tag:   *"latest" | string
+}
+
+services: [Name=_]: #Service & {name: Name}
+
+services: {
+	web: {
+		port:     8080
+		replicas: 3
+		env: LOG_LEVEL: "info"
+	}
+	worker: port: 9000
+}
+
+title: strings.ToUpper("release")

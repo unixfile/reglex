@@ -1,0 +1,32 @@
+// A list made of closures and classes
+class Node {
+  init(value, next) {
+    this.value = value;
+    this.next = next;
+  }
+}
+
+class List {
+  init() { this.head = nil; }
+
+  push(value) {
+    this.head = Node(value, this.head);
+    return this;
+  }
+
+  each(f) {
+    for (var n = this.head; n != nil; n = n.next) f(n.value);
+  }
+}
+
+class Loud < List {
+  push(value) {
+    print "pushing";
+    return super.push(value);
+  }
+}
+
+fun show(x) { print x * 2; }
+
+Loud().push(1).push(2.5).each(show);
+if (true and !false) print "done";

@@ -1,0 +1,36 @@
+import gleam/int
+import gleam/io
+import gleam/list
+import gleam/result
+import gleam/string
+
+pub type Move {
+  Left(steps: Int)
+  Right(steps: Int)
+}
+
+/// Read a move such as "L12".
+pub fn parse(text: String) -> Result(Move, Nil) {
+  case text {
+    "L" <> n -> int.parse(n) |> result.map(Left)
+    "R" <> n -> int.parse(n) |> result.map(Right)
+    _ -> Error(Nil)
+  }
+}
+
+pub fn main() {
+  let assert Ok(moves) =
+    "L12 R7 R30"
+    |> string.split(" ")
+    |> list.try_map(parse)
+
+  let position =
+    list.fold(moves, 0, fn(at, move) {
+      case move {
+        Left(n) -> at - n
+        Right(n) -> at + n
+      }
+    })
+
+  io.println("Ended at " <> int.to_string(position))
+}

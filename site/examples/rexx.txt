@@ -1,0 +1,33 @@
+/* Count the words of a file */
+parse arg file .
+if file = '' then do
+  say 'usage: words FILE'
+  exit 1
+end
+
+count. = 0
+total = 0
+do while lines(file) > 0
+  line = translate(linein(file), , '.,;:!?')
+  do i = 1 to words(line)
+    w = word(line, i)
+    upper w
+    if count.w = 0 then list = list w
+    count.w = count.w + 1
+    total = total + 1
+  end
+end
+call lineout file
+
+say total 'words,' words(list) 'of them different'
+call show 'THE'
+exit 0
+
+show: procedure expose count.
+  parse arg w
+  select
+    when count.w = 0 then say w 'does not occur'
+    when count.w = 1 then say w 'occurs once'
+    otherwise say w 'occurs' count.w 'times'
+  end
+return

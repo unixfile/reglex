@@ -1,0 +1,19 @@
+<h1><%= @title %></h1>
+
+<%# Only an admin sees the link %>
+<% if current_user&.admin? %>
+  <%= link_to "New post", new_post_path, class: "button" %>
+<% end %>
+
+<ul id="posts">
+  <% @posts.each_with_index do |post, i| %>
+    <li class="<%= i.even? ? 'even' : 'odd' %>">
+      <a href="/posts/<%= post.id %>"><%= post.title.capitalize %></a>
+      <time><%= post.date.strftime("%F") %></time>
+    </li>
+  <% end %>
+</ul>
+
+<script>
+  document.title = "<%= j @title %>";
+</script>

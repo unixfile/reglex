@@ -1,0 +1,17 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Reader
+Name[sv]=Läsare
+Comment=Read text without distraction
+Exec=/usr/bin/reader --window %F
+Icon=reader
+Terminal=false
+Categories=Office;Viewer;
+MimeType=text/plain;text/markdown;
+Actions=new-window;
+
+# Shown when the icon is clicked with the right button
+[Desktop Action new-window]
+Name=New Window
+Exec=/usr/bin/reader --new-window

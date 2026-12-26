@@ -1,0 +1,27 @@
+# Record a demo of a command
+Output demo.gif
+
+Set FontSize 22
+Set Width 1200
+Set Height 600
+Set Padding 24
+Set Framerate 30
+Set TypingSpeed 75ms
+Set PlaybackSpeed 1.5
+
+Hide
+Type 'clear'
+Enter
+Show
+
+Type "reglex js out json"
+Sleep 500ms
+Enter
+Sleep 2s
+
+# Go back to the command, and change it
+Up 2
+Left 4
+Backspace 2
+Sleep 1.5s
+Enter

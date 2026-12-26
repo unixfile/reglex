@@ -1,0 +1,18 @@
+{
+  "name": "reader",
+  "version": "1.4.0",
+  "private": true,
+  "keywords": ["text", "serif", "quiet"],
+  "window": {
+    "width": 66,
+    "margin": 1.5,
+    "theme": null,
+    "font": "STIX Two Text"
+  },
+  "recent": [
+    { "path": "/home/ada/notes.md", "line": 120, "pinned": false },
+    { "path": "C:\\books\\typography.txt", "line": 1, "pinned": true }
+  ],
+  "limit": 1.5e6,
+  "greeting": "Hello,\n\u4e16\u754c"
+}

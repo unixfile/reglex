@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import "./Ownable.sol";
+
+/// @title A jar that people can put money in, and one can empty
+contract TipJar is Ownable {
+    struct Tip {
+        address from;
+        uint256 amount;
+        string note;
+    }
+
+    Tip[] public tips;
+    mapping(address => uint256) public given;
+
+    event Tipped(address indexed from, uint256 amount);
+    error TooSmall(uint256 sent, uint256 least);
+
+    uint256 public constant LEAST = 0.001 ether;
+
+    function tip(string calldata note) external payable {
+        if (msg.value < LEAST) revert TooSmall(msg.value, LEAST);
+        tips.push(Tip({from: msg.sender, amount: msg.value, note: note}));
+        given[msg.sender] += msg.value;
+        emit Tipped(msg.sender, msg.value);
+    }
+
+    /* Only the owner gets the money */
+    function empty(address payable to) external onlyOwner {
+        (bool ok, ) = to.call{value: address(this).balance}("");
+        require(ok, "the money did not arrive");
+    }
+
+    function count() public view returns (uint256) {
+        return tips.length;
+    }
+}

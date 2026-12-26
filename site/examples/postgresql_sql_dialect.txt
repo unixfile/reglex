@@ -1,0 +1,30 @@
+-- A shop's orders, and what each customer spends as time passes
+CREATE TABLE orders (
+  id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer  text NOT NULL,
+  details   jsonb DEFAULT '{}'::jsonb,
+  total     numeric(10, 2) CHECK (total >= 0),
+  placed    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX CONCURRENTLY orders_tags ON orders USING gin ((details -> 'tags'));
+
+WITH monthly AS (
+  SELECT customer,
+         date_trunc('month', placed) AS month,
+         sum(total) FILTER (WHERE details ->> 'state' = 'paid') AS paid
+  FROM orders
+  WHERE placed > now() - INTERVAL '1 year'
+  GROUP BY 1, 2
+)
+SELECT customer, month, paid,
+       sum(paid) OVER (PARTITION BY customer ORDER BY month) AS so_far
+FROM monthly
+WHERE customer ILIKE 'a%'
+ORDER BY so_far DESC NULLS LAST
+LIMIT 10;
+
+/* Write a row, or change the one that is there */
+INSERT INTO orders (customer, total) VALUES ('Ada', 12.50)
+ON CONFLICT (id) DO UPDATE SET total = EXCLUDED.total
+RETURNING id;

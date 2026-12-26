@@ -1,0 +1,34 @@
+# Build a program from the C in src/
+CC      ?= cc
+CFLAGS  := -O2 -Wall -Iinclude
+SOURCES := $(wildcard src/*.c)
+OBJECTS := $(SOURCES:src/%.c=build/%.o)
+VERSION := $(shell git describe --tags --always)
+
+.PHONY: all clean test
+
+all: build/reader
+
+build/reader: $(OBJECTS)
+	$(CC) -o $@ $^ -lm
+
+build/%.o: src/%.c | build
+	$(CC) $(CFLAGS) -DVERSION='"$(VERSION)"' -MMD -c -o $@ $<
+
+build:
+	mkdir -p $@
+
+test: all
+	@for t in tests/*.sh; do \
+		sh "$$t" || exit 1; \
+	done
+	@echo "all tests passed"
+
+ifdef DEBUG
+CFLAGS += -g -fsanitize=address
+endif
+
+clean:
+	rm -rf build
+
+-include $(OBJECTS:.o=.d)

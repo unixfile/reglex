@@ -1,0 +1,16 @@
+Dear $user.name,
+
+{# The body of a mail #}
+{% if items %}\
+These books are due on ${due.strftime("%d %B")}:
+
+{% for item in items %}\
+  * ${item.title} by ${item.author}
+{% end %}\
+{% end %}\
+{% if fee > 0 %}\
+You owe ${"%.2f" % fee} for ${len(late)} late books.
+{% end %}\
+
+Yours,
+${library.name}

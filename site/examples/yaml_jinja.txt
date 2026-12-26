@@ -1,0 +1,27 @@
+# A web server on each machine that has the role
+{% set port = pillar.get('nginx:port', 80) %}
+{% from "nginx/map.jinja" import nginx with context %}
+
+nginx:
+  pkg.installed:
+    - name: {{ nginx.package }}
+  service.running:
+    - enable: True
+    - watch:
+      - file: /etc/nginx/nginx.conf
+
+/etc/nginx/nginx.conf:
+  file.managed:
+    - source: salt://nginx/files/nginx.conf
+    - mode: "0644"
+    - context:
+        port: {{ port }}
+
+{# One file for each site #}
+{% for name, site in pillar.get('sites', {}).items() %}
+{% if site.enabled %}
+/srv/www/{{ name }}:
+  file.directory:
+    - user: {{ site.user | default('www-data') }}
+{% endif %}
+{% endfor %}

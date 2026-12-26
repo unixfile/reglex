@@ -1,0 +1,27 @@
+#+TITLE: Notes on typography
+#+AUTHOR: Ada
+#+OPTIONS: toc:nil
+
+* TODO Choose a font                                        :design:
+  DEADLINE: <2026-12-31 Thu>
+  It must read well at *small* sizes and in /italics/.
+
+** DONE Compare serifs
+   - [X] STIX Two
+   - [X] Georgia
+   - [ ] Charter
+
+* The measure
+  A line of 45 to 75 characters is easy to read. See
+  [[https://practicaltypography.com][Practical Typography]].
+
+  | Characters | Pages |
+  |------------+-------|
+  |         55 |   310 |
+  |         66 |   258 |
+
+#+BEGIN_SRC python
+  pages = characters / (66 * 38)
+#+END_SRC
+
+# A comment that is not exported

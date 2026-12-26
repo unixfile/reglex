@@ -1,0 +1,30 @@
+:root {
+	--ground: #f6f6f6;
+	--ink: #1a1a1a;
+	color-scheme: light dark;
+}
+
+/* A page of text, no wider than is good to read */
+body {
+	max-width: 66ch;
+	margin: 2rem auto;
+	font: 1.125rem/1.6 "STIX Two Text", Georgia, serif;
+	color: var(--ink);
+	background: var(--ground);
+}
+
+a:not(:hover) {
+	text-decoration-color: rgb(0 0 0 / 30%);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--ground: #16181c;
+		--ink: #e6e3dc;
+	}
+}
+
+nav > ul li + li::before {
+	content: "·";
+	padding-inline: 0.5em !important;
+}

@@ -1,0 +1,34 @@
+/* The mean height of each class, with a chart */
+data students;
+  input name $ class $ height weight;
+  bmi = weight / (height / 100)**2;
+  if bmi > 25 then group = 'high';
+  else group = 'normal';
+  datalines;
+Ada A 165 58
+Grace A 170 71
+Alan B 178 70
+;
+run;
+
+proc means data=students mean std maxdec=1;
+  class class;
+  var height;
+  output out=means mean=height;
+run;
+
+%macro chart(data=, x=, y=);
+  proc sgplot data=&data;
+    vbar &x / response=&y;
+    title "The &y of each &x";
+  run;
+%mend chart;
+
+%chart(data=means, x=class, y=height)
+
+proc sql;
+  select class, count(*) as n
+  from students
+  where height > 160
+  group by class;
+quit;

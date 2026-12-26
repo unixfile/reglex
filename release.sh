@@ -1,6 +1,6 @@
 #!/bin/sh
 # release.sh: pack reglex into a tarball per platform, and every lexer as C
-# and as JavaScript.
+# and as JavaScript, and write the page.
 # doc/release.md describes it.
 set -eu
 
@@ -28,6 +28,8 @@ of the files it wrote. An ARTIFACT is:
   c        reglex-VERSION-c.tar.xz: every lexer as C, with the runtime
   js       reglex-VERSION-js.tar.gz: every lexer as JavaScript, with the
            runtime
+  site     site/, the page that offers all of these, and each lexer alone;
+           it brings the others along
 
 Each archive holds a file VERSION, which names the commit it was built from.
 release.sh refuses a tree with uncommitted changes, a commit that origin
@@ -126,8 +128,22 @@ pack_lexers() {
 	archive "$stage" "reglex-$version-$target.tar.$suffix"
 }
 
+# write_site SOURCE: write the page into release/site, with the archives
+# there.
+write_site() {
+	local source="$1" root="$PWD" new="$PWD/release/site.part"
+	rm -rf -- "${new:?}"
+	(cd -- "$source" && go run -buildvcs=false ./site --time="$(git log -1 --format=%ct)" \
+		--fonts="$root/site/fonts" --archives="$root/release" "$tmp/reglex" "$new") >/dev/null ||
+		error 5 'the page does not build'
+	rm -rf -- release/site
+	mv -- "$new" release/site
+	echo release/site
+	(cd release && find site -type f) >>"$tmp/names"
+}
+
 main() {
-	local force=no version='' source='' flags='' trouble='' artifact='' cmd=''
+	local force=no all=no version='' source='' flags='' trouble='' artifact='' cmd=''
 	unset CDPATH
 	while [ $# -gt 0 ]; do
 		case $1 in
@@ -152,9 +168,9 @@ main() {
 		shift
 	done
 	for artifact in "$@"; do
-		case " $platforms c js " in
+		case " $platforms c js site " in
 		*" $artifact "*) ;;
-		*) usage_error "not one of $platforms c js: $artifact" ;;
+		*) usage_error "not one of $platforms c js site: $artifact" ;;
 		esac
 	done
 	for cmd in go git tar gzip xz sha256sum; do
@@ -190,12 +206,16 @@ main() {
 	esac
 	build '' "$source" "$flags" "$tmp/reglex"
 	"$tmp/reglex" -V >"$tmp/VERSION"
-	if [ $# -eq 0 ]; then
+	case " $* " in
+	'  ' | *' site '*) all=yes ;;
+	esac
+	if [ "$all" = yes ]; then
 		# shellcheck disable=SC2086 # the list is split into words
-		set -- $platforms c js
+		set -- $platforms c js site
 	fi
 	for artifact in "$@"; do
 		case $artifact in
+		site) write_site "$source" ;;
 		*/*) pack_command "$artifact" "$source" "$version" "$flags" ;;
 		*) pack_lexers "$artifact" "$version" ;;
 		esac

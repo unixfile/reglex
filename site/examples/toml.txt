@@ -1,0 +1,30 @@
+# The settings of a small server
+title = "Notes"
+debug = false
+
+[server]
+host = "127.0.0.1"
+port = 8080
+timeout = 2.5
+started = 2026-12-26T08:30:00+01:00
+
+[database]
+path = '/var/lib/notes/notes.db'
+pools = [ [1, 4], [2, 16] ]
+flags = 0xff_00
+
+[database.backup]
+every = "24h"
+keep = 7
+note = """
+Copies go to another machine,
+\tnever to the same disk."""
+
+# One table for each user
+[[users]]
+name = "ada"
+roles = ["admin", "editor"]
+
+[[users]]
+name = "grace"
+limits = { files = 1_000, megabytes = inf }

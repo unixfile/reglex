@@ -1,0 +1,25 @@
+-- The body of transfer(payer, payee, amount), which moves money or changes nothing
+DECLARE
+    left_over  accounts.balance%TYPE;
+    line       RECORD;
+BEGIN
+    IF amount <= 0 THEN
+        RAISE EXCEPTION 'the amount % is not above zero', amount
+            USING ERRCODE = 'check_violation';
+    END IF;
+
+    UPDATE accounts SET balance = balance - amount
+     WHERE id = payer
+    RETURNING balance INTO STRICT left_over;
+
+    UPDATE accounts SET balance = balance + amount WHERE id = payee;
+
+    FOR line IN SELECT id, balance FROM accounts WHERE id IN (payer, payee) LOOP
+        RAISE NOTICE 'account % has %', line.id, line.balance;
+    END LOOP;
+
+    RETURN left_over;
+EXCEPTION
+    WHEN no_data_found THEN
+        RETURN NULL;
+END;

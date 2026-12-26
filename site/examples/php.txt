@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Orders;
+
+use DateTimeImmutable;
+
+enum Status: string
+{
+    case Open = 'open';
+    case Paid = 'paid';
+}
+
+/** An order that knows its total. */
+final class Order
+{
+    private array $lines = [];
+
+    public function __construct(
+        public readonly int $id,
+        private Status $status = Status::Open,
+        public readonly DateTimeImmutable $placed = new DateTimeImmutable(),
+    ) {
+    }
+
+    public function add(string $item, float $price, int $count = 1): static
+    {
+        $this->lines[] = compact('item', 'price', 'count');
+        return $this;
+    }
+
+    public function total(): float
+    {
+        return array_sum(array_map(fn ($l) => $l['price'] * $l['count'], $this->lines));
+    }
+}
+
+$order = (new Order(7))->add('Tea', 2.5, 4)->add("Cake", 12);
+foreach (['Total' => $order->total(), 'Id' => $order->id] as $label => $value) {
+    echo "{$label}: $value\n"; # one on each line
+}

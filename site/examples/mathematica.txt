@@ -1,0 +1,21 @@
+(* The path of a ball that is thrown, and where it lands *)
+g = 9.81;
+height[t_, v_] := v t - g t^2 / 2
+
+landing[v_?Positive] := t /. Last[Solve[height[t, v] == 0, t]]
+
+Plot[height[t], {t, 0, landing[20]},
+  PlotStyle -> {Thick, Red},
+  AxesLabel -> {"s", "m"}]
+
+fib[0] = 0; fib[1] = 1;
+fib[n_Integer] := fib[n] = fib[n - 1] + fib[n - 2]
+
+Table[fib[n], {n, 1, 10}]
+Select[Range[100], PrimeQ] // Length
+StringJoin["The integral is ", ToString[Integrate[x^2 Sin[x], x]]]
+
+Module[{sum = 0},
+  Do[sum += 1.0 / k^2, {k, 1000}];
+  Sqrt[6 sum]
+]

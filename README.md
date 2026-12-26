@@ -134,6 +134,7 @@ To work on reglex:
 - [doc/speed.md](doc/speed.md): the log of speed work, with what was tried and dropped
 - [doc/update.md](doc/update.md): how to take reglex to a new chroma release
 - [doc/release.md](doc/release.md): how to pack reglex for a release
+- [doc/site.md](doc/site.md): the page with the demo and the downloads, and how to build it
 
 ## What it builds on
 

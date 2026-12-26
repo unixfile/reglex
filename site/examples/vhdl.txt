@@ -1,0 +1,35 @@
+-- A counter that wraps, with a test
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+
+entity counter is
+  generic (WIDTH : positive := 8);
+  port (
+    clk, reset : in  std_logic;
+    enable     : in  std_logic;
+    value      : out std_logic_vector(WIDTH - 1 downto 0)
+  );
+end entity counter;
+
+architecture rtl of counter is
+  signal count : unsigned(WIDTH - 1 downto 0) := (others => '0');
+begin
+  process (clk)
+  begin
+    if rising_edge(clk) then
+      if reset = '1' then
+        count <= (others => '0');
+      elsif enable = '1' then
+        count <= count + 1;
+      end if;
+    end if;
+  end process;
+
+  value <= std_logic_vector(count);
+
+  -- Only the simulator reads this
+  assert WIDTH <= 32
+    report "A counter of " & integer'image(WIDTH) & " bits is wide"
+    severity warning;
+end architecture rtl;

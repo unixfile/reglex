@@ -1,0 +1,22 @@
+-- The auctions that close soon, kept up to date as bids come in
+CREATE SOURCE auction_house
+  FROM LOAD GENERATOR AUCTION (TICK INTERVAL '1s')
+  FOR ALL TABLES;
+
+CREATE MATERIALIZED VIEW highest_bids AS
+SELECT DISTINCT ON (a.id)
+  a.id, a.item, b.amount, b.buyer
+FROM auctions AS a
+JOIN bids AS b ON b.auction_id = a.id
+WHERE b.bid_time < a.end_time
+ORDER BY a.id, b.amount DESC;
+
+CREATE INDEX by_buyer ON highest_bids (buyer);
+
+/* A row for each change, as it happens */
+COPY (
+  SUBSCRIBE (
+    SELECT item, amount FROM highest_bids
+    WHERE amount > 90 AND mz_now() <= end_time + INTERVAL '5 minutes'
+  )
+) TO STDOUT;

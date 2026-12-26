@@ -1,0 +1,27 @@
+# Reader
+
+A command that shows a text *without distraction*. It is **small**, and it
+needs no `config` file.
+
+## Install
+
+1. Download it from [the releases](https://example.org/releases)
+2. Put it in a directory of your `PATH`
+
+```go
+func main() {
+	fmt.Println("Hello") // coloured as Go
+}
+```
+
+> A column of 66 characters is the easiest to read.
+
+- [x] Serif fonts
+- [ ] Right to left text
+
+| Key | Does            |
+| --- | --------------- |
+| `j` | One line down   |
+| `/` | Look for a word |
+
+![A window](window.png "Reader at work")

@@ -1,0 +1,15 @@
+<section class="cart" *ngIf="items.length > 0; else empty">
+  <h2>{{ title | uppercase }}</h2>
+  <ul>
+    <li *ngFor="let item of items; trackBy: byId" [class.sale]="item.discount > 0">
+      <span>{{ item.name }}</span>
+      <input type="number" [(ngModel)]="item.count" min="1">
+      <button (click)="remove(item)">Remove</button>
+    </li>
+  </ul>
+  <p>Total: {{ total() | currency:'EUR' }}</p>
+</section>
+
+<ng-template #empty>
+  <p>Your cart is empty.</p>
+</ng-template>

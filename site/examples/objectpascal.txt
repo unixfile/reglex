@@ -1,0 +1,43 @@
+program Shapes;
+
+{$mode objfpc}{$H+}
+
+uses
+  SysUtils, Classes;
+
+type
+  TShape = class
+  public
+    function Area: Double; virtual; abstract;
+  end;
+
+  TCircle = class(TShape)
+  private
+    FRadius: Double;
+  public
+    constructor Create(ARadius: Double);
+    function Area: Double; override;
+    property Radius: Double read FRadius write FRadius;
+  end;
+
+constructor TCircle.Create(ARadius: Double);
+begin
+  inherited Create;
+  FRadius := ARadius;
+end;
+
+function TCircle.Area: Double;
+begin
+  Result := Pi * Sqr(FRadius);
+end;
+
+var
+  Shape: TShape;
+begin
+  Shape := TCircle.Create(1.5);
+  try
+    WriteLn(Format('The area is %.2f', [Shape.Area])); // two decimals
+  finally
+    Shape.Free;
+  end;
+end.

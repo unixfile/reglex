@@ -1,0 +1,22 @@
+# A site with files, and a proxy for its API
+server.modules = ( "mod_access", "mod_proxy", "mod_deflate" )
+server.document-root = "/srv/www"
+server.port          = 80
+server.username      = "www-data"
+
+index-file.names     = ( "index.html" )
+mimetype.assign      = (
+	".html" => "text/html",
+	".css"  => "text/css",
+	".js"   => "text/javascript"
+)
+
+$HTTP["host"] =~ "^(www\.)?example\.org$" {
+	server.document-root = "/srv/example"
+	$HTTP["url"] =~ "^/api/" {
+		proxy.server = ( "" => (( "host" => "127.0.0.1", "port" => 8080 )) )
+	}
+}
+
+# Nobody reads the backups
+url.access-deny = ( "~", ".bak" )

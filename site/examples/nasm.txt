@@ -1,0 +1,33 @@
+; Print a line and exit, on 64-bit Linux
+        global  _start
+
+SYS_WRITE equ 1
+SYS_EXIT  equ 60
+
+%macro syscall3 4
+        mov     rax, %1
+        mov     rdi, %2
+        mov     rsi, %3
+        mov     rdx, %4
+        syscall
+%endmacro
+
+        section .data
+message db      "Hello, world", 10
+length  equ     $ - message
+
+        section .bss
+buffer  resb    64
+
+        section .text
+_start:
+        mov     ecx, 3
+.again:
+        push    rcx
+        syscall3 SYS_WRITE, 1, message, length
+        pop     rcx
+        dec     ecx
+        jnz     .again
+        xor     edi, edi
+        mov     eax, SYS_EXIT
+        syscall

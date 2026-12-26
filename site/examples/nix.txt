@@ -1,0 +1,31 @@
+{ lib, stdenv, fetchFromGitHub, buildGoModule, withDocs ? true }:
+
+let
+  version = "1.4.0";
+  owner = "example";
+in
+buildGoModule rec {
+  pname = "reader";
+  inherit version;
+
+  src = fetchFromGitHub {
+    inherit owner;
+    repo = pname;
+    rev = "v${version}";
+    hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+  };
+
+  # The manual comes along unless it is switched off.
+  postInstall = lib.optionalString withDocs ''
+    install -Dm644 reader.1 $out/share/man/man1/reader.1
+    echo "installed ${pname}"
+  '';
+
+  doCheck = !stdenv.isDarwin;
+
+  meta = with lib; {
+    description = "Shows a text without distraction";
+    license = licenses.mit;
+    platforms = platforms.unix ++ [ "x86_64-freebsd" ];
+  };
+}

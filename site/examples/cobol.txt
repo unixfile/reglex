@@ -1,0 +1,24 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. PAYROLL.
+
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  EMPLOYEE.
+           05  EMP-NAME       PIC X(20) VALUE "GRACE HOPPER".
+           05  EMP-HOURS      PIC 9(3)  VALUE 38.
+           05  EMP-RATE       PIC 9(3)V99 VALUE 42.50.
+       01  GROSS-PAY          PIC 9(6)V99.
+       01  SHOWN-PAY          PIC $ZZZ,ZZ9.99.
+
+       PROCEDURE DIVISION.
+      * Hours over 40 are paid at one and a half
+       MAIN-PARAGRAPH.
+           IF EMP-HOURS > 40
+               COMPUTE GROSS-PAY = 40 * EMP-RATE
+                   + (EMP-HOURS - 40) * EMP-RATE * 1.5
+           ELSE
+               MULTIPLY EMP-HOURS BY EMP-RATE GIVING GROSS-PAY
+           END-IF.
+           MOVE GROSS-PAY TO SHOWN-PAY.
+           DISPLAY EMP-NAME " EARNED " SHOWN-PAY.
+           STOP RUN.

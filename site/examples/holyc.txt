@@ -1,0 +1,28 @@
+// Every statement at the top runs at once, like a shell's.
+#define STARS 64
+
+class Star {
+  I64 x, y;
+  F64 speed;
+};
+
+Star sky[STARS];
+
+U0 Scatter() {
+  I64 i;
+  for (i = 0; i < STARS; i++) {
+    sky[i].x = RandU16 % GR_WIDTH;
+    sky[i].y = RandU16 % GR_HEIGHT;
+    sky[i].speed = 0.5 + Rand * 2.0;
+  }
+}
+
+I64 Fastest(Star *s, I64 count = STARS) {
+  I64 i, best = 0;
+  for (i = 1; i < count; i++)
+    if (s[i].speed > s[best].speed) best = i;
+  return best;
+}
+
+Scatter;
+"The fastest star is %d\n", Fastest(sky);

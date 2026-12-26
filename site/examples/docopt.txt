@@ -1,0 +1,16 @@
+Take photos at an interval, and join them into a film.
+
+Usage:
+  timelapse shoot [--every=SECONDS] [--count=N] DIR
+  timelapse join [--fps=N] [--reverse] DIR FILE
+  timelapse (show | delete) NAME...
+  timelapse -h | --help
+  timelapse --version
+
+Options:
+  -e --every=SECONDS  Wait so long between photos [default: 10].
+  -n --count=N        Stop after N photos.
+  --fps=N             Frames in a second of film [default: 24].
+  -r --reverse        Join the last photo first.
+  -h --help           Show this screen.
+  --version           Show the version.

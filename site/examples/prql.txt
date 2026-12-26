@@ -1,0 +1,24 @@
+# The best customers of the year, with their share of all sales
+let big_orders = (
+  from orders
+  filter total > 100
+  filter placed >= @2026-01-01
+)
+
+from big_orders
+join side:left c=customers (==customer_id)
+derive {
+  net = total * 0.8,
+  name = f"{c.first_name} {c.last_name}",
+  country = c.country ?? "unknown"
+}
+group {name, country} (
+  aggregate {
+    orders = count this,
+    spent = sum net,
+    last = max placed
+  }
+)
+sort {-spent}
+take 1..20
+select {name, country, orders, spent}

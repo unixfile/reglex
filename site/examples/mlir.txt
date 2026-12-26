@@ -1,0 +1,24 @@
+// The sum of a buffer of floats
+module attributes {llvm.target_triple = "x86_64-linux-gnu"} {
+  func.func @sum(%buffer: memref<?xf32>) -> f32 {
+    %c0 = arith.constant 0 : index
+    %c1 = arith.constant 1 : index
+    %zero = arith.constant 0.0 : f32
+    %n = memref.dim %buffer, %c0 : memref<?xf32>
+
+    %total = scf.for %i = %c0 to %n step %c1
+        iter_args(%acc = %zero) -> (f32) {
+      %x = memref.load %buffer[%i] : memref<?xf32>
+      %next = arith.addf %acc, %x : f32
+      scf.yield %next : f32
+    }
+    return %total : f32
+  }
+
+  func.func @scale(%t: tensor<4x8xf32>) -> tensor<4x8xf32> {
+    %two = arith.constant dense<2.0> : tensor<4x8xf32>
+    %r = "tosa.mul"(%t, %two) {shift = 0 : i32}
+        : (tensor<4x8xf32>, tensor<4x8xf32>) -> tensor<4x8xf32>
+    return %r : tensor<4x8xf32>
+  }
+}

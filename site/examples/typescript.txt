@@ -1,0 +1,41 @@
+import { readFile } from "node:fs/promises";
+
+type Status = "open" | "paid" | "sent";
+
+interface Order {
+	readonly id: number;
+	customer: string;
+	total: number;
+	status: Status;
+	tags?: string[];
+}
+
+type ByStatus = Partial<Record<Status, Order[]>>;
+
+// Tells whether a value from outside is an order
+function isOrder(value: unknown): value is Order {
+	return typeof value === "object" && value !== null && "id" in value;
+}
+
+export class Orders<T extends Order = Order> {
+	private constructor(private readonly items: T[]) {}
+
+	static async read(path: string): Promise<Orders> {
+		const all: unknown[] = JSON.parse(await readFile(path, "utf8"));
+		return new Orders(all.filter(isOrder));
+	}
+
+	group(): ByStatus {
+		const out: ByStatus = {};
+		for (const o of this.items) (out[o.status] ??= []).push(o);
+		return out;
+	}
+
+	get total(): number {
+		return this.items.reduce((sum, { total }) => sum + total, 0);
+	}
+}
+
+const orders = await Orders.read(process.argv[2] ?? "orders.json");
+const { open = [], paid } = orders.group();
+console.log(`${open.length} open, ${paid?.length ?? 0} paid, ${orders.total.toFixed(2)} in all`);

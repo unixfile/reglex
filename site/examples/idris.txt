@@ -1,0 +1,27 @@
+module Main
+
+import Data.Vect
+
+%default total
+
+||| Add two lists of numbers, which the types say are equally long.
+add : Num a => Vect n a -> Vect n a -> Vect n a
+add [] [] = []
+add (x :: xs) (y :: ys) = x + y :: add xs ys
+
+data Shape = Circle Double
+           | Rectangle Double Double
+
+area : Shape -> Double
+area (Circle r) = pi * r * r
+area (Rectangle w h) = w * h
+
+-- A list is never as long as a longer one.
+notLonger : (n : Nat) -> Not (S n = Z)
+notLonger n prf = absurd prf
+
+main : IO ()
+main = do
+  printLn (add [1, 2, 3] [10, 20, 30])
+  let shapes = [Circle 1.0, Rectangle 2.0 3.5]
+  putStrLn $ "Total: " ++ show (sum (map area shapes))

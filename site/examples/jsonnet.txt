@@ -1,0 +1,25 @@
+// Two services that share most of their settings
+local port = 8080;
+
+local service(name, replicas=1) = {
+  kind: 'Service',
+  metadata: { name: name, labels: { app: name } },
+  spec: {
+    replicas: replicas,
+    ports: [{ containerPort: port }],
+    command: ['/bin/%s' % name, '--port=%d' % port],
+  },
+};
+
+local production = std.extVar('env') == 'production';
+
+{
+  'web.json': service('web', if production then 3 else 1),
+  'worker.json': service('worker') + {
+    spec+: { ports: [] },
+    // Hidden from the output
+    note:: 'needs no port',
+  },
+  names: std.sort([x for x in ['web', 'worker']]),
+  assert std.length(self.names) == 2 : 'a service is missing',
+}

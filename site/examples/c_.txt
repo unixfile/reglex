@@ -1,0 +1,25 @@
+using System.Net.Http.Json;
+
+namespace Weather;
+
+/// <summary>A forecast for one day.</summary>
+public record Forecast(DateOnly Date, double Celsius, string? Summary)
+{
+    public double Fahrenheit => 32 + Celsius * 9 / 5;
+}
+
+public sealed class Client(HttpClient http)
+{
+    public async Task<Forecast[]> GetAsync(string city, CancellationToken stop = default)
+    {
+        var days = await http.GetFromJsonAsync<Forecast[]>($"/forecast/{city}", stop);
+        return days?.Where(d => d.Celsius > -40).OrderBy(d => d.Date).ToArray() ?? [];
+    }
+
+    public static string Describe(Forecast f) => f.Celsius switch
+    {
+        < 0 => "freezing",
+        >= 0 and < 15 => "cool",
+        _ => f.Summary ?? "warm",
+    };
+}

@@ -1,0 +1,25 @@
+C     The greatest common divisor, in the columns of a punched card
+      PROGRAM GCDS
+      INTEGER A, B, IGCD
+      EXTERNAL IGCD
+      A = 1071
+      B = 462
+      WRITE (*,100) A, B, IGCD(A, B)
+  100 FORMAT ('GCD OF ', I5, ' AND ', I5, ' IS ',
+     +        I5)
+      STOP
+      END
+
+C     Euclid's algorithm
+      INTEGER FUNCTION IGCD(M, N)
+      INTEGER M, N, K, L, R
+      K = M
+      L = N
+   10 IF (L .EQ. 0) GOTO 20
+      R = MOD(K, L)
+      K = L
+      L = R
+      GOTO 10
+   20 IGCD = K
+      RETURN
+      END

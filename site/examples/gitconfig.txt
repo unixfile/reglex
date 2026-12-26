@@ -1,0 +1,25 @@
+[user]
+	name = Ada Lovelace
+	email = ada@example.org
+
+[core]
+	editor = vim
+	pager = delta
+	autocrlf = false
+
+[alias]
+	st = status --short
+	; The last ten commits on one line each
+	last = log --oneline -10
+	undo = "!git reset --soft HEAD~1"
+
+[pull]
+	rebase = true
+
+# Work goes to another host
+[remote "origin"]
+	url = git@github.com:example/engine.git
+	fetch = +refs/heads/*:refs/remotes/origin/*
+
+[includeIf "gitdir:~/work/"]
+	path = ~/.gitconfig-work

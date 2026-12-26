@@ -1,0 +1,20 @@
+# A site with TLS, and a proxy for its API
+<VirtualHost *:443>
+    ServerName example.org
+    ServerAlias www.example.org
+    DocumentRoot "/srv/www/example"
+
+    SSLEngine on
+    SSLCertificateFile /etc/ssl/certs/example.pem
+    SSLCertificateKeyFile /etc/ssl/private/example.key
+
+    <Directory "/srv/www/example">
+        Options -Indexes +FollowSymLinks
+        AllowOverride None
+        Require all granted
+    </Directory>
+
+    ProxyPass /api/ http://127.0.0.1:8080/
+    ErrorLog ${APACHE_LOG_DIR}/error.log
+    LogLevel warn
+</VirtualHost>

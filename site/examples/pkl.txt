@@ -1,0 +1,32 @@
+/// The settings of a small server
+module example.Server
+
+import "package://example.org/log@1.0.0#/Log.pkl"
+
+/// Where it listens
+class Listener {
+  host: String = "127.0.0.1"
+  port: UInt16(this > 1023)
+  tls: Boolean = false
+}
+
+typealias Level = "debug"|"info"|"error"
+
+level: Level = "info"
+timeout: Duration = 30.s
+limit: DataSize = 10.mb
+
+listeners: Listing<Listener> = new {
+  new { port = 8080 }
+  new { port = 8443; tls = true }
+}
+
+env: Mapping<String, String> = new {
+  ["LANG"] = "sv_SE.UTF-8"
+  when (level == "debug") {
+    ["TRACE"] = "1"
+  }
+}
+
+// One line for each listener
+summary = listeners.toList().map((l) -> "\(l.host):\(l.port)").join(", ")

@@ -1,0 +1,21 @@
+# The time of each lexer, from a file of two columns
+set terminal svg size 800,480 font "Georgia,14"
+set output 'speed.svg'
+
+set title "Cycles for each byte"
+set xlabel "Text (kB)"
+set ylabel "cycles/B"
+set logscale y 2
+set grid ytics lc rgb "#cccccc"
+set key top left
+
+f(x) = a * x + b
+fit f(x) 'c.dat' using 1:2 via a, b
+
+if (a > 0) print sprintf("slope %.3f", a)
+
+plot 'chroma.dat' using 1:2 with linespoints title "chroma", \
+     'go.dat' using 1:2 with linespoints title "Go", \
+     f(x) with lines dashtype 2 title "fit"
+
+unset output

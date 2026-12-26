@@ -1,0 +1,44 @@
+"""Count the words of files, and show those that come most often."""
+
+from __future__ import annotations
+
+import argparse
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+
+WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
+
+
+@dataclass
+class Report:
+    counts: Counter[str] = field(default_factory=Counter)
+
+    def read(self, path: Path) -> None:
+        with path.open(encoding="utf-8") as f:
+            for line in f:
+                self.counts.update(w.lower() for w in WORD.findall(line))
+
+    def top(self, n: int = 10) -> list[tuple[str, int]]:
+        return self.counts.most_common(n)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("files", nargs="+", type=Path)
+    args = parser.parse_args()
+
+    report = Report()
+    for path in args.files:
+        report.read(path)
+    # The widest word sets the column
+    top = report.top()
+    width = max((len(w) for w, _ in top), default=0)
+    for word, n in top:
+        print(f"{word:<{width}} {n:>6,}")
+    return 0 if top else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

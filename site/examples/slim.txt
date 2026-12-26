@@ -1,0 +1,25 @@
+doctype html
+html lang="en"
+  head
+    title = @title
+    meta name="viewport" content="width=device-width"
+    = stylesheet_link_tag "application", media: "all"
+  body.home
+    / A comment that is not sent
+    /! A comment that is
+    header#top
+      h1 = @title
+      a.button href=new_post_path title="Write" New post
+
+    - if @posts.any?
+      ul.posts
+        - @posts.each_with_index do |post, i|
+          li class=(i.even? ? "even" : "odd")
+            a href="/posts/#{post.id}" = post.title
+            p == post.html
+    - else
+      p
+        | Nothing is written yet,
+          but it will be.
+
+    footer Written in #{Time.now.year}

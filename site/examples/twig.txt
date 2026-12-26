@@ -1,0 +1,25 @@
+{% extends "base.html.twig" %}
+{% import "macros/forms.html.twig" as forms %}
+
+{% block title %}{{ page.title|title }} - {{ parent() }}{% endblock %}
+
+{% block body %}
+  {# Only editors see the form #}
+  {% if is_granted('ROLE_EDITOR') and posts is not empty %}
+    {{ forms.input('query', app.request.get('q')|default('')) }}
+  {% endif %}
+
+  {% set shown = 0 %}
+  {% for post in posts|filter(p => p.published)|slice(0, 10) %}
+    <article class="{{ cycle(['odd', 'even'], loop.index0) }}">
+      <h2><a href="{{ path('post', {slug: post.slug}) }}">{{ post.title }}</a></h2>
+      <time>{{ post.date|date("j F Y") }}</time>
+      {{ post.summary|raw }}
+    </article>
+    {% set shown = shown + 1 %}
+  {% else %}
+    <p>{{ 'posts.none'|trans }}</p>
+  {% endfor %}
+
+  <p>{{ shown }} of {{ posts|length }}</p>
+{% endblock %}

@@ -1,0 +1,21 @@
+-- Sales this year against the same days of last year
+Sales Growth =
+VAR CurrentSales = SUM ( Sales[Amount] )
+VAR LastYear =
+    CALCULATE (
+        SUM ( Sales[Amount] ),
+        SAMEPERIODLASTYEAR ( 'Date'[Date] )
+    )
+RETURN
+    IF (
+        NOT ISBLANK ( LastYear ),
+        DIVIDE ( CurrentSales - LastYear, LastYear, 0 )
+    )
+
+/* The ten best customers, for a table */
+Top Customers =
+TOPN (
+    10,
+    SUMMARIZE ( Sales, Customer[Name], "Total", SUM ( Sales[Amount] ) ),
+    [Total], DESC
+)

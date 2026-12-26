@@ -1,0 +1,40 @@
+// A grid of cards that knows how wide it is
+@use "sass:math";
+@use "tokens" as t;
+
+$gap: 1.5rem !default;
+$columns: (small: 1, medium: 2, large: 3);
+
+@function column-width($n, $gap: $gap) {
+	@return calc((100% - #{($n - 1) * $gap}) / #{$n});
+}
+
+@mixin on($size) {
+	@media (min-width: map-get(t.$widths, $size)) {
+		@content;
+	}
+}
+
+.cards {
+	display: grid;
+	gap: $gap;
+
+	@each $size, $n in $columns {
+		@include on($size) {
+			grid-template-columns: repeat($n, 1fr);
+		}
+	}
+
+	&__card {
+		padding: math.div($gap, 2);
+		border: 1px solid rgba(black, 0.15);
+
+		&:hover:not(.is-old) { transform: translateY(-2px); }
+		> img { width: 100%; }
+	}
+}
+
+/* Print has no columns */
+@media print {
+	.cards { @extend %plain; display: block !important; }
+}

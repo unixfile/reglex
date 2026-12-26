@@ -1,0 +1,33 @@
+; An installer for a small program
+!include "MUI2.nsh"
+!define VERSION "1.4.0"
+
+Name "Reader ${VERSION}"
+OutFile "reader-setup.exe"
+InstallDir "$PROGRAMFILES64\Reader"
+RequestExecutionLevel admin
+
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+
+Section "Reader" SecMain
+  SetOutPath $INSTDIR
+  File "reader.exe"
+  WriteUninstaller "$INSTDIR\uninstall.exe"
+  CreateShortcut "$SMPROGRAMS\Reader.lnk" "$INSTDIR\reader.exe"
+  WriteRegStr HKLM "Software\Reader" "Version" "${VERSION}"
+SectionEnd
+
+Function .onInit
+  ReadRegStr $0 HKLM "Software\Reader" "Version"
+  StrCmp $0 "" done
+    MessageBox MB_YESNO "Replace version $0?" IDYES done
+    Abort
+  done:
+FunctionEnd
+
+Section "Uninstall"
+  Delete "$INSTDIR\*.*"
+  RMDir "$INSTDIR"
+SectionEnd

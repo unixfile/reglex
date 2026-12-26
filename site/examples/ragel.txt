@@ -1,0 +1,29 @@
+# Reads whole numbers and words, and counts each
+machine count;
+alphtype char;
+
+action number { numbers++; }
+action word {
+	words++;
+	printf("%d words\n", words);
+}
+action wrong { fprintf(stderr, "a strange character\n"); fhold; }
+
+# A number may have a sign, and a word may hold digits.
+number = [+\-]? digit+;
+hex    = '0x' xdigit+;
+word   = alpha (alnum | '_')*;
+string = '"' (any - ["\\] | '\\' any)* '"';
+
+main := (
+	number %number
+	| hex
+	| word >word
+	| string
+	| space+
+	| "--" [^\n]* 0x0A
+)* $err(wrong);
+
+write data;
+write init;
+write exec;

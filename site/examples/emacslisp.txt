@@ -1,0 +1,27 @@
+;;; word-count.el --- Count the words of a region  -*- lexical-binding: t; -*-
+
+(defgroup word-count nil
+  "Counting words."
+  :group 'text)
+
+(defcustom word-count-format "%d words, %d characters"
+  "The message that `word-count-show' prints."
+  :type 'string)
+
+;;;###autoload
+(defun word-count-show (start end)
+  "Show how many words lie between START and END."
+  (interactive "r")
+  (let ((words 0))
+    (save-excursion
+      (goto-char start)
+      (while (re-search-forward "\\w+" end t)
+        (setq words (1+ words))))
+    (message word-count-format words (- end start))))
+
+(add-hook 'text-mode-hook
+          (lambda ()
+            (local-set-key (kbd "C-c w") #'word-count-show)))
+
+(provide 'word-count)
+;;; word-count.el ends here
