@@ -124,6 +124,20 @@ Each chunk notes a mark after each line start: its position, the tokens before i
 
 `Tokenise` gives a chunk's tokens without copying them. `ChunkMin` is 4 MiB by default, and 0 keeps chunks off; [speed.md](speed.md) says why.
 
+The speed is paid for in size, since each pattern becomes code. chroma keeps its rules as XML and runs them all through one regex engine, so a language adds little to a program. Here TOML adds 238 kB to a program that has JSON, and Python is some 3.5 MB larger than JSON. So take only the languages you need.
+
+These are programs that print the tokens of an argument, built on 2026-12-26 with Go 1.27.1 for Linux on amd64, with `CGO_ENABLED=0 go build -trimpath -ldflags='-s -w'`:
+
+| Program | Bytes |
+|---|---|
+| prints one letter, without a lexer | 1,216,672 |
+| reglex, JSON | 3,260,576 |
+| reglex, C | 4,554,912 |
+| reglex, Python | 6,713,504 |
+| chroma v3.1.1, all its languages | 6,275,232 |
+
+The first language brings the runtime and a part of chroma with it. To check a figure, write the lexer with `reglex go lexers NAME`, import it in place of JSON's in the program at the top of this page, and loop over `tokens` with `fmt.Println` in place of the formatter.
+
 `TestChunks` checks that 16 chunks give the whole text's tokens on every sample, and `TestChunksLarge` does the same with eight chunks of each bench file repeated four times. Two small lexers check a push of an unknown state and a switch between two states at one depth.
 
 ## The tag gen
