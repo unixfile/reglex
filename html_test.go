@@ -86,16 +86,24 @@ func TestHTML(t *testing.T) {
 // type, empty spans, spans that leave out text, line ends anywhere,
 // characters that HTML escapes and characters past ASCII.
 func TestHTMLSpans(t *testing.T) {
-	types := append(chroma.TokenTypeValues(), 1099, 3199, 9999, 12345, -31, -40)
+	// A class of any length, for a type too large for the writer's table.
+	const long = 12345
+	chroma.StandardTypes[long] = strings.Repeat("long&", 20)
+	defer delete(chroma.StandardTypes, long)
+	types := append(chroma.TokenTypeValues(), 1099, 3199, 9999, long, 12399, -31, -40)
 	r := rand.New(rand.NewPCG(1, 2))
-	alphabet := []string{"a", "b", " ", "\n", "\n", "\r", "\x00", "&", "<", ">", "'", "\"", "é", "名", "&amp;"}
+	alphabet := []string{"a", "b", " ", "\n", "\n", "\r", "\x00", "&", "<", ">", "'", "\"", "é", "名", "&amp;", "some text without any"}
 	for range 100_000 {
 		var b strings.Builder
 		var spans []rt.Span
 		few := []chroma.TokenType{types[r.IntN(len(types))], types[r.IntN(len(types))], types[r.IntN(len(types))]}
 		for range r.IntN(12) {
 			start := b.Len()
-			for range r.IntN(5) {
+			most := 5
+			if r.IntN(8) == 0 {
+				most = 40
+			}
+			for range r.IntN(most) {
 				b.WriteString(alphabet[r.IntN(len(alphabet))])
 			}
 			if r.IntN(10) > 0 {
@@ -105,7 +113,8 @@ func TestHTMLSpans(t *testing.T) {
 		src := b.String()
 		for _, f := range htmlForms {
 			want := chromaHTML(t, f.ref, spanTokens(src, spans))
-			if got := string(f.write(nil, src, spans)); got != want {
+			// A buffer with some room, which the HTML may outgrow anywhere.
+			if got := string(f.write(make([]byte, 0, r.IntN(1500)), src, spans)); got != want {
 				t.Fatalf("%s HTML of %v in %q:\n%s\nwant\n%s", f.name, spans, src, got, want)
 			}
 		}
