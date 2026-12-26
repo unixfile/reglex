@@ -4,9 +4,11 @@ Over 25 languages the generated Go takes a median 24 times fewer CPU cycles than
 
 Cycles lead here because they count all the work. Go's garbage collector runs on other cores, so its work hardly shows in the wall time. With it the generated Go takes 79.9 cycles a byte, and 26.0 without.
 
+Each round lexes about 1 MB of different files before any file comes back. A benchmark that repeats one small file lets the CPU learn its branches, and then shows speeds that a file read once does not reach. Docker has only 288 kB in the corpus, so its files come back sooner.
+
 `BenchmarkCorpus` times chroma, the generated Go and the C on at least 1 MB of different files per language, taken from the projects `testdata/corpus/SOURCES` lists. [speed.md](speed.md) holds the steps that made the lexers this fast.
 
-Most timings in that file come from `testdata/bench`, one file of 10 to 57 kB per language lexed thousands of times. The CPU's branch predictor learns such a file, so they show speeds a file read once does not reach. Here a round lexes hundreds of files before it comes back to the first.
+Most timings in that file come from `testdata/bench`, one file of 10 to 57 kB per language lexed thousands of times, so they are of the kind a file read once does not reach.
 
 The tables are for reglex 1ac7b67 against chroma v3.1.1 on 2026-12-26, as medians of four rounds on a Core Ultra 5 125H, pinned to its 8 performance threads, with Go 1.27.1 and gcc 14.2. They are made from the recorded run, [bench/results/bench.txt](../bench/results/bench.txt), and "Running it" below repeats it.
 
