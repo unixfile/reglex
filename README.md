@@ -50,7 +50,7 @@ reglex c out json
 cc -O2 -Iout main.c out/*.c
 ```
 
-The directory needs only a C11 compiler. [doc/c.md](doc/c.md) has a `main.c` and the build for WebAssembly.
+The directory needs only a C99 compiler. [doc/c.md](doc/c.md) has a `main.c` and the build for WebAssembly.
 
 ## A lexer in JavaScript
 

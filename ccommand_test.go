@@ -114,7 +114,7 @@ int main(void) {
 }
 `), 0o644)
 	bin := filepath.Join(t.TempDir(), "main")
-	args := []string{"-std=c11", "-w", "-I", out, main}
+	args := []string{"-std=c99", "-pedantic-errors", "-I", out, main}
 	for _, f := range want {
 		if strings.HasSuffix(f, ".c") {
 			args = append(args, filepath.Join(out, f))
@@ -247,7 +247,7 @@ int main(void) {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(t.TempDir(), "main")
-	if b, err := exec.Command(cc, append([]string{"-std=c11", "-w", "-I", out, main, "-o", bin}, src...)...).CombinedOutput(); err != nil {
+	if b, err := exec.Command(cc, append([]string{"-std=c99", "-w", "-I", out, main, "-o", bin}, src...)...).CombinedOutput(); err != nil {
 		t.Fatalf("cc: %v\n%s", err, b)
 	}
 	b, err := exec.Command(bin).CombinedOutput()

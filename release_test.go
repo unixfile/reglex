@@ -275,7 +275,7 @@ func TestReleaseLexers(t *testing.T) {
 			}
 			writeFile(t, filepath.Join(at, "main.c"), heredoc(t, "doc/c.md", "main.c"))
 			sources, _ := filepath.Glob(filepath.Join(out, "*.c"))
-			run(t, at, cc, append([]string{"-std=c11", "-Iout", "main.c"}, sources...)...)
+			run(t, at, cc, append([]string{"-std=c99", "-Iout", "main.c"}, sources...)...)
 			cmd := exec.Command("./a.out")
 			cmd.Dir, cmd.Stdin = at, strings.NewReader(`{"a": 1}`+"\n")
 			b, err := cmd.CombinedOutput()

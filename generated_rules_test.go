@@ -97,7 +97,7 @@ func TestCStack(t *testing.T) {
 			t.Fatal(err)
 		}
 		bin := filepath.Join(t.TempDir(), "stack")
-		args := append([]string{"-std=c11", "-O2", "-w", "-I", out, "testdata/c/stack.c", "-o", bin}, src...)
+		args := append([]string{"-std=c99", "-O2", "-w", "-I", out, "testdata/c/stack.c", "-o", bin}, src...)
 		if b, err := exec.Command(cc, append(args, "-lpthread")...).CombinedOutput(); err != nil {
 			t.Fatalf("cc: %v\n%.4000s", err, b)
 		}
@@ -191,7 +191,7 @@ int main(void) {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(t.TempDir(), "main")
-	if b, err := exec.Command(cc, append([]string{"-std=c11", "-w", "-I", out, main, "-o", bin}, files...)...).CombinedOutput(); err != nil {
+	if b, err := exec.Command(cc, append([]string{"-std=c99", "-w", "-I", out, main, "-o", bin}, files...)...).CombinedOutput(); err != nil {
 		t.Errorf("cc: %v\n%.2000s", err, b)
 		return ""
 	}

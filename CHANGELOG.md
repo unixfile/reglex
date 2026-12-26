@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The generated C needs only a C99 compiler, not C11. The code is unchanged
+
 ## v0.1.0
 
 The first release.

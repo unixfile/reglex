@@ -57,7 +57,7 @@ func TestWriteC(t *testing.T) {
 	var objs []string
 	each(sources, func(src string) {
 		obj := filepath.Join(dir, strings.TrimSuffix(src, ".c")+".o")
-		args := []string{"-std=c11", "-O2", "-fPIC", "-w"}
+		args := []string{"-std=c99", "-pedantic-errors", "-O2", "-fPIC"}
 		args = append(args, strings.Fields(os.Getenv("REGLEX_CFLAGS"))...)
 		args = append(args, "-c", filepath.Join(dir, src), "-o", obj)
 		out, err := exec.Command(cc, args...).CombinedOutput()

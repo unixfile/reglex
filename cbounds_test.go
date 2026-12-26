@@ -37,7 +37,7 @@ func TestCBounds(t *testing.T) {
 				t.Fatal(err)
 			}
 			bin := filepath.Join(t.TempDir(), "bounds")
-			args := append([]string{"-std=c11", "-w", "-I" + out, "testdata/c/bounds.c", "-o", bin}, flags...)
+			args := append([]string{"-std=c99", "-w", "-I" + out, "testdata/c/bounds.c", "-o", bin}, flags...)
 			if b, err := exec.Command(cc, append(args, src...)...).CombinedOutput(); err != nil {
 				if name == "sanitized" {
 					t.Skipf("cc does not build with sanitizers: %v", err)

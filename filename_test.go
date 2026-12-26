@@ -79,7 +79,7 @@ int main(void) {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(dir, "main")
-	args := []string{"-std=c11", "-Wall", "-Wextra", "-Werror", "-Wno-missing-field-initializers", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover", "-o", bin}
+	args := []string{"-std=c99", "-Wall", "-Wextra", "-Werror", "-Wno-missing-field-initializers", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover", "-o", bin}
 	for _, f := range []string{"main.c", "all.c", "rt.c", "tables.c"} {
 		args = append(args, filepath.Join(dir, f))
 	}

@@ -14,7 +14,7 @@ func TestSpanScan(t *testing.T) {
 		t.Skip("no cc")
 	}
 	bin := filepath.Join(t.TempDir(), "span")
-	out, err := exec.Command(cc, "-std=c11", "-O2", "-Icrt", "testdata/c/span.c", "-o", bin).CombinedOutput()
+	out, err := exec.Command(cc, "-std=c99", "-O2", "-Icrt", "testdata/c/span.c", "-o", bin).CombinedOutput()
 	if err != nil {
 		t.Fatalf("cc: %v\n%s", err, out)
 	}

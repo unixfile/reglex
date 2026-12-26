@@ -6,7 +6,7 @@
 
 ```sh
 reglex c --all OUT
-cc -std=c11 -O3 -c OUT/*.c
+cc -std=c99 -O3 -c OUT/*.c
 ```
 
 `reglex c` writes each lexer as `OUT/NAME.c`, where `NAME` is made a C name, eg `c_.c` for `c#`. Beside them it writes `tables.c`, the token types and Unicode tables the runtime takes from the Go and chroma that reglex was built with, and `all.c`, the list of the lexers written, with the names, aliases and patterns of file names that `rx_find_lexer` and `rx_match_filename` search. It copies the runtime, `reglex.h` and `rt.c`, so `OUT` builds with a C compiler and nothing of reglex. reglex does not compile: the compiler, its flags and the target, eg wasm, are the caller's. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
@@ -53,7 +53,7 @@ int main(void) {
 }
 EOF
 
-cc -std=c11 -O2 -Iout main.c out/*.c
+cc -std=c99 -O2 -Iout main.c out/*.c
 echo '{"a": 1}' | ./a.out
 ```
 
@@ -86,10 +86,10 @@ A number in the text that is no code point, eg -1, is safe. Memory that runs out
 For a program that ships, gcc's profile feedback takes 0.942. gcc builds the program once with counters, the program lexes typical files, and gcc builds it again with what it counted. With `main.c` a program that lexes the files it is given:
 
 ```
-gcc -std=c11 -O2 -fprofile-generate -IOUT -c main.c OUT/*.c
+gcc -std=c99 -O2 -fprofile-generate -IOUT -c main.c OUT/*.c
 gcc -fprofile-generate *.o -o train
 ./train FILES
-gcc -std=c11 -O2 -fprofile-use -IOUT -c main.c OUT/*.c
+gcc -std=c99 -O2 -fprofile-use -IOUT -c main.c OUT/*.c
 gcc *.o -o main
 ```
 
@@ -163,7 +163,7 @@ The 320 lexers are 9,361,351 lines of C and 146 MB of code and tables, on 2026-1
 
 ```sh
 reglex c --all --code-states=0 OUT
-clang -std=c11 -O1 -g1 -w -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined -IOUT crt/fuzz.c OUT/*.c -o fuzz
+clang -std=c99 -O1 -g1 -w -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined -IOUT crt/fuzz.c OUT/*.c -o fuzz
 mkdir corpus && ./fuzz -fork=8 -timeout=20 -max_len=4096 -max_total_time=1800 corpus
 ```
 
