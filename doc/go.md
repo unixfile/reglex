@@ -70,6 +70,20 @@ The spans of a text are overwritten by those of the next. To keep several texts 
 
 The lexers keep their working memory from one text for the next, also between goroutines, and the garbage collector frees it when it is not used. With one list used again, most texts then need no new memory.
 
+## HTML
+
+The package `rt/html` writes a text as highlighted HTML, straight from the spans, into a buffer that the program can use again:
+
+```go
+import "github.com/unixfile/reglex/rt/html"
+
+page = html.Append(page[:0], l, text)
+```
+
+The HTML is that of chroma's formatter with `WithClasses(true)`, byte for byte, with neighbouring tokens of one type merged: a `pre` with the class `chroma`, an element for each line and one for each token. The style sheets of [themes.md](themes.md) fit it. `AppendInline` leaves out the `pre` and the elements of the lines, as chroma does with `PreventSurroundingPre(true)`. `AppendSpans` and `AppendSpansInline` do the same for spans that the program already has.
+
+For colours in the elements themselves, line numbers or a whole page, give the tokens of `Tokenise` to chroma's formatter.
+
 ## More than one lexer
 
 Each lexer has a package of its own, since the generated files share names such as `_r0`. The lexers that one calls by a fixed name are written with it, and the program must import their packages too.
@@ -110,20 +124,6 @@ The word lists of such a rule become tries. A list may be followed by a loop or 
 
 ## Size and build time
 
-All 320 lexers are 12,942,091 lines of Go, 374 MB, on 2026-12-22. The test binary that holds them is 405 MB. A program holds little of that in memory, since the kernel reads in only the pages it touches; [speed.md](speed.md) has the figures. JSON alone is 5,533 lines.
-
-Writing them takes most of its time in building the automata. On a Core Ultra 5 125H reglex wrote all 320 in 38 s, before the automata followed whole matches.
-
-The code compresses well, since the code for each state repeats a few shapes. On 2026-12-20, at 280 MB, a tar of the source took 32 MB with `gzip -9` and 8.9 MB with `zstd -19`.
-
-## Large texts in chunks
-
-With `rt.ChunkMin` set, a text of at least that many bytes that is not nested is cut at line starts into one chunk per processor. The loop lexes the first 32 KiB line by line and counts the stacks it stands in at line starts. Then each chunk after the first is lexed on a goroutine of its own from the commonest of those stacks, with the first state below it to a depth of 16, while the loop lexes on through the first chunk.
-
-Each chunk notes a mark after each line start: its position, the tokens before it, the stack's depth, the least depth since the mark before and the 16 states on top. The loop reads only the state on top of its stack, so where it stands at a mark with the same states on top as the chunk, it would lex as the chunk did until the chunk pops below them. It takes the chunk's tokens up to that point, adds the states the chunk pushed to its own stack, and lexes on itself to the next mark, where it tries again.
-
-`Tokenise` gives a chunk's tokens without copying them. `ChunkMin` is 4 MiB by default, and 0 keeps chunks off; [speed.md](speed.md) says why.
-
 The speed is paid for in size, since each pattern becomes code. chroma keeps its rules as XML and runs them all through one regex engine, so a language adds little to a program. Here TOML adds 238 kB to a program that has JSON, and Python is some 3.5 MB larger than JSON. So take only the languages you need.
 
 These are programs that print the tokens of an argument, built on 2026-12-26 with Go 1.27.1 for Linux on amd64, with `CGO_ENABLED=0 go build -trimpath -ldflags='-s -w'`:
@@ -137,6 +137,20 @@ These are programs that print the tokens of an argument, built on 2026-12-26 wit
 | chroma v3.1.1, all its languages | 6,275,232 |
 
 The first language brings the runtime and a part of chroma with it. To check a figure, write the lexer with `reglex go lexers NAME`, import it in place of JSON's in the program at the top of this page, and loop over `tokens` with `fmt.Println` in place of the formatter.
+
+All 320 lexers are 12,942,091 lines of Go, 374 MB, on 2026-12-22. The test binary that holds them is 405 MB. A program holds little of that in memory, since the kernel reads in only the pages it touches; [speed.md](speed.md) has the figures. JSON alone is 5,533 lines.
+
+Writing them takes most of its time in building the automata. On a Core Ultra 5 125H reglex wrote all 320 in 38 s, before the automata followed whole matches.
+
+The code compresses well, since the code for each state repeats a few shapes. On 2026-12-20, at 280 MB, a tar of the source took 32 MB with `gzip -9` and 8.9 MB with `zstd -19`.
+
+## Large texts in chunks
+
+With `rt.ChunkMin` set, a text of at least that many bytes that is not nested is cut at line starts into one chunk per processor. The loop lexes the first 32 KiB line by line and counts the stacks it stands in at line starts. Then each chunk after the first is lexed on a goroutine of its own from the commonest of those stacks, with the first state below it to a depth of 16, while the loop lexes on through the first chunk.
+
+Each chunk notes a mark after each line start: its position, the tokens before it, the stack's depth, the least depth since the mark before and the 16 states on top. The loop reads only the state on top of its stack, so where it stands at a mark with the same states on top as the chunk, it would lex as the chunk did until the chunk pops below them. It takes the chunk's tokens up to that point, adds the states the chunk pushed to its own stack, and lexes on itself to the next mark, where it tries again.
+
+`Tokenise` gives a chunk's tokens without copying them. `ChunkMin` is 4 MiB by default, and 0 keeps chunks off; [speed.md](speed.md) says why.
 
 `TestChunks` checks that 16 chunks give the whole text's tokens on every sample, and `TestChunksLarge` does the same with eight chunks of each bench file repeated four times. Two small lexers check a push of an unknown state and a switch between two states at one depth.
 

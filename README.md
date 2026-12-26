@@ -39,7 +39,7 @@ reglex go lexers json
 
 The package registers a `chroma.Lexer` under chroma's name for the language, so chroma's styles and formatters take it.
 
-[doc/go.md](doc/go.md) has a program, lexers that call others, eg ERB, which needs HTML and Ruby, and a faster call that gives positions instead of strings.
+[doc/go.md](doc/go.md) has a program, lexers that call others, eg ERB, which needs HTML and Ruby, a faster call that gives positions instead of strings, and one that writes highlighted HTML.
 
 ## A lexer in C
 

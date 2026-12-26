@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `rt/html` in Go writes a text as highlighted HTML, the same as chroma's formatter gives with classes
 - `SpansAppend` in Go gives the spans in a list that the program uses again
 - The Go lexers use the working memory of one text again for the next, so many short texts leave the garbage collector little to do
 - Markdown lexes faster, and so do languages that call others for short texts, eg Makefile

@@ -8,8 +8,8 @@ import (
 )
 
 // TestPoolAllocs checks that a text lexed into a list used again needs no
-// new memory, once one before it has been lexed, and that Tokenise needs
-// little. The race detector makes sync.Pool drop some of what it is given.
+// new memory, once one before it has been lexed, nor does its HTML in a
+// buffer used again, and that Tokenise needs little. The race detector makes sync.Pool drop some of what it is given.
 func TestPoolAllocs(t *testing.T) {
 	const x = `<lexer><config><name>T</name></config><rules>
 <state name="root">
@@ -30,6 +30,13 @@ func TestPoolAllocs(t *testing.T) {
 	_, spans := mine.Spans(text)
 	if n := testing.AllocsPerRun(1000, func() { _, spans = mine.SpansAppend(spans[:0], text) }); n != 0 {
 		t.Errorf("SpansAppend allocates %v times for %d bytes", n, len(text))
+	}
+	var dst []byte
+	for _, f := range htmlForms {
+		dst = f.lex(dst[:0], mine, text)
+		if n := testing.AllocsPerRun(1000, func() { dst = f.lex(dst[:0], mine, text) }); n != 0 {
+			t.Errorf("the %s HTML allocates %v times for %d bytes", f.name, n, len(text))
+		}
 	}
 	res := testing.Benchmark(func(b *testing.B) {
 		for b.Loop() {
