@@ -2,8 +2,11 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"go/format"
+	"maps"
+	"math/bits"
 	"slices"
 	"strings"
 	"sync"
@@ -109,6 +112,7 @@ type generator struct {
 	out    bytes.Buffer
 	sets   map[string]string
 	spans  [][2]uint64 // the sets of ASCII bytes that scans take, eight to a table
+	pairs  []*pairs    // the pairs of bytes that runs go on over
 	defs   bytes.Buffer
 	funcs  bytes.Buffer
 }
@@ -204,6 +208,7 @@ func writeGo(l *lexer, pkg string) ([]byte, error) {
 			return nil, fmt.Errorf("%s: %w", ru.pattern, err)
 		}
 	}
+	g.writePairs(w)
 	g.writeSpans(w)
 	w.Write(g.defs.Bytes())
 	w.Write(g.funcs.Bytes())
@@ -419,6 +424,115 @@ func (g *generator) writeSpans(w *bytes.Buffer) {
 			fmt.Fprintf(w, "%d, ", x)
 		}
 		w.WriteString("\n}\n\n")
+	}
+}
+
+// pairs tells where a run of one-character matches goes on over a byte
+// that an earlier rule can start with, by the byte after it: the two have
+// a bit in common, the first in x and the second in y. The byte before
+// them must be in after.
+type pairs struct {
+	x, y  [128]uint8
+	after [2]uint64
+}
+
+// pairsOf gives the pairs over which a run of rule i, whose stay is st,
+// goes on in the state of d, or nil when none begins with a space.
+func pairsOf(d *rt.DFA, i int, st cStay) *pairs {
+	if !st.run || d.Flags == nil {
+		return nil
+	}
+	has := func(a [2]uint64, b int) bool { return a[b>>6]>>(b&63)&1 != 0 }
+	// The start state after most bytes of the run stands for them all.
+	count := map[uint16]int{}
+	start, most := uint16(0), 0
+	for b := range 128 {
+		if s := d.Start[d.ASCII[b]]; has(st.ascii, b) {
+			if count[s]++; count[s] > most {
+				start, most = s, count[s]
+			}
+		}
+	}
+	if d.Win[start] != -2 {
+		return nil
+	}
+	p := &pairs{}
+	for b := range 128 {
+		if d.Start[d.ASCII[b]] == start {
+			p.after[b>>6] |= 1 << (b & 63)
+		}
+	}
+	// ys has, for each set of second bytes, the first bytes it is for.
+	ys := map[[2]uint64][]int{}
+	for x := range 128 {
+		if has(st.ascii, x) {
+			continue
+		}
+		s := d.Step(int(start), d.ASCII[x])
+		if d.Win[s] != -2 {
+			continue
+		}
+		var y [2]uint64
+		for b := range 128 {
+			n := d.Step(s, d.ASCII[b])
+			if int(d.Win[n]) == i && d.Flags[n]&(rt.Accept|rt.Exact) != 0 {
+				y[b>>6] |= 1 << (b & 63)
+			}
+		}
+		if y != [2]uint64{} {
+			ys[y] = append(ys[y], x)
+		}
+	}
+	if len(ys) == 0 {
+		return nil
+	}
+	// Eight sets have a bit each; those of the most pairs go first.
+	sets := slices.SortedFunc(maps.Keys(ys), func(a, b [2]uint64) int {
+		n := func(y [2]uint64) int { return len(ys[y]) * (bits.OnesCount64(y[0]) + bits.OnesCount64(y[1])) }
+		return cmp.Or(n(b)-n(a), ys[a][0]-ys[b][0])
+	})
+	for k, y := range sets[:min(len(sets), 8)] {
+		for _, x := range ys[y] {
+			p.x[x] |= 1 << k
+		}
+		for b := range 128 {
+			if has(y, b) {
+				p.y[b] |= 1 << k
+			}
+		}
+	}
+	// Only spaces are so frequent that the look at a pair pays for itself.
+	if p.x[' '] == 0 {
+		return nil
+	}
+	return p
+}
+
+// pair gives the expression that is not 0 where p has the bytes at end.
+func (g *generator) pair(p *pairs) string {
+	k := slices.IndexFunc(g.pairs, func(q *pairs) bool { return q.x == p.x && q.y == p.y })
+	if k < 0 {
+		k = len(g.pairs)
+		g.pairs = append(g.pairs, p)
+	}
+	return fmt.Sprintf("%s_pairs%d[0][t[end]]&%s_pairs%d[1][t[end+1]]", g.prefix, k, g.prefix, k)
+}
+
+// writePairs writes the tables that pair was given.
+func (g *generator) writePairs(w *bytes.Buffer) {
+	for k, p := range g.pairs {
+		fmt.Fprintf(w, "var %s_pairs%d = [2][256]uint8{", g.prefix, k)
+		for _, t := range [][128]uint8{p.x, p.y} {
+			w.WriteString("{")
+			for c, v := range t {
+				if c%32 == 0 {
+					w.WriteString("\n\t")
+				}
+				fmt.Fprintf(w, "%d, ", v)
+			}
+			w.WriteString("\n}, ")
+		}
+		w.WriteString("}\n\n")
 	}
 }
 
@@ -1103,7 +1217,16 @@ func (g *generator) writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays 
 			}
 			fmt.Fprintf(b, "%s:\n", l)
 			if st.ascii != [2]uint64{} {
-				fmt.Fprintf(b, "for end < g.End && %s {\nend++\n}\n", g.span(st.ascii, "t[end]"))
+				scan := fmt.Sprintf("for end < g.End && %s {\nend++\n}\n", g.span(st.ascii, "t[end]"))
+				if p := pairsOf(d, i, st); p != nil {
+					fmt.Fprintf(b, "for {\n%sif end+1 >= g.End || %s == 0 {\nbreak\n}\n", scan, g.pair(p))
+					if p.after != ([2]uint64{^uint64(0), ^uint64(0)}) {
+						fmt.Fprintf(b, "if !(%s) {\nbreak\n}\n", g.span(p.after, "t[end-1]"))
+					}
+					b.WriteString("end++\n}\n")
+				} else {
+					b.WriteString(scan)
+				}
 			}
 			if st.token && st.run {
 				runs = true
