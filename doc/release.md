@@ -1,28 +1,56 @@
 # Release
 
-`release.sh` packs reglex for people without Go. The command holds chroma's lexers and themes, so writing C, JavaScript or CSS needs neither Go nor chroma. The Go that reglex writes still needs the `rt` package of this module.
+`release.sh` writes the files of a release: the command for people without Go, and every lexer as C and as JavaScript for people who want no command at all.
 
 ```sh
 ./release.sh
 ```
 
-It writes a tarball for Linux, macOS and Windows, each on amd64 and arm64, into `release/`, which git ignores. Name platforms to build only those, eg `./release.sh linux/arm64`. `./release.sh -h` has the options.
+It writes them into `release/`, which git ignores:
 
-## The tarball
+```
+reglex-VERSION-OS-ARCH.tar.gz  the command, for Linux, macOS and Windows on amd64 and arm64
+reglex-VERSION-c.tar.xz        all 320 lexers as C, with the runtime
+reglex-VERSION-js.tar.gz       all 320 lexers as JavaScript, with the runtime
+SHA256SUMS                     the sums of the files this run wrote
+```
+
+Name what to build to leave out the rest, eg `./release.sh linux/arm64 js`. `./release.sh -h` has the options. The C takes three minutes on eight threads, most of it for `xz`.
+
+No file may pass 25 MiB, the most that [Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/) serves, and the script fails on a larger one. The C is 260 MB unpacked, 24 MB with gzip and 6.7 MB with xz, so it alone is a `.tar.xz`.
+
+## In a container
+
+[ci/Dockerfile](../ci/Dockerfile) holds the tools, with the Go image pinned by its digest. So this needs podman and nothing else, and docker takes the same arguments:
+
+```sh
+podman build --target release --output release -f ci/Dockerfile .
+```
+
+Two builds of one commit give the same `SHA256SUMS`. `--build-arg FORCE=1` passes `--force` on.
+
+`.github/workflows/release.yml` runs this build on GitHub when started by hand, and keeps the files with the run for a week. It makes no release.
+
+## The archives
+
+The command's tarball holds:
 
 ```
 reglex/reglex         the command, reglex.exe for Windows
+reglex/VERSION        the commit it was built from, as reglex -V prints it
 reglex/LICENSE        reglex's license
 reglex/licenses/*     those of chroma, Pygments, regexp2 and Go
 ```
 
 The binary contains code of chroma, regexp2 and Go, and chroma's XML files, many of them converted from Pygments. Their licenses require their notices in copies. `regexp2-attrib` names what regexp2 took from others, eg from .NET.
 
-In the unpacked directory this writes HTML, the lexers it calls and one theme:
+Writing C, JavaScript or CSS needs neither Go nor chroma, since the command holds chroma's lexers and themes. The Go that reglex writes still needs the `rt` package of this module. In the unpacked directory this writes HTML, the lexers it calls and one theme:
 
 ```sh
 ./reglex c out html styles/github
 ```
+
+The archives of the lexers unpack to `reglex-c` and `reglex-js`. Each holds what `reglex c --all` or `reglex js --all` writes, with `LICENSE.reglex`, and `VERSION`. [c.md](c.md) and [js.md](js.md) have their use.
 
 ## Before a version
 
@@ -32,6 +60,6 @@ In the unpacked directory this writes HTML, the lexers it calls and one theme:
 
 A version is an annotated git tag in semver, eg `v0.1.0`. Its number covers reglex's commands, package `rt`, the interfaces of the C and the JavaScript and the form of the tokens. chroma's version is no part of it: a new chroma changes tokens, so it raises the minor version, and `reglex -V` prints it on the line `chroma=`.
 
-A release can be traced to its commit: `reglex -V` prints it. So the script refuses a tree with uncommitted changes and a commit that origin lacks. It builds from a fresh clone of the commit, which leaves out untracked files.
+A release can be traced to its commit: `VERSION` in each archive names it. So the script refuses a tree with uncommitted changes and a commit that origin lacks. It builds from a fresh clone of the commit, which leaves out untracked files.
 
-`--force` builds all the same and marks the result. The version ends in `-dirty` for uncommitted changes, and `reglex -V` prints `pushed=no` for a commit that origin lacks. A tagged commit is refused even then.
+`--force` builds all the same and marks the result. The version ends in `-dirty` for uncommitted changes, and `VERSION` and `reglex -V` say `pushed=no` for a commit that origin lacks. A tagged commit is refused even then.

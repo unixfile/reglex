@@ -115,8 +115,8 @@ func TestRelease(t *testing.T) {
 	}
 	version := strings.TrimSpace(run(t, dir, "git", "describe", "--tags", "--always", "--dirty"))
 	tarball := "release/reglex-" + version + "-" + runtime.GOOS + "-" + runtime.GOARCH + ".tar.gz"
-	if got := run(t, dir, "./release.sh", platform); got != tarball+"\n" {
-		t.Fatalf("release.sh wrote %q, want %q", got, tarball)
+	if got, want := run(t, dir, "./release.sh", platform), tarball+"\nrelease/SHA256SUMS\n"; got != want {
+		t.Fatalf("release.sh wrote %q, want %q", got, want)
 	}
 
 	at := t.TempDir()
@@ -145,13 +145,16 @@ func TestRelease(t *testing.T) {
 	for _, e := range top {
 		names = append(names, e.Name())
 	}
-	if want := []string{"LICENSE", "licenses", "reglex"}; !slices.Equal(names, want) {
+	if want := []string{"LICENSE", "VERSION", "licenses", "reglex"}; !slices.Equal(names, want) {
 		t.Errorf("the tarball holds %v, want %v", names, want)
 	}
 
-	rev := strings.TrimSpace(run(t, dir, "git", "rev-parse", "HEAD"))
-	if v := run(t, at, "./reglex", "-V"); !strings.Contains(v, "rev="+rev+"\n") || strings.Contains(v, "dirty") || strings.Contains(v, "pushed") {
-		t.Errorf("reglex -V of a pushed, clean commit prints\n%s", v)
+	v := run(t, at, "./reglex", "-V")
+	if want := releaseVersion(t, dir, version); v != want {
+		t.Errorf("reglex -V of a pushed, clean commit prints\n%s\nwant\n%s", v, want)
+	}
+	if b, err := os.ReadFile(filepath.Join(at, "VERSION")); err != nil || string(b) != v {
+		t.Errorf("VERSION, %v, is not what reglex -V prints:\n%s", err, b)
 	}
 	cmd := exec.Command("./reglex", "c", "out", "html", "styles/github")
 	cmd.Dir, cmd.Env = at, []string{"PATH="}
@@ -175,6 +178,164 @@ func TestRelease(t *testing.T) {
 	run(t, at, "tar", "-xzf", filepath.Join(dir, "release/reglex-"+version+"-"+runtime.GOOS+"-"+runtime.GOARCH+".tar.gz"))
 	if v := run(t, at, "reglex/reglex", "-V"); !strings.HasSuffix(v, "\npushed=no\n") {
 		t.Errorf("reglex -V of a commit origin lacks prints\n%s", v)
+	}
+}
+
+// releaseVersion is what VERSION and reglex -V say of the commit of dir, one
+// that origin has.
+func releaseVersion(t *testing.T, dir, version string) string {
+	t.Helper()
+	chroma := strings.TrimSpace(run(t, ".", "go", "list", "-m", "-f", "{{.Version}}", "github.com/alecthomas/chroma/v3"))
+	return "url=https://github.com/unixfile/reglex\nrev=" + strings.TrimSpace(run(t, dir, "git", "rev-parse", "HEAD")) +
+		"\nversion=" + version + "\nchroma=" + chroma + "\n"
+}
+
+// fewLexers leaves the repository in dir with JSON, HTML and those HTML
+// calls, so that all its lexers are written fast, in a commit that origin has.
+func fewLexers(t *testing.T, dir string) {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(dir, "chroma/lexers/*.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rm := []string{"rm", "--quiet", "--"}
+	for _, f := range files {
+		if !slices.Contains([]string{"css.xml", "html.xml", "javascript.xml", "json.xml"}, filepath.Base(f)) {
+			rm = append(rm, f)
+		}
+	}
+	run(t, dir, "git", rm...)
+	commitEmpty(t, dir)
+	run(t, dir, "git", "update-ref", "refs/remotes/origin/pushed", "HEAD")
+}
+
+// heredoc gives the text that the shell example of a doc writes to name.
+func heredoc(t *testing.T, doc, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, ok := strings.Cut(string(b), "cat >"+name+" <<'EOF'\n")
+	text, _, end := strings.Cut(rest, "\nEOF\n")
+	if !ok || !end {
+		t.Fatalf("%s writes no %s", doc, name)
+	}
+	return []byte(text + "\n")
+}
+
+// TestReleaseLexers unpacks the archives of the lexers as C and as
+// JavaScript and runs the docs' example with each.
+func TestReleaseLexers(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("release.sh needs GNU tar")
+	}
+	dir := releaseRepo(t)
+	fewLexers(t, dir)
+	version := strings.TrimSpace(run(t, dir, "git", "describe", "--tags", "--always", "--dirty"))
+	run(t, dir, "./release.sh", "js", "c")
+	run(t, filepath.Join(dir, "release"), "sha256sum", "--check", "--strict", "SHA256SUMS")
+	sums, err := os.ReadFile(filepath.Join(dir, "release/SHA256SUMS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(sums), "\n"); n != 2 {
+		t.Errorf("SHA256SUMS holds %d files, want 2:\n%s", n, sums)
+	}
+
+	// Another run writes the same bytes.
+	run(t, dir, "./release.sh", "c", "js")
+	if again, _ := os.ReadFile(filepath.Join(dir, "release/SHA256SUMS")); !bytes.Equal(again, sums) {
+		t.Errorf("a second run wrote other files:\n%s\nthan the first:\n%s", again, sums)
+	}
+
+	for _, target := range []string{"c", "js"} {
+		at := t.TempDir()
+		suffix := map[string]string{"c": "xz", "js": "gz"}[target]
+		run(t, at, "tar", "-xf", filepath.Join(dir, "release/reglex-"+version+"-"+target+".tar."+suffix))
+		// The examples have the lexers in out.
+		out := filepath.Join(at, "out")
+		if err := os.Rename(filepath.Join(at, "reglex-"+target), out); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := os.ReadFile(filepath.Join(out, "VERSION")); err != nil || string(b) != releaseVersion(t, dir, version) {
+			t.Errorf("%s: VERSION, %v, holds\n%s", target, err, b)
+		}
+		notice, err := os.ReadFile(filepath.Join(out, noticeFile))
+		if err != nil || !strings.Contains(string(notice), chromaLicense) || !strings.Contains(string(notice), pygmentsLicense) {
+			t.Errorf("%s: %s, %v, lacks a license", target, noticeFile, err)
+		}
+		var got string
+		switch target {
+		case "c":
+			cc, err := exec.LookPath("cc")
+			if err != nil {
+				t.Log("no C compiler, so the C is not run")
+				continue
+			}
+			writeFile(t, filepath.Join(at, "main.c"), heredoc(t, "doc/c.md", "main.c"))
+			sources, _ := filepath.Glob(filepath.Join(out, "*.c"))
+			run(t, at, cc, append([]string{"-std=c11", "-Iout", "main.c"}, sources...)...)
+			cmd := exec.Command("./a.out")
+			cmd.Dir, cmd.Stdin = at, strings.NewReader(`{"a": 1}`+"\n")
+			b, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("the example in C: %v\n%s", err, b)
+			}
+			got = string(b)
+		case "js":
+			node, err := exec.LookPath("node")
+			if err != nil {
+				t.Log("no node, so the JavaScript is not run")
+				continue
+			}
+			writeFile(t, filepath.Join(at, "main.mjs"), heredoc(t, "README.md", "main.mjs"))
+			got = run(t, at, node, "main.mjs")
+		}
+		if !strings.Contains(got, `"a"`) || !strings.Contains(got, "1") {
+			t.Errorf("%s: the example prints\n%s", target, got)
+		}
+	}
+}
+
+func writeFile(t *testing.T, name string, b []byte) {
+	t.Helper()
+	if err := os.WriteFile(name, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestReleaseTooLarge checks that release.sh keeps no file that is too large
+// to serve.
+func TestReleaseTooLarge(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("release.sh needs GNU tar")
+	}
+	dir := releaseRepo(t)
+	fewLexers(t, dir)
+	name := filepath.Join(dir, "release.sh")
+	b, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	small := strings.Replace(string(b), "\nmax_bytes=26214400\n", "\nmax_bytes=1000\n", 1)
+	if small == string(b) {
+		t.Fatal("release.sh does not set max_bytes")
+	}
+	writeFile(t, name, []byte(small))
+	run(t, dir, "git", "add", "release.sh")
+	commitEmpty(t, dir)
+	run(t, dir, "git", "update-ref", "refs/remotes/origin/pushed", "HEAD")
+
+	cmd := exec.Command("./release.sh", "js")
+	cmd.Dir = dir
+	msg, err := cmd.CombinedOutput()
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) || ee.ExitCode() != 27 || !strings.Contains(string(msg), "over the 1000") {
+		t.Errorf("release.sh js: %v, want E27\n%s", err, msg)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "release/*")); len(left) > 0 {
+		t.Errorf("release.sh left %v", left)
 	}
 }
 

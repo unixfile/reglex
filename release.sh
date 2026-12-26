@@ -1,5 +1,6 @@
 #!/bin/sh
-# release.sh: pack reglex into a tarball per platform.
+# release.sh: pack reglex into a tarball per platform, and every lexer as C
+# and as JavaScript.
 # doc/release.md describes it.
 set -eu
 
@@ -7,25 +8,35 @@ url=https://github.com/unixfile/reglex
 chroma=github.com/alecthomas/chroma/v3
 regexp2=github.com/dlclark/regexp2/v2
 platforms='linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64'
+# Cloudflare Pages serves no file over 25 MiB.
+max_bytes=26214400
 tmp=
 
 usage() {
 	cat <<'USAGE'
 Usage:
-  release.sh [-f | --force] [PLATFORM...]
+  release.sh [-f | --force] [ARTIFACT...]
   release.sh -h | --help
   release.sh -V | --version
 
-Writes release/reglex-VERSION-OS-ARCH.tar.gz for each PLATFORM, eg
-linux/amd64, by default Linux, macOS and Windows, each on amd64 and arm64.
-A tarball holds reglex and the licenses of reglex, chroma, Pygments, regexp2
-and Go. It refuses a tree with uncommitted changes and a commit that origin
-lacks.
+Writes each ARTIFACT into release/, by default all, and SHA256SUMS, the sums
+of the files it wrote. An ARTIFACT is:
+
+  OS/ARCH  reglex-VERSION-OS-ARCH.tar.gz: the command for a platform, one of
+           linux, darwin and windows on amd64 and arm64, with the licenses
+           of reglex, chroma, Pygments, regexp2 and Go
+  c        reglex-VERSION-c.tar.xz: every lexer as C, with the runtime
+  js       reglex-VERSION-js.tar.gz: every lexer as JavaScript, with the
+           runtime
+
+Each archive holds a file VERSION, which names the commit it was built from.
+release.sh refuses a tree with uncommitted changes, a commit that origin
+lacks and a file over 25 MiB.
 
 Options:
   -f --force    Build all the same, and mark the version -dirty or add
-                the line pushed=no to what reglex -V prints. A tagged
-                commit is refused still.
+                the line pushed=no to VERSION and to what reglex -V
+                prints. A tagged commit is refused still.
   -h --help     Show this screen.
   -V --version  Show the commit of reglex this script belongs to.
 USAGE
@@ -52,37 +63,71 @@ cleanup() {
 	[ -z "$tmp" ] || rm -rf -- "${tmp:?}"
 }
 
-# pack PLATFORM SOURCE VERSION FLAGS: build SOURCE for PLATFORM with the
-# linker's FLAGS and write its tarball.
-pack() {
+# build PLATFORM SOURCE FLAGS OUT: build the command from SOURCE for PLATFORM,
+# or for this machine if it is empty, with the linker's FLAGS as OUT.
+build() {
+	(cd -- "$2" && CGO_ENABLED=0 GOOS=${1%/*} GOARCH=${1#*/} \
+		go build -trimpath -buildvcs=true -ldflags="$3" -o "$4" .) ||
+		error 5 "reglex does not build${1:+ for $1}"
+}
+
+# archive STAGE NAME: write the directory STAGE as release/NAME, a .tar.gz or
+# a .tar.xz, whose bytes depend on the files and the commit alone.
+archive() {
+	local stage="$1" name="$2" part="release/$2.part" size=0
+	tar --sort=name --mtime="@$(git log -1 --format=%ct)" --owner=0 --group=0 --numeric-owner \
+		--mode='u=rwX,go=rX' -C "${stage%/*}" -cf "$part.tar" "${stage##*/}"
+	case $name in
+	*.gz) gzip -9n <"$part.tar" >"$part" ;;
+	*.xz) xz -9e -T1 <"$part.tar" >"$part" ;;
+	esac
+	rm -- "$part.tar"
+	size=$(wc -c <"$part")
+	if [ "$size" -gt "$max_bytes" ]; then
+		rm -- "$part"
+		error 27 "release/$name has $size bytes, over the $max_bytes that Cloudflare Pages takes"
+	fi
+	mv -- "$part" "release/$name"
+	printf 'release/%s\n' "$name"
+	printf '%s\n' "$name" >>"$tmp/names"
+}
+
+# pack_command PLATFORM SOURCE VERSION FLAGS: build the command for PLATFORM
+# and write its tarball.
+pack_command() {
 	local platform="$1" source="$2" version="$3" flags="$4"
-	local os="${1%/*}" arch="${1#*/}" exe='' module='' regex='' goroot='' stage='' name=''
-	name=reglex-$version-$os-$arch.tar
-	stage=$tmp/$os-$arch
+	local os="${1%/*}" name='' exe='' module='' regex='' goroot='' stage=''
+	name=$os-${platform#*/}
+	stage=$tmp/$name/reglex
 	[ "$os" != windows ] || exe=.exe
-	mkdir -p -- "$stage/reglex/licenses"
-	(cd -- "$source" && CGO_ENABLED=0 GOOS=$os GOARCH=$arch \
-		go build -trimpath -buildvcs=true -ldflags="$flags" -o "$stage/reglex/reglex$exe" .) ||
-		error 5 "reglex does not build for $platform"
+	mkdir -p -- "$stage/licenses"
+	build "$platform" "$source" "$flags" "$stage/reglex$exe"
 	module=$(cd -- "$source" && go list -m -f '{{.Dir}}' "$chroma")
 	regex=$(cd -- "$source" && go list -m -f '{{.Dir}}' "$regexp2")
 	goroot=$(cd -- "$source" && go env GOROOT)
-	cp -- "$source/LICENSE" "$stage/reglex/"
-	cp -- "$module/COPYING" "$stage/reglex/licenses/chroma"
-	cp -- "$source/licenses/pygments" "$stage/reglex/licenses/pygments"
-	cp -- "$regex/LICENSE" "$stage/reglex/licenses/regexp2"
-	cp -- "$regex/ATTRIB" "$stage/reglex/licenses/regexp2-attrib"
-	cp -- "$goroot/LICENSE" "$stage/reglex/licenses/go"
-	tar --sort=name --mtime="@$(git log -1 --format=%ct)" --owner=0 --group=0 --numeric-owner \
-		--mode='u=rwX,go=rX' -C "$stage" -cf "release/$name.part" reglex
-	gzip -9n <"release/$name.part" >"release/$name.gz.part"
-	rm -- "release/$name.part"
-	mv -- "release/$name.gz.part" "release/$name.gz"
-	printf 'release/%s.gz\n' "$name"
+	cp -- "$tmp/VERSION" "$source/LICENSE" "$stage/"
+	cp -- "$module/COPYING" "$stage/licenses/chroma"
+	cp -- "$source/licenses/pygments" "$stage/licenses/pygments"
+	cp -- "$regex/LICENSE" "$stage/licenses/regexp2"
+	cp -- "$regex/ATTRIB" "$stage/licenses/regexp2-attrib"
+	cp -- "$goroot/LICENSE" "$stage/licenses/go"
+	archive "$stage" "reglex-$version-$name.tar.gz"
+}
+
+# pack_lexers TARGET VERSION: write every lexer as TARGET, c or js, and their
+# archive.
+pack_lexers() {
+	local target="$1" version="$2" stage="$tmp/reglex-$1" suffix=gz
+	# gzip leaves the C within a tenth of max_bytes.
+	[ "$target" != c ] || suffix=xz
+	"$tmp/reglex" "$target" --all "$stage" ||
+		error 5 "reglex does not write the lexers as $target"
+	cp -- "$tmp/VERSION" "$stage/"
+	archive "$stage" "reglex-$version-$target.tar.$suffix"
 }
 
 main() {
-	local force=no version='' source='' flags='' trouble='' platform='' cmd=''
+	local force=no version='' source='' flags='' trouble='' artifact='' cmd=''
 	unset CDPATH
 	while [ $# -gt 0 ]; do
 		case $1 in
@@ -106,24 +151,25 @@ main() {
 		esac
 		shift
 	done
-	for platform in "$@"; do
-		case " $platforms " in
-		*" $platform "*) ;;
-		*) usage_error "not one of $platforms: $platform" ;;
+	for artifact in "$@"; do
+		case " $platforms c js " in
+		*" $artifact "*) ;;
+		*) usage_error "not one of $platforms c js: $artifact" ;;
 		esac
 	done
-	for cmd in go git tar gzip; do
+	for cmd in go git tar gzip xz sha256sum; do
 		command -v "$cmd" >/dev/null || error 2 "$cmd: not found"
 	done
 	cd -- "$(dirname -- "$0")"
 
 	version=$(git describe --tags --always --dirty)
+	flags="-X main.described=$version"
 	case $version in
 	*-dirty) trouble='the tree has uncommitted changes' ;;
 	esac
 	if [ -z "$(git branch -r --contains HEAD --list 'origin/*')" ]; then
 		trouble="${trouble:+$trouble and }origin lacks the commit"
-		flags='-X main.pushed=no'
+		flags="$flags -X main.pushed=no"
 	fi
 	if [ -n "$trouble" ]; then
 		[ "$force" = yes ] || error 1 "$trouble; --force builds all the same"
@@ -142,13 +188,22 @@ main() {
 	*-dirty) source=$PWD ;;
 	*) git clone --quiet --shared . "$source" ;;
 	esac
+	build '' "$source" "$flags" "$tmp/reglex"
+	"$tmp/reglex" -V >"$tmp/VERSION"
 	if [ $# -eq 0 ]; then
 		# shellcheck disable=SC2086 # the list is split into words
-		set -- $platforms
+		set -- $platforms c js
 	fi
-	for platform in "$@"; do
-		pack "$platform" "$source" "$version" "$flags"
+	for artifact in "$@"; do
+		case $artifact in
+		*/*) pack_command "$artifact" "$source" "$version" "$flags" ;;
+		*) pack_lexers "$artifact" "$version" ;;
+		esac
 	done
+	# shellcheck disable=SC2046 # a name has no blanks
+	(cd release && sha256sum -- $(LC_ALL=C sort -u "$tmp/names") >SHA256SUMS.part &&
+		mv -- SHA256SUMS.part SHA256SUMS)
+	echo release/SHA256SUMS
 }
 
 main "$@"

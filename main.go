@@ -157,6 +157,10 @@ func parseCodeStates(v string) (int, error) {
 // lacks; release.sh sets it.
 var pushed string
 
+// described is the version of a release, from git describe; release.sh sets
+// it. Without it the version is the one that go build derives.
+var described string
+
 // chromaPath is chroma's module without its major version.
 const chromaPath = "github.com/alecthomas/chroma/"
 
@@ -181,6 +185,9 @@ func versionText() string {
 				chroma = d.Version
 			}
 		}
+	}
+	if described != "" {
+		version = described
 	}
 	text := "url=" + url + "\nrev=" + rev + "\nversion=" + version + "\nchroma=" + chroma + "\n"
 	if pushed != "" {

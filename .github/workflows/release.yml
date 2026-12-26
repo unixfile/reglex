@@ -1,0 +1,40 @@
+# Builds the files of a release in the image of ci/Dockerfile, when started by
+# hand, and keeps them with the run. It publishes nothing. act runs this file
+# locally: act workflow_dispatch -W .github/workflows/release.yml
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build a commit that origin lacks, marked pushed=no
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      # release.sh takes the version from the tags and looks for the commit
+      # among origin's branches.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Build
+        run: >
+          docker build --progress=plain --target release --output release
+          ${{ inputs.force && '--build-arg FORCE=1' || '' }} -f ci/Dockerfile .
+        env:
+          DOCKER_BUILDKIT: 1
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !env.ACT }}
+        with:
+          name: release
+          path: release/
+          retention-days: 7

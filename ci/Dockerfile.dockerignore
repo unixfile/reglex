@@ -1,9 +1,12 @@
 /clexers
 /csi
+/demo/out
 /dump
 /fix*
 /jslexers
 /lexers
+/out
 /reglex
+/release
 /update
 /.claude
