@@ -327,7 +327,7 @@ const firstCap = 256
 // looks back, before it takes a character.
 func first(p *prog, pc int) *runeSet {
 	out := &runeSet{}
-	seen := map[int]bool{}
+	seen, after := map[int]bool{}, map[int]int{}
 	var walk func(pc int) bool
 	walk = func(pc int) bool {
 		if seen[pc] {
@@ -354,8 +354,16 @@ func first(p *prog, pc int) *runeSet {
 			return walk(pc+1) && walk(in.y)
 		case opLook:
 			return walk(in.y)
+		case opCut:
+			// The cut's code ends in its match, from where the rule goes on.
+			after[in.y-1] = in.y
+			return walk(in.x)
+		case opMatch:
+			if y, ok := after[pc]; ok {
+				return walk(y)
+			}
 		}
-		// match, cut and same may take nothing or several characters.
+		// The rule's match and same may take nothing or several characters.
 		return false
 	}
 	if !walk(pc) {
