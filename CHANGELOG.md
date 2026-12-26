@@ -8,6 +8,7 @@
 - Markdown lexes faster in Go, and so do languages that call others for short texts, eg Makefile and Docker
 - `release.sh` writes the JavaScript lexers as an npm package too, with types for TypeScript
 - The generated Go scans runs of characters with a table of bytes, which is faster
+- The cursor stays on the text when the code box of the homepage scrolls
 - The generated C needs only a C99 compiler, not C11. The code is unchanged
 
 ## v0.1.0

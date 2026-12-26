@@ -68,7 +68,7 @@ button { cursor: pointer; }
 figure { margin: 1.4em 0 0; }
 /* The text is typed into a textarea without colour, over the same text in
    a pre, whose highlights show. */
-#plate { display: grid; height: min(36em, 72dvh); padding: 0; resize: vertical; align-content: start; border: 1px solid var(--ink); }
+#plate { display: grid; height: min(36em, 72dvh); padding: 0; resize: vertical; align-content: start; grid-template-rows: max-content; border: 1px solid var(--ink); }
 #plate > * { grid-area: 1 / 1; margin: 0; padding: 0.6em 1em; border: 0; font: inherit; font-family: var(--mono); font-variant-ligatures: none; letter-spacing: 0; white-space: pre; min-height: calc(min(36em, 72dvh) - 2px); }
 textarea { resize: none; overflow: hidden; outline: 0; background: none; color: transparent; caret-color: var(--on); }
 textarea::placeholder { color: var(--on); opacity: 0.6; }

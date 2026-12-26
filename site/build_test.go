@@ -266,6 +266,7 @@ try {
 		const [js, c] = [...$("take").querySelectorAll("a")].map((a) => a.getAttribute("href"));
 		if (js !== "dl/" + file + "-js.tar.gz" || c !== "dl/" + file + "-c.tar.gz") wrong.push(file + ": its archives are " + js + " and " + c);
 		if (w.location.hash !== "#lang=" + file) wrong.push(file + ": the address is " + w.location.hash);
+		if ($("text").scrollHeight > $("text").clientHeight) wrong.push(file + ": the cursor can scroll away from the coloured text");
 		if (w.CSS.highlights.size === 0 && file !== "plaintext") wrong.push(file + " has no colour");
 		shown++;
 	}
