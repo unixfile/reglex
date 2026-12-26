@@ -349,7 +349,7 @@ func TestFigures(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := index(t)
-	for _, s := range []string{" " + p.CTimes + " times fewer CPU cycles", " " + p.GoTimes + " times fewer in Go", "over " + p.Over + " common"} {
+	for _, s := range []string{"In Go it takes " + p.GoTimes + " times", "In C it takes " + p.CTimes + " times fewer, without the decoding of UTF-8", "over " + p.Over + " common"} {
 		if !strings.Contains(text, s) {
 			t.Errorf("the page lacks %q", s)
 		}

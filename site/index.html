@@ -21,7 +21,7 @@
 <h1>reglex</h1>
 <p>reglex generates lexers for syntax highlighting, as Go, C or JavaScript, from the rules of <a href="#credits">chroma and Pygments</a>.</p>
 <ul>
-	<li>In C it takes {{.CTimes}} times fewer CPU cycles than chroma, and {{.GoTimes}} times fewer in Go, as medians over {{.Over}} common languages. <a href="{{.URL}}/blob/master/doc/bench.md">How it was measured</a>.</li>
+	<li>In Go it takes {{.GoTimes}} times fewer CPU cycles than chroma. In C it takes {{.CTimes}} times fewer, without the decoding of UTF-8. Both are medians over {{.Over}} common languages. <a href="{{.URL}}/blob/master/doc/bench.md">How it was measured</a>.</li>
 	<li>It has <a href="languages.html">{{.Languages}} languages and file formats</a>, and each can be had alone.</li>
 	<li>The tokens are chroma’s, so its themes and formatters fit. <a href="{{.URL}}/blob/master/doc/departures.md">The few departures</a> are listed.</li>
 	<li>No regex engine runs. Every pattern is worked out when the lexer is generated.</li>
@@ -66,6 +66,7 @@
 	<noscript><p>The demo needs JavaScript. Everything below works without it.</p></noscript>
 </figure>
 <p>The {{len .Themes}} themes are chroma’s own. <a href="dl/{{.AllThemes.File}}" download>{{.AllThemes.File}}</a> has them all as style sheets, and any made for chroma or Pygments fits too.</p>
+<p>No compiler has read the examples of some rare languages. <a href="{{.URL}}/issues">Corrections are welcome</a>.</p>
 
 <section id="start">
 	<h2>Get started</h2>

@@ -1,0 +1,10 @@
+# Changelog
+
+## v0.1.0
+
+The first release.
+
+- reglex writes lexers as Go, C and JavaScript from the 320 XML files of chroma v3.1.1, and chroma's 80 themes as CSS
+- The tokens are chroma's, apart from [the departures](doc/departures.md)
+- Each generated file names the versions of reglex and chroma it was made with
+- The release has the command for Linux, macOS and Windows, and every lexer as C and as JavaScript

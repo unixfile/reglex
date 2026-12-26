@@ -10,11 +10,20 @@ The tokens are chroma's, except that empty ones are left out and a run of one-ch
 
 ## Install
 
+[The latest release](https://github.com/unixfile/reglex/releases/latest) has the command for Linux, macOS and Windows on amd64 and arm64. It needs nothing else and holds chroma's lexers and themes. Unpack it and put `reglex` in a directory of your `PATH`, eg on Linux:
+
+```sh
+tar xzf reglex-*-linux-amd64.tar.gz
+install -D reglex/reglex ~/.local/bin/reglex
+```
+
+With [Go](https://go.dev/dl/) 1.26 or later, this builds it into `~/go/bin`:
+
 ```sh
 go install github.com/unixfile/reglex@latest
 ```
 
-This needs [Go](https://go.dev/dl/) 1.26 or later and puts the command, which holds chroma's lexers and themes, in `~/go/bin`.
+The release also has every lexer ready-made, as C and as JavaScript.
 
 The examples below are for a shell. A command names what to write, eg `go`, then a directory and then the lexers. [chroma/lexers](chroma/lexers) has their names, and `--all` writes all 320.
 
