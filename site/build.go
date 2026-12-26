@@ -285,7 +285,7 @@ func build(o options) error {
 	if err := fetchFonts(o.fonts, filepath.Join(o.out, "fonts")); err != nil {
 		return err
 	}
-	for _, name := range []string{"style.css", "page.js", "icon.svg"} {
+	for _, name := range []string{"style.css", "page.js", "languages.js", "icon.svg"} {
 		if err := copyFile(filepath.Join("site", name), filepath.Join(o.out, name)); err != nil {
 			return err
 		}
@@ -296,8 +296,10 @@ func build(o options) error {
 	if err := os.WriteFile(filepath.Join(o.out, "VERSION"), version, 0o644); err != nil {
 		return err
 	}
-	if err := p.write(filepath.Join(o.out, "index.html")); err != nil {
-		return err
+	for _, name := range []string{"index.html", "languages.html"} {
+		if err := p.write(name, o.out); err != nil {
+			return err
+		}
 	}
 	return check(o.out)
 }
@@ -752,10 +754,11 @@ func fetch(url string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(r.Body, maxBytes))
 }
 
-func (p *page) write(file string) error {
-	t, err := template.New("index.html").Funcs(template.FuncMap{
+// write fills the template site/NAME into DIR/NAME.
+func (p *page) write(name, dir string) error {
+	t, err := template.New(name).Funcs(template.FuncMap{
 		"size": size,
-	}).ParseFiles("site/index.html")
+	}).ParseFiles(filepath.Join("site", name), "site/parts.html")
 	if err != nil {
 		return err
 	}
@@ -763,7 +766,7 @@ func (p *page) write(file string) error {
 	if err := t.Execute(&b, p); err != nil {
 		return err
 	}
-	return os.WriteFile(file, b.Bytes(), 0o644)
+	return os.WriteFile(filepath.Join(dir, name), b.Bytes(), 0o644)
 }
 
 // size writes a count of bytes for a reader, eg 24 kB or 6.7 MB.

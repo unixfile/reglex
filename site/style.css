@@ -83,7 +83,9 @@ figcaption code { font-size: 1em; color: var(--ink); }
 #find { flex: 1 1 12em; min-width: 0; padding: 0.3em 0.6em; }
 #find::placeholder { color: var(--soft); opacity: 1; }
 .index { list-style: none; padding: 0; columns: 3; column-gap: 2.5em; }
-.index li { display: flex; justify-content: space-between; align-items: baseline; gap: 0.8em; break-inside: avoid; overflow-wrap: anywhere; }
+.index li { display: flex; margin: 0; justify-content: space-between; align-items: baseline; gap: 0.8em; break-inside: avoid; }
+.index li > a { text-decoration: none; overflow-wrap: anywhere; }
+.index li > a:hover { text-decoration: underline; }
 .index span { white-space: nowrap; }
 .index span a { color: var(--soft); }
 .index span a:hover { color: var(--ink); }

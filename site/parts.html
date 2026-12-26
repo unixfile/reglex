@@ -1,0 +1,9 @@
+{{define "head"}}<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/stix-two-text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">{{end}}
+
+{{define "footer"}}<footer>
+	<p>reglex is under the MIT license. <a href="LICENSE.reglex">LICENSE.reglex</a> has it with those of chroma and Pygments, to pass on with the code. The type is <a href="fonts/LICENSE.stix-two-text">STIX Two</a> and <a href="fonts/LICENSE.iosevka">Iosevka</a>, under the Open Font License.</p>
+	<p>This page and its files were built from <a href="{{.URL}}/tree/{{.Rev}}">{{.Short}}</a> of <a href="{{.URL}}">{{.URL}}</a>, <a href="VERSION">version</a> {{.Version}}{{if not .Pushed}}, a commit that is not on GitHub yet{{end}}. It sets no cookies and asks no other host for anything.</p>
+</footer>{{end}}

@@ -49,53 +49,74 @@ func TestMain(m *testing.M) {
 
 func index(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(thePage, "index.html"))
+	return read(t, "index.html")
+}
+
+func read(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(thePage, name))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return string(b)
 }
 
-// Every link inside the page leads to a file, or to a place in it.
+// Every link inside the pages leads to a file, or to a place in a page.
 func TestLinks(t *testing.T) {
-	text := index(t)
-	ids := map[string]bool{}
-	for _, m := range regexp.MustCompile(` id="([^"]+)"`).FindAllStringSubmatch(text, -1) {
-		if ids[m[1]] {
-			t.Errorf("two elements have the id %s", m[1])
-		}
-		ids[m[1]] = true
-	}
-	seen := map[string]bool{}
-	for _, m := range regexp.MustCompile(` (?:href|src)="([^"]*)"`).FindAllStringSubmatch(text, -1) {
-		link := html.UnescapeString(m[1])
-		if seen[link] {
-			continue
-		}
-		seen[link] = true
-		u, err := url.Parse(link)
-		switch {
-		case err != nil:
-			t.Error(err)
-		case u.Host != "":
-		case u.Path == "":
-			if !ids[u.Fragment] {
-				t.Errorf("no element has the id of %s", link)
+	pages := []string{"index.html", "languages.html"}
+	ids := map[string]map[string]bool{}
+	for _, page := range pages {
+		ids[page] = map[string]bool{}
+		for _, m := range regexp.MustCompile(` id="([^"]+)"`).FindAllStringSubmatch(read(t, page), -1) {
+			if ids[page][m[1]] {
+				t.Errorf("%s: two elements have the id %s", page, m[1])
 			}
-		default:
-			if _, err := os.Stat(filepath.Join(thePage, filepath.FromSlash(u.Path))); err != nil {
+			ids[page][m[1]] = true
+		}
+	}
+	for page, least := range map[string]int{"index.html": 20, "languages.html": 960} {
+		seen := map[string]bool{}
+		for _, m := range regexp.MustCompile(` (?:href|src)="([^"]*)"`).FindAllStringSubmatch(read(t, page), -1) {
+			link := html.UnescapeString(m[1])
+			if seen[link] {
+				continue
+			}
+			seen[link] = true
+			u, err := url.Parse(link)
+			if err != nil {
 				t.Error(err)
+				continue
+			}
+			if u.Host != "" {
+				continue
+			}
+			to := u.Path
+			switch to {
+			case "":
+				to = page
+			case "./":
+				to = "index.html"
+			}
+			if _, err := os.Stat(filepath.Join(thePage, filepath.FromSlash(to))); err != nil {
+				t.Errorf("%s: %v", page, err)
+			}
+			if lang, ok := strings.CutPrefix(u.Fragment, "lang="); ok && to == "index.html" {
+				if _, err := os.Stat(filepath.Join(thePage, "js", lang+".js")); err != nil {
+					t.Errorf("%s: %v", page, err)
+				}
+			} else if u.Fragment != "" && !ids[to][u.Fragment] {
+				t.Errorf("%s: no element has the id of %s", page, link)
 			}
 		}
-	}
-	if len(seen) < 640 {
-		t.Errorf("only %d links are found", len(seen))
+		if len(seen) < least {
+			t.Errorf("%s: only %d links are found", page, len(seen))
+		}
 	}
 }
 
 // The page asks no other host for anything: only links name one.
 func TestNoOtherHost(t *testing.T) {
-	for _, name := range []string{"index.html", "style.css", "page.js", "icon.svg"} {
+	for _, name := range []string{"index.html", "languages.html", "style.css", "page.js", "languages.js", "icon.svg"} {
 		b, err := os.ReadFile(filepath.Join(thePage, name))
 		if err != nil {
 			t.Fatal(err)
@@ -103,7 +124,7 @@ func TestNoOtherHost(t *testing.T) {
 		text := regexp.MustCompile(`<a href="https://[^"]*">`).ReplaceAllString(string(b), "")
 		text = strings.ReplaceAll(text, "http://www.w3.org/2000/svg", "")
 		text = regexp.MustCompile(`(?s)<pre.*?</pre>|<textarea.*?</textarea>|<p>This page and.*?</p>`).ReplaceAllString(text, "")
-		if i := strings.Index(text, "//"); i >= 0 && name != "page.js" {
+		if i := strings.Index(text, "//"); i >= 0 && !strings.HasSuffix(name, ".js") {
 			t.Errorf("%s: %.60q", name, text[i:])
 		}
 		if i := strings.Index(text, "://"); i >= 0 {
@@ -190,8 +211,7 @@ try {
 	w.addEventListener("unhandledrejection", (e) => wrong.push(String(e.reason)));
 	await until("the first text", () => /tokens?$/.test($("said").value));
 	const { default: examples } = await w.eval('import("/examples.js")');
-	for (const li of d.querySelectorAll("#index li")) {
-		const file = li.dataset.file;
+	for (const { value: file } of $("lang").options) {
 		$("said").value = "";
 		$("lang").value = file;
 		$("lang").dispatchEvent(new w.Event("change"));
@@ -199,6 +219,8 @@ try {
 		if (!/ [1-9][\d,]* tokens?$/.test($("said").value)) wrong.push(file + ": " + $("said").value);
 		if ($("text").value !== examples[file]) wrong.push(file + " does not show its example");
 		if ($("shown").textContent !== examples[file] + "\n") wrong.push(file + ": the coloured text is not the typed one");
+		const [js, c] = [...$("take").querySelectorAll("a")].map((a) => a.getAttribute("href"));
+		if (js !== "dl/" + file + "-js.tar.gz" || c !== "dl/" + file + "-c.tar.gz") wrong.push(file + ": its archives are " + js + " and " + c);
 		if (w.location.hash !== "#lang=" + file) wrong.push(file + ": the address is " + w.location.hash);
 		if (w.CSS.highlights.size === 0 && file !== "plaintext") wrong.push(file + " has no colour");
 		shown++;
@@ -219,14 +241,28 @@ try {
 	await until("a theme", () => w.getComputedStyle($("plate")).backgroundColor === "rgb(40, 42, 54)");
 	if (!w.location.hash.endsWith("theme=dracula")) wrong.push("the address lacks the theme");
 
-	$("find").value = ".tsx";
-	$("find").dispatchEvent(new w.Event("input"));
-	const found = [...d.querySelectorAll("#index li:not([hidden])")].map((li) => li.dataset.file);
-	if (!found.includes("typescript") || found.length > 5) wrong.push("the search for .tsx finds " + found);
-	$("find").value = "";
-	$("find").dispatchEvent(new w.Event("input"));
-
 	for (const pre of d.querySelectorAll("pre[data-lang]")) pre.scrollIntoView();
+
+	// The search of the other page, whose first match opens in the demo.
+	const go = (href) => new Promise((r) => {
+		frame.onload = r;
+		frame.contentWindow.location.href = href;
+	});
+	await go("/languages.html");
+	const l = frame.contentDocument, box = l.getElementById("find");
+	box.value = ".tsx";
+	box.dispatchEvent(new frame.contentWindow.Event("input"));
+	const found = [...l.querySelectorAll("#index li:not([hidden]) > a")];
+	const names = found.map((a) => a.textContent);
+	if (!names.includes("TypeScript") || names.length > 5) wrong.push("the search for .tsx finds " + names);
+	const want = new URLSearchParams(found[0].hash.slice(1)).get("lang");
+	const opened = new Promise((r) => (frame.onload = r));
+	box.dispatchEvent(new frame.contentWindow.KeyboardEvent("keydown", { key: "Enter" }));
+	await opened;
+	const e = frame.contentDocument;
+	await until("the language of the list", () => e.getElementById("text").value === examples[want]);
+	if (e.getElementById("lang").value !== want) wrong.push("the menu does not show " + want);
+	if (Math.abs(e.getElementById("demo").getBoundingClientRect().top) > 100) wrong.push("the demo is not in view");
 } catch (e) {
 	wrong.push(String(e) + e.stack);
 }

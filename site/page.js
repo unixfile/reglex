@@ -1,17 +1,17 @@
-// The demo, the search and the choice of a theme. Each lexer is fetched when
-// a text needs it.
+// The demo and the choice of a theme. Each lexer is fetched when a text
+// needs it.
 import { CLASSES, NAMES, find, setResolver } from "./js/reglex.js";
 
 const $ = (id) => document.getElementById(id);
 const plate = $("plate"), shown = $("shown"), area = $("text");
-const entries = [...document.querySelectorAll("#index li")];
-const titles = new Map(entries.map((li) => [li.dataset.file, li.firstChild.textContent]));
+const entries = [...$("lang").options];
+const titles = new Map(entries.map((o) => [o.value, o.text]));
 
 // The file of each name or alias, for a text that names a language, eg a
 // code block in Markdown. A name comes before another's alias.
 const fileOf = new Map();
-for (const li of entries) for (const n of li.dataset.names.split("|").slice(1)) fileOf.set(n, li.dataset.file);
-for (const li of entries) fileOf.set(li.dataset.names.split("|")[0], li.dataset.file);
+for (const o of entries) for (const n of o.dataset.names.split("|").slice(1)) fileOf.set(n, o.value);
+for (const o of entries) fileOf.set(o.dataset.names.split("|")[0], o.value);
 
 const loads = new Map();
 const load = (file) => {
@@ -138,8 +138,16 @@ async function paint() {
 function mark(name) {
 	file = name;
 	$("lang").value = name;
-	const [js, c] = entries.find((li) => li.dataset.file === name).querySelectorAll("a");
-	$("take").replaceChildren(`Get ${titles.get(name)} as `, js.cloneNode(true), " or ", c.cloneNode(true));
+	const title = titles.get(name), sizes = $("lang").selectedOptions[0].dataset;
+	const link = (kind, what) => {
+		const a = document.createElement("a");
+		a.href = `dl/${name}-${kind}.tar.gz`;
+		a.download = "";
+		a.title = `${title} as ${what}, ${sizes[kind]}`;
+		a.textContent = kind;
+		return a;
+	};
+	$("take").replaceChildren(`Get ${title} as `, link("js", "JavaScript"), " or ", link("c", "C"));
 }
 
 // choose shows a language in the demo, with its example or the text there.
@@ -245,21 +253,6 @@ function follow() {
 }
 addEventListener("hashchange", follow);
 
-// The search, over names, aliases and the names of files.
-
-const search = $("find");
-function filter() {
-	const q = search.value.trim().toLowerCase();
-	let n = 0;
-	for (const li of entries) {
-		li.hidden = !li.dataset.find.includes(q);
-		if (!li.hidden) n++;
-	}
-	$("none").hidden = n > 0;
-	$("found").value = q ? `${n} of ${entries.length}` : `${n} languages`;
-}
-search.addEventListener("input", filter);
-
 // The programs under "Get started" get their colours when they come near.
 
 const near = new IntersectionObserver((seen) => {
@@ -273,10 +266,13 @@ const near = new IntersectionObserver((seen) => {
 for (const pre of document.querySelectorAll("pre[data-lang]")) near.observe(pre);
 
 area.readOnly = false;
-if (!follow()) {
+if (follow()) {
+	// A link to a language, eg from the list, leads to the demo. A reload
+	// stays where it was.
+	if (performance.getEntriesByType("navigation")[0]?.type === "navigate") $("demo").scrollIntoView();
+} else {
 	// The page came with this example.
 	mark(file);
 	area.value = example;
 	paint();
 }
-if (search.value) filter();
