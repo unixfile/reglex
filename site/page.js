@@ -134,9 +134,8 @@ async function paint() {
 	tell(null);
 }
 
-// choose shows a language in the demo, with its example or the text there.
-async function choose(name, keep) {
-	if (!titles.has(name)) return;
+// mark tells the page's controls which language the demo shows.
+function mark(name) {
 	file = name;
 	$("lang").value = name;
 	for (const li of entries) {
@@ -148,6 +147,12 @@ async function choose(name, keep) {
 		const [, js, c] = li.querySelectorAll("a");
 		$("take").replaceChildren(`Get ${titles.get(name)} as `, js.cloneNode(true), " or ", c.cloneNode(true));
 	}
+}
+
+// choose shows a language in the demo, with its example or the text there.
+async function choose(name, keep) {
+	if (!titles.has(name)) return;
+	mark(name);
 	const own = keep && area.value !== example && area.value.trim() !== "";
 	const text = (await examples())[name];
 	if (file !== name) return;
@@ -243,13 +248,14 @@ function remember() {
 	history.replaceState(null, "", `#${q}`);
 }
 
-// follow does what the address says.
+// follow does what the address says, and tells whether it names a language.
 function follow() {
 	const q = new URLSearchParams(location.hash.slice(1));
 	if (q.has("theme")) $("theme").value = q.get("theme");
 	if ($("theme").selectedIndex < 0) $("theme").value = "";
 	dress();
-	if (q.has("lang")) choose(q.get("lang"), false);
+	if (titles.has(q.get("lang"))) choose(q.get("lang"), false);
+	return titles.has(q.get("lang"));
 }
 $("index").addEventListener("click", (e) => {
 	const a = e.target.closest("li > a:first-child");
@@ -293,6 +299,10 @@ const near = new IntersectionObserver((seen) => {
 for (const pre of document.querySelectorAll("pre[data-lang]")) near.observe(pre);
 
 area.readOnly = false;
-choose(file, false);
-follow();
+if (!follow()) {
+	// The page came with this example.
+	mark(file);
+	area.value = example;
+	paint();
+}
 if (search.value) filter();

@@ -1,6 +1,6 @@
 #set page(paper: "a5", margin: 2cm)
 #set text(font: "STIX Two Text", size: 11pt)
-#show heading: it => text(fill: rgb("#a3261b"), it.body)
+#set heading(numbering: "1.")
 
 // A function that takes content
 #let note(body, title: "Note") = block(

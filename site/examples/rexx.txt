@@ -6,6 +6,7 @@ if file = '' then do
 end
 
 count. = 0
+list = ''
 total = 0
 do while lines(file) > 0
   line = translate(linein(file), , '.,;:!?')

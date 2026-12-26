@@ -7,7 +7,7 @@ type PostPage {
 type Post implements Node @key(fields: "id") {
   id: ID!
   title: String!
-  status: Status = DRAFT
+  status: Status!
   tags(first: Int = 10): [String!]
 }
 

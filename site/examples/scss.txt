@@ -36,5 +36,5 @@ $columns: (small: 1, medium: 2, large: 3);
 
 /* Print has no columns */
 @media print {
-	.cards { @extend %plain; display: block !important; }
+	.cards { display: block !important; }
 }
