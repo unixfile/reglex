@@ -231,6 +231,26 @@ try {
 	$("find").dispatchEvent(new w.Event("input"));
 
 	for (const pre of d.querySelectorAll("pre[data-lang]")) pre.scrollIntoView();
+
+	// Column view shows whole columns, moves by them and goes away again.
+	const strip = $("strip"), key = (key) => d.body.dispatchEvent(new w.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+	const left = (el) => el.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+	$("columns").click();
+	if (d.documentElement.scrollHeight > w.innerHeight) wrong.push("column view scrolls down");
+	key("Home");
+	await until("the first column", () => strip.scrollLeft === 0);
+	const boxes = [$("demo"), ...d.querySelectorAll(".keep")];
+	for (const el of boxes) if (el.getClientRects().length > 1) wrong.push("a column's end breaks " + el.textContent.trim().slice(0, 20));
+	const at = left($("demo"));
+	key("ArrowRight");
+	await until("the next column", () => Math.abs(left($("demo"))) < 2);
+	if (at < 100) wrong.push("the demo has no column of its own");
+	d.querySelector('nav a[href="#languages"]').click();
+	await until("the languages' column", () => Math.abs(left(d.querySelector("#languages h2"))) < 2);
+	strip.dispatchEvent(new w.WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true }));
+	await until("a turn of the wheel", () => left(d.querySelector("#languages h2")) > 100);
+	$("columns").click();
+	if (strip.scrollWidth > strip.clientWidth) wrong.push("column view stays");
 } catch (e) {
 	wrong.push(String(e) + e.stack);
 }
@@ -309,7 +329,7 @@ func TestFigures(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := index(t)
-	for _, s := range []string{"<dt>" + p.CTimes + "<", " " + p.GoTimes + " times fewer in Go", "over " + p.Over + " common"} {
+	for _, s := range []string{" " + p.CTimes + " times fewer CPU cycles", " " + p.GoTimes + " times fewer in Go", "over " + p.Over + " common"} {
 		if !strings.Contains(text, s) {
 			t.Errorf("the page lacks %q", s)
 		}

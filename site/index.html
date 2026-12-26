@@ -9,23 +9,31 @@
 <link rel="icon" href="icon.svg">
 <link rel="preload" href="fonts/stix-two-text.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script>try { if (localStorage.getItem("columns") === "on") document.documentElement.classList.add("columns"); } catch {}</script>
 <script type="module" src="page.js"></script>
 </head>
 <body>
+<div id="strip">
 <header>
-	<div class="lead">
-		<h1>reglex</h1>
-		<p>generates lexers for syntax highlighting, as Go, C or JavaScript, from the rules of <a href="#credits">chroma and Pygments</a>.</p>
-	</div>
 	<nav aria-label="Sections">
 		<a href="{{.URL}}">GitHub</a>
 		<a href="#start">Get started</a>
 		<a href="#languages">Languages</a>
 		<a href="#themes">Themes</a>
+		<button id="columns" type="button" aria-pressed="false" title="Read in columns that scroll sideways" hidden>columns</button>
 	</nav>
 </header>
 
 <main>
+<h1>reglex</h1>
+<p>reglex generates lexers for syntax highlighting, as Go, C or JavaScript, from the rules of <a href="#credits">chroma and Pygments</a>.</p>
+<ul>
+	<li>In C it takes {{.CTimes}} times fewer CPU cycles than chroma, and {{.GoTimes}} times fewer in Go, as medians over {{.Over}} common languages. <a href="{{.URL}}/blob/master/doc/bench.md">How it was measured</a>.</li>
+	<li>It has {{.Languages}} languages and file formats, and each can be had alone.</li>
+	<li>The tokens are chroma’s, so its themes and formatters fit. <a href="{{.URL}}/blob/master/doc/departures.md">The few departures</a> are listed.</li>
+	<li>No regex engine runs. Every pattern is worked out when the lexer is generated.</li>
+</ul>
+
 <figure id="demo" aria-label="Demo">
 	<div class="bar">
 		<label>Language
@@ -65,108 +73,95 @@
 	<noscript><p>The demo needs JavaScript. Everything below works without it.</p></noscript>
 </figure>
 
-<section class="points" aria-label="Why reglex">
-	<dl>
-		<dt>{{.CTimes}}<i>×</i></dt>
-		<dd>fewer CPU cycles in C than chroma takes, and {{.GoTimes}} times fewer in Go, as medians over {{.Over}} common languages. <a href="{{.URL}}/blob/master/doc/bench.md">How it was measured</a>.</dd>
-		<dt>{{.Languages}}</dt>
-		<dd>languages and file formats, from {{(index (index .Letters 1).Langs 0).Name}} to Zig. Each can be had alone, with an example to try above.</dd>
-		<dt>1<i>:</i>1</dt>
-		<dd>with chroma. The tokens are the same, so chroma’s themes and formatters fit. <a href="{{.URL}}/blob/master/doc/departures.md">The few departures</a> are listed.</dd>
-		<dt>0</dt>
-		<dd>regex engines at run time. Every pattern is worked out when the lexer is generated.</dd>
-	</dl>
-</section>
-
 <section id="start">
+	<div class="keep">
 	<h2>Get started</h2>
-	<div class="text">
-		<h3>JavaScript</h3>
-		<p>Get <a href="dl/json-js.tar.gz" download>json-js.tar.gz</a>, or <a href="#languages">another language</a>. The files are plain modules, for a browser or for Node, with no build step.</p>
-	</div>
+	<h3>JavaScript</h3>
+	<p>Get <a href="dl/json-js.tar.gz" download>json-js.tar.gz</a>, or <a href="#languages">another language</a>. The files are plain modules, for a browser or for Node, with no build step.</p>
 	<pre class="plate code" data-lang="javascript" data-name="main.mjs">{{.Snippets.main_mjs}}</pre>
+	</div>
 	<pre class="plate code shell" data-lang="bash">{{.Snippets.js_sh}}</pre>
-	<p class="text"><a href="{{.URL}}/blob/master/doc/js.md">More on the JavaScript</a>, with an example that colours an element of a page.</p>
+	<p><a href="{{.URL}}/blob/master/doc/js.md">More on the JavaScript</a>, with an example that colours an element of a page.</p>
 
-	<div class="text">
-		<h3>C</h3>
-		<p>Get <a href="dl/json-c.tar.gz" download>json-c.tar.gz</a>. It needs a C11 compiler and nothing else, and any language that can call C can use it.</p>
-	</div>
+	<div class="keep">
+	<h3>C</h3>
+	<p>Get <a href="dl/json-c.tar.gz" download>json-c.tar.gz</a>. It needs a C11 compiler and nothing else, and any language that can call C can use it.</p>
 	<pre class="plate code" data-lang="c" data-name="main.c">{{.Snippets.main_c}}</pre>
-	<pre class="plate code shell" data-lang="bash">{{.Snippets.c_sh}}</pre>
-	<p class="text"><a href="{{.URL}}/blob/master/doc/c.md">More on the C</a>, eg how to build it as WebAssembly.</p>
-
-	<div class="text">
-		<h3>Go</h3>
-		<p>The command writes a package for each language, and holds all the rules. It needs Go 1.26 or later. With this program in a new directory:</p>
 	</div>
+	<pre class="plate code shell" data-lang="bash">{{.Snippets.c_sh}}</pre>
+	<p><a href="{{.URL}}/blob/master/doc/c.md">More on the C</a>, eg how to build it as WebAssembly.</p>
+
+	<div class="keep">
+	<h3>Go</h3>
+	<p>The command writes a package for each language, and holds all the rules. It needs Go 1.26 or later. With this program in a new directory:</p>
 	<pre class="plate code" data-lang="go" data-name="main.go">{{.Snippets.main_go}}</pre>
+	</div>
 	<pre class="plate code shell" data-lang="bash">{{.Snippets.go_sh}}</pre>
-	<p class="text"><a href="{{.URL}}/blob/master/doc/go.md">More on the Go</a>. Each lexer is a <code>chroma.Lexer</code> too, so it fits where chroma does.</p>
+	<p><a href="{{.URL}}/blob/master/doc/go.md">More on the Go</a>. Each lexer is a <code>chroma.Lexer</code> too, so it fits where chroma does.</p>
 </section>
 
 <section id="languages">
+	<div class="keep">
 	<h2>Languages</h2>
-	<div class="text">
-		<p>Choose one to see it in the demo, or take its lexer as <b>js</b> or <b>c</b>. An archive holds the lexers it calls, the runtime and the licenses.</p>
-		<p class="find"><label for="find">Find</label> <input id="find" type="search" placeholder="a name or a file, eg .tsx" autocomplete="off" spellcheck="false"> <output id="found">{{.Languages}} languages</output></p>
+	<p>Choose one to see it in the demo, or take its lexer as js or c. An archive holds the lexers it calls, the runtime and the licenses.</p>
+	<p class="find"><label for="find">Find</label> <input id="find" type="search" placeholder="a name or a file, eg .tsx" autocomplete="off" spellcheck="false"> <output id="found">{{.Languages}} languages</output></p>
 	</div>
-	<div class="index" id="index">
-	{{- range .Letters}}
-		<section>
-			<h3>{{if eq .Letter "1"}}0 to 9{{else}}{{.Letter}}{{end}}</h3>
-			<ul>
-			{{- range .Langs}}
-				<li data-file="{{.File}}" data-names="{{.Names}}" data-find="{{.Find}}"><a href="#lang={{.File}}">{{.Name}}</a><span></span><a href="dl/{{.File}}-js.tar.gz" download title="{{.Name}} as JavaScript, {{size .JS}}">js</a> <a href="dl/{{.File}}-c.tar.gz" download title="{{.Name}} as C, {{size .C}}">c</a></li>
-			{{- end}}
-			</ul>
-		</section>
-	{{- end}}
-	</div>
-	<p class="text" id="none" hidden>No language has that in its name or its files.</p>
+	<ul class="index" id="index">
+	{{- range .Letters}}{{range .Langs}}
+		<li data-file="{{.File}}" data-names="{{.Names}}" data-find="{{.Find}}"><a href="#lang={{.File}}">{{.Name}}</a><span><a href="dl/{{.File}}-js.tar.gz" download title="{{.Name}} as JavaScript, {{size .JS}}">js</a> <a href="dl/{{.File}}-c.tar.gz" download title="{{.Name}} as C, {{size .C}}">c</a></span></li>
+	{{- end}}{{end}}
+	</ul>
+	<p id="none" hidden>No language has that in its name or its files.</p>
 	{{- if .AllJS.File}}
-	<div class="text">
-		<h3>All at once</h3>
-		<table aria-label="Archives">
-			<tr><th scope="row">Every lexer</th><td><a href="dl/{{.AllJS.File}}" download>JavaScript</a> <small>{{size .AllJS.Bytes}}</small></td><td><a href="dl/{{.AllC.File}}" download>C</a> <small>{{size .AllC.Bytes}}</small></td></tr>
-			{{- range $i, $a := .Commands}}
-			{{- if eq $i 0 2 4}}
-			<tr><th scope="row">{{if eq $i 0}}The command{{end}}</th>{{end -}}
-			<td><a href="dl/{{$a.File}}" download>{{$a.Label}}</a> <small>{{size $a.Bytes}}</small></td>
-			{{- if eq $i 1 3 5}}</tr>{{end}}
-			{{- end}}
-		</table>
-		<p>The command writes any of this itself, and takes rules of your own. <a href="dl/SHA256SUMS">SHA256SUMS</a> has the sum of every file here.</p>
+	<div class="keep">
+	<h3>All at once</h3>
+	<table aria-label="Archives">
+		<tr><th scope="row">Every lexer</th><td><a href="dl/{{.AllJS.File}}" download>JavaScript</a> <small>{{size .AllJS.Bytes}}</small></td><td><a href="dl/{{.AllC.File}}" download>C</a> <small>{{size .AllC.Bytes}}</small></td></tr>
+		{{- range $i, $a := .Commands}}
+		{{- if eq $i 0 2 4}}
+		<tr><th scope="row">{{if eq $i 0}}The command{{end}}</th>{{end -}}
+		<td><a href="dl/{{$a.File}}" download>{{$a.Label}}</a> <small>{{size $a.Bytes}}</small></td>
+		{{- if eq $i 1 3 5}}</tr>{{end}}
+		{{- end}}
+	</table>
+	<p>The command writes any of this itself, and takes rules of your own. <a href="dl/SHA256SUMS">SHA256SUMS</a> has the sum of every file here.</p>
 	</div>
 	{{- end}}
 </section>
 
 <section id="themes">
+	<div class="keep">
 	<h2>Themes</h2>
-	<div class="text">
-		<p>Any style sheet made for chroma or Pygments fits. These {{len .Themes}} are chroma’s own, all in <a href="dl/{{.AllThemes.File}}" download>{{.AllThemes.File}}</a>. Choose one to see this page’s code in it.</p>
+	<p>Any style sheet made for chroma or Pygments fits. These {{len .Themes}} are chroma’s own, all in <a href="dl/{{.AllThemes.File}}" download>{{.AllThemes.File}}</a>. Choose one to see this page’s code in it.</p>
 	</div>
 	{{- range $dark := .Grounds}}
+	<div class="keep">
 	<h3>{{if $dark}}Dark{{else}}Light{{end}}</h3>
 	<div class="swatches">
 	{{- range $.Themes}}{{if eq .Dark $dark}}
-		<button type="button" data-theme="{{.Name}}" style="background:{{css .Back}};color:{{css .On}}"><b>{{.Name}}</b><code aria-hidden="true"><i style="color:{{css .K}}">for</i> x <i style="color:{{css .K}}">in</i> <i style="color:{{css .F}}">list</i>(<i style="color:{{css .N}}">42</i>):
-  <i style="color:{{css .F}}">say</i>(<i style="color:{{css .S}}">"hello"</i>) <i style="color:{{css .C}}"># x</i></code></button>
+		<button type="button" data-theme="{{.Name}}" style="background:{{css .Back}};color:{{css .On}}"><b>{{.Name}}</b> <code aria-hidden="true"><i style="color:{{css .K}}">if</i> <i style="color:{{css .S}}">"a"</i> <i style="color:{{css .N}}">1</i></code></button>
 	{{- end}}{{end}}
+	</div>
 	</div>
 	{{- end}}
 </section>
 
 <section id="credits">
+	<div class="keep">
 	<h2>Built on</h2>
-	<div class="text">
-		<p>reglex writes no rules of its own. What it knows about languages is the work of these projects and the people in them.</p>
-		<h3><a href="https://pygments.org">Pygments</a></h3>
-		<p>By Georg Brandl and many contributors. The model of states and rules, the token types and many of the lexers and themes come from there.</p>
-		<h3><a href="https://github.com/alecthomas/chroma">chroma</a></h3>
-		<p>By Alec Thomas and its contributors. It brought Pygments to Go, turned the lexers into XML and added more. reglex reads those files, of {{.Chroma}}.</p>
-		<h3><a href="https://github.com/dlclark/regexp2">regexp2</a></h3>
-		<p>By Doug Clark. It is the regex engine of chroma, a port of .NET’s, and reglex reads each pattern with its parser.</p>
+	<p>reglex writes no rules of its own. What it knows about languages is the work of these projects and the people in them.</p>
+	</div>
+	<div class="keep">
+	<h3><a href="https://pygments.org">Pygments</a></h3>
+	<p>By Georg Brandl and many contributors. The model of states and rules, the token types and many of the lexers and themes come from there.</p>
+	</div>
+	<div class="keep">
+	<h3><a href="https://github.com/alecthomas/chroma">chroma</a></h3>
+	<p>By Alec Thomas and its contributors. It brought Pygments to Go, turned the lexers into XML and added more. reglex reads those files, of {{.Chroma}}.</p>
+	</div>
+	<div class="keep">
+	<h3><a href="https://github.com/dlclark/regexp2">regexp2</a></h3>
+	<p>By Doug Clark. It is the regex engine of chroma, a port of .NET’s, and reglex reads each pattern with its parser.</p>
 	</div>
 </section>
 </main>
@@ -175,5 +170,6 @@
 	<p>reglex is under the MIT license. <a href="LICENSE.reglex">LICENSE.reglex</a> has it with those of chroma and Pygments, to pass on with the code. The type is <a href="fonts/LICENSE.stix-two-text">STIX Two</a> and <a href="fonts/LICENSE.iosevka">Iosevka</a>, under the Open Font License.</p>
 	<p>This page and its files were built from <a href="{{.URL}}/tree/{{.Rev}}">{{.Short}}</a> of <a href="{{.URL}}">{{.URL}}</a>, <a href="VERSION">version</a> {{.Version}}{{if not .Pushed}}, a commit that is not on GitHub yet{{end}}. It sets no cookies and asks no other host for anything.</p>
 </footer>
+</div>
 </body>
 </html>

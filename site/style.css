@@ -4,169 +4,141 @@
 /* The letters the first file lacks, eg APL's; fetched when a text has one. */
 @font-face { font-family: "Iosevka extra"; src: url(fonts/iosevka-extra.woff2) format("woff2"); font-display: swap; }
 
+/* The page reads as dirview's documents do: one column, and mono for what is
+   the page's own, eg a control or a list of names. */
 :root {
 	color-scheme: light dark;
-	--ground: light-dark(#f6f6f6, #1c1b1a);
-	--ink: light-dark(#1a1a1a, #e6e1d9);
-	--soft: light-dark(#5c5956, #a39d94);
-	--rule: light-dark(#d5d2ce, #3b3835);
-	--red: light-dark(#a3261b, #ec8573);
-	/* page.js sets these to the theme's. */
-	--back: light-dark(#ffffff, #000000);
-	--on: light-dark(#000000, #ffffff);
-	--margin: 9.5rem;
-	font-size: clamp(17px, 0.85rem + 0.45vw, 23px);
+	--ground: light-dark(#f6f6f6, #1c1c1c);
+	--ink: light-dark(#1a1a1a, #d6d6d6);
+	--soft: light-dark(#666666, #999999);
+	--rule: light-dark(#cccccc, #3d3d3d);
+	/* page.js sets these to the chosen theme's. */
+	--back: var(--ground);
+	--on: var(--ink);
+	--mono: Iosevka, "Iosevka extra", monospace;
 }
 
 * { box-sizing: border-box; }
-html { scroll-padding-top: 1rem; }
-@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+html { background: var(--ground); scroll-padding-top: 1rem; }
 body {
-	margin: 0;
-	background: var(--ground);
+	max-width: 58ch;
+	margin: 2em auto;
+	padding: 0 1em;
 	color: var(--ink);
 	font-family: "STIX Two Text", Georgia, serif;
-	line-height: 1.35;
-	font-variant-numeric: oldstyle-nums;
-	text-wrap: pretty;
+	font-size: clamp(17px, 3vw, 38px);
+	line-height: 1.2;
+	text-align: justify;
+	hyphens: auto;
 }
+[hidden] { display: none !important; }
 
-/* A margin for the headings, a column for the text, and both together for
-   the code. */
-header, main, main > section, footer {
-	display: grid;
-	grid-template-columns: [wide-start] var(--margin) [text-start] minmax(0, 34rem) [text-end] minmax(0, 1fr) [wide-end];
-}
-header, main, footer { max-width: 56rem; margin: 0 auto; padding: 0 1.25rem; }
-main > * { grid-column: wide; }
-main > section > * { grid-column: wide; }
-main > section > h2 { grid-column: wide-start / text-start; }
-main > section > .text { grid-column: text; }
+a { color: inherit; text-decoration-color: var(--rule); text-decoration-thickness: 1px; text-underline-offset: 0.15em; }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 1px solid var(--soft); outline-offset: 0.15em; }
 
-a { color: inherit; text-decoration-color: var(--red); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
-a:hover { color: var(--red); }
-:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
-p { margin: 0.6em 0; }
-code, pre, textarea { font-family: Iosevka, "Iosevka extra", ui-monospace, monospace; font-variant-ligatures: none; font-variant-numeric: normal; }
-code { font-size: 0.92em; }
-small { font-size: 0.8em; color: var(--soft); }
+p, ul, table { margin: 0.7em 0; }
+ul { padding-left: 1.2em; }
+main > ul li { margin: 0.2em 0; }
+h1, h2, h3 { margin: 0.7em 0 0.2em; line-height: 1.2; text-align: left; hyphens: none; }
+h1 { font-size: 1.3em; }
+h2 { font-size: 1.1em; margin-top: 1.8em; }
+h3 { font-size: 1em; font-weight: normal; font-style: italic; }
+:is(h1, h2, h3) + * { margin-top: 0.1em; }
 
-header { padding-top: 3.2rem; align-items: baseline; }
-/* The name begins the sentence that says what it is. */
-.lead { grid-column: wide; display: flex; align-items: baseline; gap: 0 1.1rem; }
-h1 { margin: 0; font-size: 5.4rem; font-weight: 400; line-height: 1; letter-spacing: -0.03em; }
-.lead p { margin: 0; max-width: 24rem; font-size: 1.4rem; line-height: 1.25; }
-nav { grid-column: wide; margin: 1.1rem 0 0; display: flex; flex-wrap: wrap; gap: 0.2rem 1.4rem; }
+code, pre, textarea, nav, .bar, figcaption, .find, .index, .swatches { font-family: var(--mono); font-variant-ligatures: none; text-align: left; hyphens: none; }
+code { font-size: 0.85em; }
+nav, .bar, figcaption, .find, .index, .swatches { font-size: max(0.52em, 14px); line-height: 1.4; }
+nav { display: flex; flex-wrap: wrap; gap: 0 1.6em; margin-bottom: 2.4em; }
 
-#demo { margin: 2rem 0 0; }
-.bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1.4rem; margin-bottom: 0.6rem; }
-label { color: var(--soft); font-style: italic; }
-select, input, .bar button { font: inherit; font-style: normal; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--red); border-radius: 0; padding: 0.1em 0; }
-select { max-width: 13rem; cursor: pointer; }
-option, optgroup { background: var(--ground); color: var(--ink); }
-.bar button { cursor: pointer; border-bottom-color: var(--rule); }
-.bar button:hover { color: var(--red); border-bottom-color: var(--red); }
+/* Controls are flat, as on printed paper. */
+.bar, .find { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4em 1.6em; }
+label, #found, figcaption { color: var(--soft); }
+select, input, button { font: inherit; color: var(--ink); background: var(--ground); border: 1px solid var(--ink); border-radius: 0; padding: 0.15em 0.4em; }
+select { max-width: 14em; cursor: pointer; }
+button { cursor: pointer; }
+#clear, #reset, #columns { border: 0; padding: 0; color: var(--soft); }
 #clear, #reset { margin-left: auto; }
+:is(#clear, #reset, #columns):hover { color: var(--ink); }
 
-.code { background: var(--back); color: var(--on); font-size: 0.8rem; line-height: 1.45; tab-size: 4; font-variant: normal; font-variant-ligatures: none; font-feature-settings: "calt" 0; scrollbar-color: color-mix(in srgb, var(--on) 40%, transparent) transparent; scrollbar-width: thin; }
-.plate { position: relative; margin: 0; padding: 1rem 1.25rem; overflow: auto; box-shadow: 0 0 0 1px color-mix(in srgb, var(--on) 14%, transparent); }
+/* 99 columns of code fit the page, where the screen is wide enough. In
+   font-size, ch is the parent's, and a cell of Iosevka is half an em. */
+.code { background: var(--back); color: var(--on); font-size: max(calc(58ch / 52), 14px); line-height: 1.35; tab-size: 4; scrollbar-color: color-mix(in srgb, var(--on) 40%, transparent) transparent; scrollbar-width: thin; }
+.plate { margin: 0.6em 0; padding: 0.4em 1em; overflow: auto; }
+figure { margin: 1.4em 0 0; }
 /* The text is typed into a textarea without colour, over the same text in
    a pre, whose highlights show. */
-#plate { display: grid; height: min(34rem, 72dvh); padding: 0; resize: vertical; align-content: start; }
-#plate > * { grid-area: 1 / 1; margin: 0; padding: 1rem 1.25rem; border: 0; font: inherit; font-family: Iosevka, "Iosevka extra", ui-monospace, monospace; letter-spacing: 0; white-space: pre; min-height: min(34rem, 72dvh); }
+#plate { display: grid; height: min(36em, 72dvh); padding: 0; resize: vertical; align-content: start; border: 1px solid var(--ink); }
+#plate > * { grid-area: 1 / 1; margin: 0; padding: 0.6em 1em; border: 0; font: inherit; font-family: var(--mono); font-variant-ligatures: none; letter-spacing: 0; white-space: pre; min-height: calc(min(36em, 72dvh) - 2px); }
 textarea { resize: none; overflow: hidden; outline: 0; background: none; color: transparent; caret-color: var(--on); }
 textarea::placeholder { color: var(--on); opacity: 0.6; }
 textarea::selection { background: color-mix(in srgb, var(--on) 25%, transparent); }
-#plate:focus-within { box-shadow: 0 0 0 1px var(--red); }
 ::highlight(here) { text-decoration: underline; }
-figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; margin-top: 0.5rem; color: var(--soft); font-size: 0.9rem; min-height: 2.7em; }
-#take { margin-left: 1rem; }
-#token code { color: var(--ink); }
-#token b { color: var(--red); font-weight: 400; font-style: italic; }
+figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.6em; min-height: 2.8em; }
+figcaption code { font-size: 1em; color: var(--ink); }
+#take { margin-left: 1.2em; }
+#token b { font-weight: normal; }
 
-.points { margin-top: 3.5rem; }
-dl { display: grid; grid-template-columns: subgrid; margin: 0; row-gap: 1.3rem; align-items: baseline; }
-dt { grid-column: wide-start / text-start; font-size: 2.9rem; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: lining-nums; color: var(--red); }
-dt i { font-style: normal; font-size: 0.6em; }
-dd { grid-column: text; margin: 0; }
+.find { gap: 0.4em 0.8em; }
+#find { flex: 1 1 12em; min-width: 0; padding: 0.3em 0.6em; }
+#find::placeholder { color: var(--soft); opacity: 1; }
+.index { list-style: none; padding: 0; columns: 3; column-gap: 2.5em; }
+.index li { display: flex; justify-content: space-between; align-items: baseline; gap: 0.8em; break-inside: avoid; }
+.index li > a { text-decoration: none; overflow-wrap: anywhere; }
+.index li > a:hover, .index li[aria-current] > a { text-decoration: underline; text-decoration-color: currentColor; }
+.index span { white-space: nowrap; }
+.index span a { color: var(--soft); }
+.index span a:hover { color: var(--ink); }
 
-main > section:not(.points) { margin-top: 4.5rem; }
-h2 { margin: 0; font-size: 1.25rem; font-weight: 400; font-style: italic; line-height: 1.2; color: var(--red); padding-right: 1rem; }
-h3 { margin: 1.6em 0 0; font-size: 1.15rem; font-weight: 600; line-height: 1.2; }
-h2 + .text > :first-child { margin-top: 0; }
-h3 + p { margin-top: 0.2em; }
+table { border-collapse: collapse; font-size: 0.8em; text-align: left; hyphens: none; }
+th, td { border-bottom: 1px solid var(--rule); padding: 0.2em 1.6em 0.2em 0; vertical-align: baseline; }
+th { font-weight: normal; }
+small { font-size: 0.85em; color: var(--soft); }
 
-.plate[data-name]::after { content: attr(data-name); position: absolute; top: 0.8rem; right: 1.25rem; font: italic 0.95rem "STIX Two Text", Georgia, serif; opacity: 0.6; }
-#start .plate { margin-top: 0.6rem; }
-#start .plate + .plate { margin-top: 1px; }
-#start .shell { opacity: 0.94; }
-#start .text > h3 { margin-top: 2.2rem; }
-#start h2 + .text > h3 { margin-top: 0; }
+/* Each name wears its theme. */
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(18em, 1fr)); }
+.swatches button { display: flex; justify-content: space-between; border: 0; padding: 0.2em 0.7em; }
+.swatches b { font-weight: normal; }
+.swatches code { font-size: 1em; }
+.swatches i { font-style: normal; }
+.swatches button:hover, .swatches button[aria-pressed=true] { outline: 1px solid var(--ink); outline-offset: -1px; }
 
-.find { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.7rem; }
-#find { flex: 1 1 12rem; min-width: 0; }
-#find::placeholder { color: var(--soft); font-style: italic; opacity: 1; }
-#found { color: var(--soft); }
-.index { columns: 15rem 3; column-gap: 2.2rem; margin-top: 1rem; font-size: 0.92rem; font-variant-numeric: lining-nums; }
-.index h3 { margin: 0; color: var(--red); font-weight: 400; font-size: 1.5rem; break-after: avoid; }
-.index section { margin-bottom: 1rem; }
-.index ul { list-style: none; margin: 0; padding: 0; }
-.index li { display: flex; align-items: baseline; gap: 0.35rem; break-inside: avoid; }
-.index li > a { text-decoration: none; padding: 0.06em 0; }
-.index li > a:first-child { overflow-wrap: anywhere; }
-.index li > a:first-child:hover { text-decoration: underline; }
-.index li > a:not(:first-child) { color: var(--soft); font-style: italic; }
-.index li > a:not(:first-child):hover { color: var(--red); }
-.index span { flex: 1; min-width: 0.6rem; border-bottom: 1px dotted var(--rule); }
-.index li[aria-current] > a:first-child { color: var(--red); font-style: italic; }
-[hidden] { display: none !important; }
+footer { margin-top: 3em; border-top: 1px solid var(--rule); font-size: 0.7em; color: var(--soft); }
 
-table { border-collapse: collapse; width: 100%; }
-th { text-align: left; font-weight: 400; font-style: italic; color: var(--soft); }
-th, td { padding: 0.2em 1em 0.2em 0; vertical-align: baseline; }
-td { white-space: nowrap; }
-
-#themes > h3 { font-weight: 400; font-style: italic; color: var(--soft); margin-top: 1.4rem; }
-.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 0.6rem; margin-top: 0.5rem; }
-.swatches button { font: inherit; text-align: left; border: 0; border-radius: 0; padding: 0.7rem 0.8rem; cursor: pointer; overflow: hidden; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent); }
-.swatches b { display: block; font-weight: 400; font-size: 0.95rem; margin-bottom: 0.35rem; }
-.swatches code { display: block; white-space: pre; font-size: 0.68rem; line-height: 1.4; }
-.swatches code i { font-style: normal; }
-.swatches button:hover, .swatches button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--red); }
-
-footer { margin-top: 5rem; padding-bottom: 3rem; }
-footer p { grid-column: text; font-variant-numeric: lining-nums; font-size: 0.9rem; color: var(--soft); margin: 0 0 0.6em; }
-footer p:first-child { border-top: 1px solid var(--rule); padding-top: 1rem; }
-
-@media (max-width: 60rem) { select { max-width: 9.5rem; } }
+/* Column view, as in dirview: the text flows down columns one window high,
+   and the page scrolls sideways. The type scales with half the window, so
+   two columns fit where the page fits one. page.js spreads whole columns
+   over the window, see fit there. The width is that of two columns of 58ch
+   at 16px with their gap and the padding. */
+@property --measure { syntax: "<length>"; inherits: true; initial-value: 0px; }
+#columns { display: none; }
+@media screen and (width >= 1028px) {
+	#columns { display: inline; }
+	.columns #columns { color: var(--ground); background: var(--ink); margin: 0 -0.4em; padding: 0 0.4em; }
+	.columns body { --measure: 58ch; max-width: none; height: 100dvh; margin: 0; padding: 1.6em 1em 0.5em; font-size: clamp(16px, 1.5vw, 38px); }
+	.columns #strip { width: var(--strip, 100%); height: 100%; margin: 0 auto; column-width: var(--measure); column-gap: var(--gap, 2em); column-fill: auto; overflow: auto hidden; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
+	.columns :is(.keep, .plate, p, figure, li, tr, footer) { break-inside: avoid; }
+	/* A box that scrolls cannot break across columns, so long lines wrap. */
+	.columns pre.plate { overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; }
+	/* The demo has a column of its own. */
+	.columns #demo { display: flex; flex-direction: column; height: min(100dvh - 4em, 60em); }
+	.columns #demo select { max-width: 11em; }
+	.columns #plate { flex: 1 1 0; min-height: 0; height: auto; resize: none; grid-template-rows: minmax(100%, max-content); }
+	.columns #plate > * { min-height: 0; }
+}
 
 @media (max-width: 48rem) {
-	:root { --margin: 0px; }
-	header { padding-top: 1.8rem; }
-	.lead { display: block; }
-	h1 { font-size: 4rem; }
-	.lead p { margin-top: 0.7rem; font-size: 1.3rem; }
-	header, main, footer { padding-left: 1.1rem; padding-right: 1.1rem; }
-	main > section > h2 { grid-column: wide; margin-bottom: 0.6rem; font-size: 1.6rem; }
-	dt, dd { grid-column: wide; }
-	dl { row-gap: 0.2rem; }
-	dd { margin-bottom: 1.2rem; }
-	/* Code runs to the edges of the screen. */
-	.plate { margin-left: -1.1rem; margin-right: -1.1rem; padding: 0.9rem 1.1rem; }
-	#plate, #plate > * { height: auto; min-height: 60dvh; }
-	#plate { height: 60dvh; }
-	#plate > * { padding: 0.9rem 1.1rem; }
+	body { margin-top: 1em; }
+	nav { margin-bottom: 1.4em; }
 	#clear, #reset { margin-left: 0; }
-	tr { display: flex; flex-wrap: wrap; padding-bottom: 0.3em; }
-	th { flex: 1 0 100%; padding: 0; }
-	th:empty { display: none; }
-	td { flex: 1; }
 	/* iOS enlarges the page on a field with letters under 16px. */
-	#plate { font-size: 16px; }
-	.index { columns: 2; column-gap: 1.2rem; font-size: 0.95rem; }
-	.index li { gap: 0.6rem; }
-	.index li > a { padding: 0.32em 0; }
-	.index li > a:first-child { margin-right: auto; }
-	.index span { display: none; }
-	.swatches { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+	#plate, #find, select { font-size: 16px; }
+	#plate { height: 60dvh; }
+	#plate > * { min-height: calc(60dvh - 2px); }
+	.index { columns: 2; column-gap: 1.6em; }
+	.index a { display: inline-block; padding: 0.35em 0; }
+	.swatches { grid-template-columns: 1fr 1fr; }
+	.swatches button { padding: 0.5em 0.7em; }
+	.swatches code { display: none; }
+	th, td { padding-right: 0.8em; }
 }
