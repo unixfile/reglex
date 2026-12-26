@@ -20,7 +20,7 @@
 
 <main>
 <h1>reglex</h1>
-<p>reglex is for programs that highlight code. A Go program that uses <a href="#credits">chroma</a> keeps its tokens and themes, for a fraction of the CPU cycles. Programs in other languages can use the same lexers, written in C or JavaScript.</p>
+<p>reglex is for programs that highlight code. A Go program that uses <a href="#credits">chroma</a> keeps its tokens and themes, for a median <strong>{{.GoTimes}} times fewer CPU cycles</strong>. Programs in other languages can use the same lexers, written in C or JavaScript.</p>
 <figure id="demo" aria-label="Demo">
 	<div class="bar">
 		<label>Language
@@ -60,7 +60,7 @@
 	<noscript><p>The demo needs JavaScript. Everything below works without it.</p></noscript>
 </figure>
 <ul>
-	<li>In Go it takes {{.GoTimes}} times fewer CPU cycles than chroma and is {{.GoFaster}} times faster by the clock. In C it takes {{.CTimes}} times fewer and is {{.CFaster}} times faster, without the decoding of UTF-8. These are medians over {{.Over}} common languages. <a href="{{.URL}}/blob/master/doc/bench.md">How it was measured</a>.</li>
+	<li>In Go it takes <strong>{{.GoTimes}} times fewer CPU cycles</strong> than chroma, and in C <strong>{{.CTimes}} times fewer</strong>, without the decoding of UTF-8. By the clock they are {{.GoFaster}} and {{.CFaster}} times faster. These are medians over {{.Over}} common languages. <a href="{{.URL}}/blob/master/doc/bench.md">How it was measured</a>.</li>
 	<li>It has <a href="downloads.html#languages">{{.Languages}} languages and file formats</a>, and each can be had alone. Haxe, HTTP and Raku are missing, since chroma has them in Go and not as rules.</li>
 	<li>The tokens are chroma’s, so its themes and formatters fit. <a href="{{.URL}}/blob/master/doc/departures.md">The few departures</a> are listed.</li>
 	<li>No regex engine runs. reglex works out every pattern when it generates the lexer.</li>
