@@ -1,6 +1,6 @@
 # The page
 
-`site/` is the source of reglex's page: a demo of every language and theme, and how to get started. A second page, `languages.html`, lists the languages with their archives and has a search. `release.sh site` writes it into `release/site/`, a directory of files for any plain file server. [release.md](release.md) describes the files beside it.
+`site/` is the source of reglex's page: a demo of every language and theme, and how to get started. A second page, `downloads.html`, has the archives of everything and a list of the languages, each with its own, and a search. `release.sh site` writes it into `release/site/`, a directory of files for any plain file server. [release.md](release.md) describes the files beside it.
 
 It has no framework, cookie or tracker, and asks no other host for anything. The demo runs the JavaScript lexers. A lexer is fetched when a text needs it, also one that a code block in Markdown names.
 
@@ -38,7 +38,7 @@ python3 -m http.server --bind 127.0.0.1 --directory out/second
 
 The look follows dirview's documents: one column, no accent colour, STIX Two Text for prose, and Iosevka for code, controls and lists of names.
 
-`index.html` and `languages.html` are templates that `build.go` fills, and `parts.html` has what they share. The languages, their names and the version come from the command that it runs, so they are those of the commit. The speeds come from the first paragraph of [bench.md](bench.md).
+`index.html` and `downloads.html` are templates that `build.go` fills, and `parts.html` has what they share. The languages, their names and the version come from the command that it runs, so they are those of the commit. The speeds come from the first paragraph of [bench.md](bench.md).
 
 - `examples/` has a text for each language, by the name of its files, eg `c_.txt` for C#. They were written for the page. `TestExamples` lexes each and compares the tokens with chroma's. It fails on an error token and on fewer than three types of token, apart from the exceptions it lists with their reason.
 - `snippets/` has the programs under "Get started" and their commands. `TestExamplesRun` takes them from the built page and runs them.

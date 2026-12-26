@@ -71,7 +71,7 @@ func read(t *testing.T, name string) string {
 
 // Every link inside the pages leads to a file, or to a place in a page.
 func TestLinks(t *testing.T) {
-	pages := []string{"index.html", "languages.html"}
+	pages := []string{"index.html", "downloads.html"}
 	ids := map[string]map[string]bool{}
 	for _, page := range pages {
 		ids[page] = map[string]bool{}
@@ -82,7 +82,7 @@ func TestLinks(t *testing.T) {
 			ids[page][m[1]] = true
 		}
 	}
-	for page, least := range map[string]int{"index.html": 20, "languages.html": 960} {
+	for page, least := range map[string]int{"index.html": 20, "downloads.html": 960} {
 		seen := map[string]bool{}
 		for _, m := range regexp.MustCompile(` (?:href|src)="([^"]*)"`).FindAllStringSubmatch(read(t, page), -1) {
 			link := html.UnescapeString(m[1])
@@ -124,7 +124,7 @@ func TestLinks(t *testing.T) {
 
 // The page asks no other host for anything: only links name one.
 func TestNoOtherHost(t *testing.T) {
-	for _, name := range []string{"index.html", "languages.html", "style.css", "page.js", "languages.js", "icon.svg"} {
+	for _, name := range []string{"index.html", "downloads.html", "style.css", "page.js", "downloads.js", "icon.svg"} {
 		b, err := os.ReadFile(filepath.Join(thePage, name))
 		if err != nil {
 			t.Fatal(err)
@@ -256,7 +256,7 @@ try {
 		frame.onload = r;
 		frame.contentWindow.location.href = href;
 	});
-	await go("/languages.html");
+	await go("/downloads.html");
 	const l = frame.contentDocument, box = l.getElementById("find");
 	box.value = ".tsx";
 	box.dispatchEvent(new frame.contentWindow.Event("input"));

@@ -297,7 +297,7 @@ func build(o options) error {
 	if err := fetchFonts(o.fonts, filepath.Join(o.out, "fonts")); err != nil {
 		return err
 	}
-	for _, name := range []string{"style.css", "page.js", "languages.js", "icon.svg"} {
+	for _, name := range []string{"style.css", "page.js", "downloads.js", "icon.svg"} {
 		if err := copyFile(filepath.Join("site", name), filepath.Join(o.out, name)); err != nil {
 			return err
 		}
@@ -308,7 +308,7 @@ func build(o options) error {
 	if err := os.WriteFile(filepath.Join(o.out, "VERSION"), version, 0o644); err != nil {
 		return err
 	}
-	for _, name := range []string{"index.html", "languages.html"} {
+	for _, name := range []string{"index.html", "downloads.html"} {
 		if err := p.write(name, o.out); err != nil {
 			return err
 		}
