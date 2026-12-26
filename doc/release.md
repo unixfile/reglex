@@ -16,7 +16,7 @@ site/                          the page that offers all of these, and each lexer
 SHA256SUMS                     the sums of the files this run wrote
 ```
 
-Name what to build to leave out the rest, eg `./release.sh linux/arm64 js`. `./release.sh -h` has the options. `site` brings the others along. The C takes three minutes on eight threads, most of it for `xz`, and the page six. [site.md](site.md) describes the page.
+Name what to build to leave out the rest, eg `./release.sh linux/arm64 js`. `./release.sh -h` has the options. `site` brings the others along. The C takes three minutes on eight threads, most of it for `xz`, and the page six. [site.md](site.md) describes the page, and how `deploy.sh` puts it on the web.
 
 No file may pass 25 MiB, the most that [Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/) serves, and the script fails on a larger one. The C is 260 MB unpacked, 24 MB with gzip and 6.7 MB with xz, so it alone is a `.tar.xz`.
 

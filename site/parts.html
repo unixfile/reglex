@@ -5,5 +5,5 @@
 
 {{define "footer"}}<footer>
 	<p>reglex is under the MIT license. <a href="LICENSE.reglex">LICENSE.reglex</a> has it with those of chroma and Pygments, to pass on with the code. The type is <a href="fonts/LICENSE.stix-two-text">STIX Two</a> and <a href="fonts/LICENSE.iosevka">Iosevka</a>, under the Open Font License.</p>
-	<p>This page and its files were built from <a href="{{.URL}}/tree/{{.Rev}}">{{.Short}}</a> of <a href="{{.URL}}">{{.URL}}</a>, <a href="VERSION">version</a> {{.Version}}{{if not .Pushed}}, a commit that is not on GitHub yet{{end}}. It sets no cookies and asks no other host for anything.</p>
+	<p>The lexers and the downloads are of reglex <a href="{{.URL}}/tree/{{.Rev}}">{{.Version}}</a>{{if not .Pushed}}, built before its commit was on GitHub{{end}}, as <a href="VERSION">VERSION</a> says.{{if .Commit}} The page is of <a href="{{.URL}}/tree/{{.Commit}}">{{.CommitShort}}</a>.{{end}} It sets no cookies and asks no other host for anything.</p>
 </footer>{{end}}

@@ -354,3 +354,60 @@ func sameFile(t *testing.T, got, want string) {
 		t.Errorf("%s differs from %s", got, want)
 	}
 }
+
+// TestDeployRefuses checks what deploy.sh refuses before it builds a page.
+func TestDeployRefuses(t *testing.T) {
+	if _, err := exec.LookPath("npx"); err != nil {
+		t.Skip("npx is not installed")
+	}
+	dir := releaseRepo(t)
+	script, err := os.ReadFile("deploy.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "deploy.sh"), script, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run(t, dir, "git", "add", "deploy.sh")
+	commitEmpty(t, dir)
+	run(t, dir, "git", "update-ref", "refs/remotes/origin/pushed", "HEAD")
+	for _, tag := range strings.Fields(run(t, dir, "git", "tag")) {
+		run(t, dir, "git", "tag", "--delete", tag)
+	}
+	refuse := func(code int, says string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("./deploy.sh", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "CLOUDFLARE_API_TOKEN=")
+		msg, err := cmd.CombinedOutput()
+		var ee *exec.ExitError
+		if !errors.As(err, &ee) || ee.ExitCode() != code || !strings.Contains(string(msg), says) {
+			t.Errorf("deploy.sh %v: %v, want E%d with %q\n%s", args, err, code, says, msg)
+		}
+	}
+	version := func(text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(dir, "release/site"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "release/site/VERSION"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refuse(22, "unknown argument: --colour", "--colour")
+	refuse(2, "no version is tagged")
+	run(t, dir, "git", "tag", "v0.0.1")
+	refuse(2, "no release/site")
+	version("version=v0.0.0\n")
+	refuse(2, "release/ holds v0.0.0, not v0.0.1")
+	version("version=v0.0.1\npushed=no\n")
+	refuse(1, "before its commit was pushed")
+	version("version=v0.0.1\n")
+	refuse(2, "CLOUDFLARE_API_TOKEN is not set")
+	commitEmpty(t, dir)
+	refuse(1, "origin lacks the commit")
+	if err := os.WriteFile(filepath.Join(dir, "deploy.sh"), append(script, '\n'), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	refuse(1, "uncommitted changes")
+}

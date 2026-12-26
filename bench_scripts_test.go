@@ -11,7 +11,7 @@ import (
 )
 
 // TestBenchUsageIsDocopt checks the help of the scripts in bench and of
-// release.sh as TestUsageIsDocopt does reglex's.
+// release.sh and deploy.sh as TestUsageIsDocopt does reglex's.
 func TestBenchUsageIsDocopt(t *testing.T) {
 	uv, err := exec.LookPath("uv")
 	if err != nil {
@@ -24,6 +24,7 @@ func TestBenchUsageIsDocopt(t *testing.T) {
 		"check.sh":      "corpus out\n--rev=HEAD -- corpus out\n--resume corpus out\n-h\n-V\n",
 		"table.py":      "\n--against=old\n-h\n-V\n",
 		"../release.sh": "\n-f\n--force linux/amd64 linux/arm64\n-h\n-V\n",
+		"../deploy.sh":  "\n-n\n--dry-run --force --release=v0.1.0\n-h\n-V\n",
 	} {
 		help, err := exec.Command("bench/"+script, "-h").Output()
 		if err != nil {

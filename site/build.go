@@ -30,8 +30,8 @@ import (
 )
 
 const usage = `Usage:
-  site [--archives=DIR] [--from=PAGE] [--fonts=DIR] [--time=EPOCH] [--]
-       REGLEX OUT
+  site [--archives=DIR] [--from=PAGE] [--fonts=DIR] [--time=EPOCH]
+       [--figures=FILE] [--commit=REV] [--] REGLEX OUT
   site -h | --help
 
 Writes the page into the new directory OUT, with the lexers and themes that
@@ -46,14 +46,17 @@ Options:
   --fonts=DIR     Keep the fonts in DIR, and fetch those it lacks
                   [default: site/fonts].
   --time=EPOCH    Date the files in the archives so [default: 0].
+  --figures=FILE  Take the speeds from FILE [default: doc/bench.md].
+  --commit=REV    Name REV as the commit of the page itself, where REGLEX
+                  is of another.
   -h --help       Show this screen.
 `
 
-// Cloudflare Pages takes at most this for a file, and this many files
-// dragged onto its dashboard.
+// Cloudflare Pages takes at most this for a file, and this many files on its
+// free plan.
 const (
 	maxBytes = 25 << 20
-	maxFiles = 1000
+	maxFiles = 20000
 )
 
 // fail is an error with the errno to exit with.
@@ -70,6 +73,7 @@ func failf(code syscall.Errno, format string, a ...any) error {
 
 type options struct {
 	reglex, out, archives, from, fonts string
+	figures, commit                    string
 	time                               time.Time
 	help                               bool
 	// The languages whose archives a test wants filled, or all of them. The
@@ -78,14 +82,14 @@ type options struct {
 }
 
 func parse(argv []string) (options, error) {
-	o := options{fonts: "site/fonts", time: time.Unix(0, 0)}
+	o := options{fonts: "site/fonts", figures: "doc/bench.md", time: time.Unix(0, 0)}
 	var words []string
 	for i := 0; i < len(argv); i++ {
 		name, value, eq := strings.Cut(argv[i], "=")
 		switch name {
 		case "-h", "--help":
 			return options{help: true}, nil
-		case "--archives", "--from", "--fonts", "--time":
+		case "--archives", "--from", "--fonts", "--time", "--figures", "--commit":
 			if !eq {
 				if i++; i == len(argv) {
 					return o, failf(syscall.EINVAL, "%s needs a value", name)
@@ -99,6 +103,10 @@ func parse(argv []string) (options, error) {
 				o.from = value
 			case "--fonts":
 				o.fonts = value
+			case "--figures":
+				o.figures = value
+			case "--commit":
+				o.commit = value
 			case "--time":
 				n, err := strconv.ParseInt(value, 10, 64)
 				if err != nil {
@@ -186,6 +194,7 @@ type archive struct {
 type page struct {
 	URL, Rev, Short, Version, Chroma string
 	Pushed                           bool
+	Commit, CommitShort              string // of the page, if REGLEX is of another
 	GoTimes, CTimes, Over            string
 	Letters                          []letter
 	Languages                        int
@@ -236,7 +245,10 @@ func build(o options) error {
 	}
 	p := page{Snippets: map[string]string{}}
 	p.readVersion(string(version))
-	if err := p.readFigures("doc/bench.md"); err != nil {
+	if o.commit != p.Rev {
+		p.Commit, p.CommitShort = o.commit, o.commit[:min(7, len(o.commit))]
+	}
+	if err := p.readFigures(o.figures); err != nil {
 		return err
 	}
 	if err := p.readSnippets("site/snippets"); err != nil {

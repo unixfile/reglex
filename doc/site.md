@@ -4,9 +4,22 @@
 
 It has no framework, cookie or tracker, and asks no other host for anything. The demo runs the JavaScript lexers. A lexer is fetched when a text needs it, also one that a code block in Markdown names.
 
+## Deploying it
+
+`deploy.sh` builds the page, runs its tests and uploads it to Cloudflare Pages:
+
+```sh
+./deploy.sh --dry-run
+./deploy.sh
+```
+
+The page offers one release: the command, the lexers, the archives and the speeds are those of the latest tag, or of `--release=VERSION`. `release.sh` has to have built that version into `release/`. The look, the text and the examples are those of the commit that is deployed, and the footer names both. So a change to the look goes out without a new release and without packing the archives again.
+
+The script refuses uncommitted changes and a commit that origin lacks. It takes the token from `CLOUDFLARE_API_TOKEN` in its environment and gives it to the upload alone. Wrangler, Cloudflare's command, does the upload through `npx`, at a version that the script names. It sends only the files that Cloudflare does not have yet.
+
 ## Serving it
 
-Cloudflare Pages takes 25 MiB a file and 20,000 files on its free plan, and 1,000 files when they are dragged onto its dashboard, as [its docs](https://developers.cloudflare.com/pages/platform/limits/) said on 2026-12-26. The build fails over 25 MiB or 1,000 files. The page has 988 files, two archives for each language among them, so the examples come as one module, and so do the themes. More than some 330 languages need another way.
+Any plain file server will do. Cloudflare Pages takes 25 MiB a file and 20,000 files on its free plan, as [its docs](https://developers.cloudflare.com/pages/platform/limits/) said on 2026-12-26, and the build fails over either. The page has 988 files, two archives for each language among them. The examples come as one module, and so do the themes.
 
 Every link inside the page is relative, so it works in a subdirectory too.
 

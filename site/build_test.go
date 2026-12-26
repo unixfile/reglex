@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"html"
@@ -20,8 +21,14 @@ import (
 )
 
 // thePage is a page built from the tree as it is, or the one that
-// REGLEX_PAGE names. Of the languages' archives only JSON's are filled.
-var thePage, theCommand string
+// REGLEX_PAGE names. Of the languages' archives only JSON's are filled. A
+// page of a release has its command in REGLEX_PAGE_COMMAND and its speeds in
+// REGLEX_PAGE_FIGURES.
+var (
+	thePage, theCommand string
+	pageCommand         string
+	pageFigures         = cmp.Or(os.Getenv("REGLEX_PAGE_FIGURES"), "doc/bench.md")
+)
 
 func TestMain(m *testing.M) {
 	os.Exit(func() int {
@@ -37,9 +44,10 @@ func TestMain(m *testing.M) {
 		if out, err := exec.Command("go", "build", "-o", theCommand, ".").CombinedOutput(); err != nil {
 			panic(string(out))
 		}
+		pageCommand = cmp.Or(os.Getenv("REGLEX_PAGE_COMMAND"), theCommand)
 		if thePage = os.Getenv("REGLEX_PAGE"); thePage == "" {
 			thePage = filepath.Join(tmp, "page")
-			if err := build(options{reglex: theCommand, out: thePage, fonts: "site/fonts", time: time.Unix(0, 0), only: []string{"json"}}); err != nil {
+			if err := build(options{reglex: theCommand, out: thePage, fonts: "site/fonts", figures: "doc/bench.md", time: time.Unix(0, 0), only: []string{"json"}}); err != nil {
 				panic(err)
 			}
 		}
@@ -123,7 +131,7 @@ func TestNoOtherHost(t *testing.T) {
 		}
 		text := regexp.MustCompile(`<a href="https://[^"]*">`).ReplaceAllString(string(b), "")
 		text = strings.ReplaceAll(text, "http://www.w3.org/2000/svg", "")
-		text = regexp.MustCompile(`(?s)<pre.*?</pre>|<textarea.*?</textarea>|<p>This page and.*?</p>`).ReplaceAllString(text, "")
+		text = regexp.MustCompile(`(?s)<pre.*?</pre>|<textarea.*?</textarea>|<footer>.*?</footer>`).ReplaceAllString(text, "")
 		if i := strings.Index(text, "//"); i >= 0 && !strings.HasSuffix(name, ".js") {
 			t.Errorf("%s: %.60q", name, text[i:])
 		}
@@ -337,7 +345,7 @@ func TestInBrowser(t *testing.T) {
 // The page's figures are those of doc/bench.md.
 func TestFigures(t *testing.T) {
 	var p page
-	if err := p.readFigures("doc/bench.md"); err != nil {
+	if err := p.readFigures(pageFigures); err != nil {
 		t.Fatal(err)
 	}
 	text := index(t)
@@ -367,7 +375,7 @@ func TestThemes(t *testing.T) {
 	for _, n := range names {
 		args = append(args, "styles/"+n)
 	}
-	if err := run(theCommand, args...); err != nil {
+	if err := run(pageCommand, args...); err != nil {
 		t.Fatal(err)
 	}
 	for _, n := range names {
