@@ -5,7 +5,7 @@
 - `rt/html` in Go writes a text as highlighted HTML, the same as chroma's formatter gives with classes
 - `SpansAppend` in Go gives the spans in a list that the program uses again
 - The Go lexers use the working memory of one text again for the next, so many short texts leave the garbage collector little to do
-- Markdown lexes faster, and so do languages that call others for short texts, eg Makefile
+- Markdown lexes faster in Go, and so do languages that call others for short texts, eg Makefile and Docker
 - `release.sh` writes the JavaScript lexers as an npm package too, with types for TypeScript
 - The generated Go scans runs of characters with a table of bytes, which is faster
 - The generated C needs only a C99 compiler, not C11. The code is unchanged

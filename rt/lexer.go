@@ -348,9 +348,15 @@ func (l *Lexer) source(text string, nested bool) (src string, end int) {
 	if !utf8.ValidString(text) {
 		text = string([]rune(text))
 	}
-	if end = len(text); end >= MaxText {
+	if len(text) >= MaxText {
 		panic(tooLong)
 	}
+	return l.ended(text, nested)
+}
+
+// ended gives text with the newline the lexer adds, and where text ends.
+func (l *Lexer) ended(text string, nested bool) (src string, end int) {
+	end = len(text)
 	if !nested && l.EnsureNL && !strings.HasSuffix(text, "\n") {
 		text += "\n"
 	}
@@ -358,10 +364,11 @@ func (l *Lexer) source(text string, nested bool) (src string, end int) {
 }
 
 // nest lexes text from the state first for a lexer that calls l and
-// appends the spans to out. A newline that l adds is a text made.
+// appends the spans to out. A newline that l adds is a text made. The text
+// is one that source gave or a part of it, cut between characters.
 func (l *Lexer) nest(r *Run, out []Span, text, first string, nested bool) []Span {
 	n := len(out)
-	t, end := l.source(text, nested)
+	t, end := l.ended(text, nested)
 	out = l.run(r, out, t, end, first, nested, nil)
 	if end == len(t) {
 		return out
@@ -401,9 +408,9 @@ func (l *Lexer) run(r *Run, out []Span, t string, end int, first string, nested 
 	c := l.compile()
 	s := r.take(t)
 	m := &s.m
-	top, ok := c.index[first]
-	if !ok {
-		top = moveUnknown
+	top := c.root
+	if first != "root" {
+		top = c.start(first)
 	}
 	if !nested && ChunkMin > 0 && len(t) >= ChunkMin && top >= 0 {
 		if chunked, ok := l.lexChunks(c, r, m, &s.g, t, end, top, out, flush); ok {

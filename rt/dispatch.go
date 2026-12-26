@@ -13,6 +13,15 @@ type compiled struct {
 	names  []string
 	index  map[string]int
 	states []*cstate
+	root   int // the state that most texts start in
+}
+
+// start gives the number of the state name, or moveUnknown.
+func (c *compiled) start(name string) int {
+	if i, ok := c.index[name]; ok {
+		return i
+	}
+	return moveUnknown
 }
 
 // cstate is one state: its rules, and for each next character the rules
@@ -104,6 +113,7 @@ func (l *Lexer) compile() *compiled {
 		for i, name := range c.names {
 			c.index[name] = i
 		}
+		c.root = c.start("root")
 		done := map[*Rule]*crule{}
 		for _, name := range c.names {
 			s := &cstate{}
@@ -121,10 +131,7 @@ func (l *Lexer) compile() *compiled {
 					for _, mv := range ru.Moves {
 						m := cmove{state: moveSame, pop: mv.Pop, check: mv.Check}
 						if mv.State != "" {
-							m.state = moveUnknown
-							if i, ok := c.index[mv.State]; ok {
-								m.state = i
-							}
+							m.state = c.start(mv.State)
 						}
 						cr.moves = append(cr.moves, m)
 					}
