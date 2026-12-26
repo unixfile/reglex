@@ -556,3 +556,38 @@ A rule is passed over where the next character cannot start it. The search for t
 | With the characters of whole rules | 0.998 | 0.992 Python | 1.009 Go | 0.016 |
 
 The same search at each split of a rule, timed against 49e36a6 with the word lists but not the 64 bits, took 0.997 at the median and 1.019 for Go, with 1.036 of Go's instructions. Neither form gains 1%, and OpenEdge ABL has most of its gain from the lists, so both were dropped.
+
+## The generated Go, 2026-12-26
+
+Each step was timed with `bench/compare.sh` on the 25 languages in three rounds, with Go 1.27.1 on a Core Ultra 5 125H. The tables have the cycles over those of the commit before the step. "A used list" is `SpansAppend` with a list that the program uses again, and "a new list" is `Spans`. The cycles are those of all threads, the garbage collector's among them.
+
+### A table of bytes for the scans in Go
+
+The generated Go scanned a run of characters with two masks of 64 bits, picked by the size of the character. 0554799 looks each byte up in a table of 256 bytes and tests one bit, as the C does since [2404862](#scans-with-a-table-of-bytes). Eight sets share a table.
+
+| Against 7465a6f | Median | Least | Most |
+|---|---|---|---|
+| Spans in a used list | 0.948 | 0.854 XML | 1.015 C++ |
+| Spans in a new list | 0.972 | 0.898 XML | 1.007 JavaScript |
+| Tokens | 0.987 | 0.959 PHP | 1.006 Lua |
+
+The median spread of a language's rounds was 2.0% or less. C++ took 0.947 of the wall time with a used list, so its 1.015 is no loss on the thread that lexes.
+
+### Runs before a rule that starts with a cut, and one matcher for all calls
+
+A rule that takes one character goes on over a run of those that no earlier rule can start with. The generator knew no first characters for a rule that begins with a cut, a part that is never tried again, such as the `\s*` of `\s*[*-]`. So Markdown's text went through the automaton a letter at a time. 904dd34 takes the first characters from the cut's body, and from what follows it where the body may be empty.
+
+Each call of another lexer made a matcher, a list for its spans and a stack. A Makefile calls Bash for each recipe and each value, so it made thousands. d5e71ae keeps those that are done with for the next call in the same text.
+
+The two were timed together, d5e71ae against 0554799. The median of the 25 languages stays the same, 1.004 with a used list, and six languages gain over 10% there:
+
+| Language | A used list, cycles | A used list, wall time | A new list, cycles |
+|---|---|---|---|
+| TOML | 0.610 | 0.848 | 0.830 |
+| Makefile | 0.672 | 0.860 | 0.764 |
+| Docker | 0.686 | 0.855 | 0.782 |
+| C | 0.719 | 0.850 | 0.855 |
+| Markdown | 0.749 | 0.811 | 0.812 |
+| C++ | 0.824 | 0.931 | 0.933 |
+
+The cycles fall by more than the wall time because the collector, which runs on other threads, has less to do. The median spread was 1.3% with a used list. XML took 1.083 of the cycles and 0.987 of the wall time, Nix 1.053 and 0.967, and Ruby 1.048 and 1.050. Why Ruby is slower was not looked into.
