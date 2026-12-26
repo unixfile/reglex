@@ -122,9 +122,26 @@ func TestLinks(t *testing.T) {
 	}
 }
 
+// Cloudflare Pages shows 404.html for a path that is not there, at any depth,
+// so its links start at the root. Without the file it shows the front page.
+func TestNotFound(t *testing.T) {
+	links := regexp.MustCompile(` href="([^"]*)"`).FindAllStringSubmatch(read(t, "404.html"), -1)
+	if len(links) == 0 {
+		t.Error("404.html has no link")
+	}
+	for _, m := range links {
+		if !strings.HasPrefix(m[1], "/") {
+			t.Errorf("%s does not start at the root", m[1])
+		}
+		if _, err := os.Stat(filepath.Join(thePage, filepath.FromSlash(m[1]))); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 // The page asks no other host for anything: only links name one.
 func TestNoOtherHost(t *testing.T) {
-	for _, name := range []string{"index.html", "downloads.html", "style.css", "page.js", "downloads.js", "icon.svg"} {
+	for _, name := range []string{"index.html", "downloads.html", "style.css", "page.js", "downloads.js", "icon.svg", "404.html"} {
 		b, err := os.ReadFile(filepath.Join(thePage, name))
 		if err != nil {
 			t.Fatal(err)

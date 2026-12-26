@@ -142,7 +142,7 @@ main() {
 
 	(cd -- "$source" && go run -buildvcs=false ./site --from="$root/release/site" \
 		--archives="$root/release" --fonts="$root/site/fonts" --figures="$tmp/bench.md" \
-		--commit="$(git rev-parse HEAD)" "$tmp/reglex/reglex" "$tmp/page") >&2 ||
+		--time="$(git log -1 --format=%ct "$rev")" --commit="$(git rev-parse HEAD)" "$tmp/reglex/reglex" "$tmp/page") >&2 ||
 		error 5 'the page does not build'
 	(cd -- "$source" && REGLEX_PAGE=$tmp/page REGLEX_PAGE_COMMAND=$tmp/reglex/reglex \
 		REGLEX_PAGE_FIGURES=$tmp/bench.md go test -count=1 ./site) >&2 ||

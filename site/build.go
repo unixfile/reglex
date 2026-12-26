@@ -297,7 +297,7 @@ func build(o options) error {
 	if err := fetchFonts(o.fonts, filepath.Join(o.out, "fonts")); err != nil {
 		return err
 	}
-	for _, name := range []string{"style.css", "page.js", "downloads.js", "icon.svg"} {
+	for _, name := range []string{"style.css", "page.js", "downloads.js", "icon.svg", "404.html"} {
 		if err := copyFile(filepath.Join("site", name), filepath.Join(o.out, name)); err != nil {
 			return err
 		}

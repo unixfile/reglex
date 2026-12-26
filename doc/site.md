@@ -19,9 +19,9 @@ The script refuses uncommitted changes and a commit that origin lacks. It takes 
 
 ## Serving it
 
-Any plain file server will do. Cloudflare Pages takes 25 MiB a file and 20,000 files on its free plan, as [its docs](https://developers.cloudflare.com/pages/platform/limits/) said on 2026-12-26, and the build fails over either. The page has 988 files, two archives for each language among them. The examples come as one module, and so do the themes.
+Any plain file server will do. Cloudflare Pages takes 25 MiB a file and 20,000 files on its free plan, as [its docs](https://developers.cloudflare.com/pages/platform/limits/) said on 2026-12-26, and the build fails over either. The page has 989 files, two archives for each language among them. The examples come as one module, and so do the themes.
 
-Every link inside the page is relative, so it works in a subdirectory too.
+Every link inside the page is relative, so it works in a subdirectory too. Only `404.html`, which Cloudflare Pages shows for a path that is not there, expects the root of a site.
 
 ## Working on it
 
