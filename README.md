@@ -2,7 +2,7 @@
 
 reglex generates fast lexers for syntax highlighting, as Go, C or JavaScript. A lexer is the part of a highlighter that splits source code into tokens, eg keywords, strings and comments, so that each kind can get its colour. There are lexers for 320 languages, eg Python, HTML and YAML.
 
-The rules for each language come from [chroma](https://github.com/alecthomas/chroma), a syntax highlighter in Go, used by eg the site generator Hugo. chroma keeps most of its lexers as XML files, many of them converted from the Python highlighter [Pygments](https://pygments.org). The rules are built on regular expressions, which chroma runs through a regex engine whenever it lexes a text. reglex reads the same files once and turns each into code that runs without one.
+The rules for each language come from [chroma](https://github.com/alecthomas/chroma), the syntax highlighter in Go that eg the site generator Hugo, the Git forge Gitea and GitHub's command `gh` use. chroma keeps most of its lexers as XML files, many of them converted from the Python highlighter [Pygments](https://pygments.org). The rules are built on regular expressions, which chroma runs through a regex engine whenever it lexes a text. reglex reads the same files once and turns each into code that runs without one.
 
 The generated lexers do far less work for the same tokens. Over 25 common languages the Go takes a median 23 times fewer CPU cycles than chroma v3.1.1 and the C 164, without UTF-8 decoding, as [doc/bench.md](doc/bench.md) shows. A program in eg Python or Rust can call the C, and the JavaScript runs in a browser.
 
