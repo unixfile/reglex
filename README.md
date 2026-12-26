@@ -2,6 +2,8 @@
 
 reglex generates fast lexers for syntax highlighting, as Go, C or JavaScript. A lexer is the part of a highlighter that splits source code into tokens, eg keywords, strings and comments, so that each kind can get its colour. There are lexers for 320 languages, eg Python, HTML and YAML.
 
+[reglex.frans.sh](https://reglex.frans.sh/) has a demo of each language and theme, and every lexer to download.
+
 The rules for each language come from [chroma](https://github.com/alecthomas/chroma), the syntax highlighter in Go that eg the site generator Hugo, the Git forge Gitea and GitHub's command `gh` use. chroma keeps most of its lexers as XML files, many of them converted from the Python highlighter [Pygments](https://pygments.org). The rules are built on regular expressions, which chroma runs through a regex engine whenever it lexes a text. reglex reads the same files once and turns each into code that runs without one.
 
 The generated lexers do far less work for the same tokens. Over 25 common languages the Go takes a median 23 times fewer CPU cycles than chroma v3.1.1 and the C 164, without UTF-8 decoding, as [doc/bench.md](doc/bench.md) shows. A program in eg Python or Rust can call the C, and the JavaScript runs in a browser.
@@ -10,7 +12,7 @@ The tokens are chroma's, except that empty ones are left out and a run of one-ch
 
 ## Install
 
-[The latest release](https://github.com/unixfile/reglex/releases/latest) has the command for Linux, macOS and Windows on amd64 and arm64. It needs nothing else and holds chroma's lexers and themes. Unpack it and put `reglex` in a directory of your `PATH`, eg on Linux:
+[The downloads](https://reglex.frans.sh/downloads.html) have the command for Linux, macOS and Windows on amd64 and arm64. It needs nothing else and holds chroma's lexers and themes. Unpack it and put `reglex` in a directory of your `PATH`, eg on Linux:
 
 ```sh
 tar xzf reglex-*-linux-amd64.tar.gz
@@ -23,7 +25,7 @@ With [Go](https://go.dev/dl/) 1.26 or later, this builds it into `~/go/bin`:
 go install github.com/unixfile/reglex@latest
 ```
 
-The release also has every lexer ready-made, as C and as JavaScript.
+The downloads also have every lexer ready-made, as C and as JavaScript, each alone or all at once.
 
 The examples below are for a shell. A command names what to write, eg `go`, then a directory and then the lexers. [chroma/lexers](chroma/lexers) has their names, and `--all` writes all 320.
 

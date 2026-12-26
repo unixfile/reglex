@@ -1,6 +1,6 @@
 # The page
 
-`site/` is the source of reglex's page: a demo of every language and theme, and how to get started. A second page, `downloads.html`, has the archives of everything and a list of the languages, each with its own, and a search. `release.sh site` writes it into `release/site/`, a directory of files for any plain file server. [release.md](release.md) describes the files beside it.
+`site/` is the source of [reglex.frans.sh](https://reglex.frans.sh/), reglex's page: a demo of every language and theme, and how to get started. A second page, `downloads.html`, has the archives of everything and a list of the languages, each with its own, and a search. `release.sh site` writes it into `release/site/`, a directory of files for any plain file server. [release.md](release.md) describes the files beside it.
 
 It has no framework, cookie or tracker, and asks no other host for anything. The demo runs the JavaScript lexers. A lexer is fetched when a text needs it, also one that a code block in Markdown names.
 
