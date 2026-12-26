@@ -109,6 +109,8 @@ type Run struct {
 	// free holds what lexers called on this text have done with, for the
 	// next one called.
 	free []*scratch
+	// batch is an empty list for the spans that lex hands on.
+	batch []Span
 }
 
 // scratch is what a lexer needs to lex a text, besides the text.
@@ -697,7 +699,14 @@ func (l *Lexer) Lex(r *Run, text, first string, nested bool) []chroma.Token {
 func (l *Lexer) lex(r *Run, text, first string, nested bool, give func(src string, spans []Span) bool) {
 	src, end := l.source(text, nested)
 	flush := func(spans []Span) bool { return give(src, spans) }
-	flush(l.run(r, make([]Span, 0, 2*batch), src, end, first, nested, flush))
+	out := r.batch
+	if out == nil {
+		out = make([]Span, 0, 2*batch)
+	}
+	r.batch = nil
+	out = l.run(r, out, src, end, first, nested, flush)
+	flush(out)
+	r.batch = out[:0]
 }
 
 // Tokenise lexes text as chroma's lexer for the file does. A state other
@@ -713,7 +722,7 @@ func (l *Lexer) Tokenise(text string, opts ...chroma.TokeniseOption) (iter.Seq[c
 		return nil, fmt.Errorf("%s: a text of %d bytes, at most %d", l.Name, n, MaxText-1)
 	}
 	return func(yield func(chroma.Token) bool) {
-		r := &Run{}
+		r := newRun()
 		give := func(src string, spans []Span) bool {
 			for _, s := range spans {
 				if !yield(chroma.Token{Type: chroma.TokenType(s.Type), Value: r.text(src, s)}) {
@@ -724,10 +733,12 @@ func (l *Lexer) Tokenise(text string, opts ...chroma.TokeniseOption) (iter.Seq[c
 		}
 		if o.State != "root" || l.Delegate == "" {
 			l.lex(r, text, o.State, o.Nested, give)
+			r.done()
 			return
 		}
 		src, _ := l.source(text, true)
 		give(src, l.all(r, nil, src, o.Nested))
+		r.done()
 	}, nil
 }
 

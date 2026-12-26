@@ -68,6 +68,8 @@ for _, text := range texts {
 
 The spans of a text are overwritten by those of the next. To keep several texts in one list, leave out `[:0]`: what is in the list stays as it is.
 
+The lexers keep their working memory from one text for the next, also between goroutines, and the garbage collector frees it when it is not used. With one list used again, most texts then need no new memory.
+
 ## More than one lexer
 
 Each lexer has a package of its own, since the generated files share names such as `_r0`. The lexers that one calls by a fixed name are written with it, and the program must import their packages too.

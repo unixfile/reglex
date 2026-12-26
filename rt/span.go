@@ -134,7 +134,7 @@ func (l *Lexer) Spans(text string) (src string, spans []Span) {
 // spans already in out are left as they are. Where it panics, out keeps
 // its length, and what lies past it is not defined.
 func (l *Lexer) SpansAppend(out []Span, text string) (src string, spans []Span) {
-	r := &Run{}
+	r := newRun()
 	n := len(out)
 	src = ensureLF(text)
 	if l.Delegate == "" {
@@ -154,5 +154,6 @@ func (l *Lexer) SpansAppend(out []Span, text string) (src string, spans []Span) 
 		}
 		src += strings.Join(r.made.texts, "")
 	}
+	r.done()
 	return src, spans
 }
