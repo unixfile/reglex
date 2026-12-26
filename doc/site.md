@@ -23,6 +23,8 @@ Any plain file server will do. Cloudflare Pages takes 25 MiB a file and 20,000 f
 
 Every link inside the page is relative, so it works in a subdirectory too. Only `404.html`, which Cloudflare Pages shows for a path that is not there, expects the root of a site.
 
+The site answers at an address of Cloudflare's as well, so each page names the one at reglex.frans.sh as canonical, for search engines. Change it in both templates when the site moves.
+
 ## Working on it
 
 The archives of the languages take most of the build, half an hour of CPU time. So write the page once, and take them from there after a change to the look:

@@ -122,6 +122,16 @@ func TestLinks(t *testing.T) {
 	}
 }
 
+// Each page names its address, since the site answers at Cloudflare's too.
+// Cloudflare Pages serves downloads.html without its suffix.
+func TestCanonical(t *testing.T) {
+	for name, path := range map[string]string{"index.html": "", "downloads.html": "downloads"} {
+		if link := `<link rel="canonical" href="https://reglex.frans.sh/` + path + `">`; strings.Count(read(t, name), link) != 1 {
+			t.Errorf("%s lacks %s", name, link)
+		}
+	}
+}
+
 // Cloudflare Pages shows 404.html for a path that is not there, at any depth,
 // so its links start at the root. Without the file it shows the front page.
 func TestNotFound(t *testing.T) {
@@ -146,7 +156,7 @@ func TestNoOtherHost(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		text := regexp.MustCompile(`<a href="https://[^"]*">`).ReplaceAllString(string(b), "")
+		text := regexp.MustCompile(`<(?:a|link rel="canonical") href="https://[^"]*">`).ReplaceAllString(string(b), "")
 		text = strings.ReplaceAll(text, "http://www.w3.org/2000/svg", "")
 		text = regexp.MustCompile(`(?s)<pre.*?</pre>|<textarea.*?</textarea>|<footer>.*?</footer>`).ReplaceAllString(text, "")
 		if i := strings.Index(text, "//"); i >= 0 && !strings.HasSuffix(name, ".js") {
