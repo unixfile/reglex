@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/alecthomas/chroma/v3"
 	"github.com/unixfile/reglex/rt"
 
 	_ "example.com/tea/lexers/json"
@@ -11,6 +12,6 @@ import (
 func main() {
 	src, spans := rt.Registered("JSON").Spans(`{"tea": 2.5, "cake": null}`)
 	for _, s := range spans {
-		fmt.Println(s.Type, src[s.Start:s.End])
+		fmt.Println(chroma.TokenType(s.Type), src[s.Start:s.End])
 	}
 }

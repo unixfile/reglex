@@ -21,7 +21,7 @@ A name that chroma lacks, or a file that is missing or is neither a lexer nor a 
 
 ## Calling
 
-This prints each token of an ASCII text with its type:
+This prints the type of each token and where it starts and ends, in characters:
 
 ```sh
 reglex c out json
@@ -33,21 +33,22 @@ cat >main.c <<'EOF'
 int main(void) {
 	static int32_t text[1 << 20];
 	int32_t n = 0;
-	for (int c; n < 1 << 20 && (c = getchar()) != EOF;)
-		text[n++] = c;
+	// Each character is one number. This decodes valid UTF-8.
+	for (int c; n < 1 << 20 && (c = getchar()) != EOF; text[n++] = c) {
+		int more = c < 0xC0 ? 0 : c < 0xE0 ? 1 : c < 0xF0 ? 2 : 3;
+		if (more)
+			c &= 0x3F >> more;
+		while (more--)
+			c = c << 6 | (getchar() & 0x3F);
+	}
 
 	rx_run r = {0};
 	if (rx_tokens(&r, rx_find_lexer("json"), text, n, 0) != 0) {
 		fprintf(stderr, "%s\n", r.trouble);
 		return 1;
 	}
-	for (int32_t i = 0; i < r.out.n; i++) {
-		rx_token t = r.out.t[i];
-		printf("%d\t", t.type);
-		for (int32_t k = t.start; k < t.end; k++)
-			putchar(r.bufs[t.buf].text[k]);
-		putchar('\n');
-	}
+	for (int32_t i = 0; i < r.out.n; i++)
+		printf("%d %d to %d\n", r.out.t[i].type, r.out.t[i].start, r.out.t[i].end);
 	rx_run_free(&r);
 }
 EOF
@@ -58,7 +59,7 @@ echo '{"a": 1}' | ./a.out
 
 A token is a type, chroma's `TokenType` number, and a span of a buffer. Buffer 0 is the text `rx_tokens` was given. The runtime adds a buffer for each text it makes: one with a newline added for a lexer that ensures one, the Other text it gives a delegate, and the tokens of a host's lexer. A text is an array of code points, `int32_t`, so a span counts characters.
 
-A caller with UTF-8 decodes it first.
+A caller with UTF-8 decodes it first, as above. The decoder there trusts its input, so a program that reads text from others needs one that checks. The text of a token `t` is `r.bufs[t.buf].text` from `t.start` to `t.end`.
 
 A call to a lexer goes through `rx_run.resolve`, which gives a lexer of the library or a host's lexer by a number of its own. Without a resolver, `rx_find_lexer` finds a lexer of the library by its name or an alias, as it is or else in lower case, as chroma's registry does. It does not go on to match file names, as the registry does last: `rx_match_filename` does that. The host lexes its texts through `rx_run.hostlex`, eg chroma's lexers written in Go.
 

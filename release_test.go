@@ -292,7 +292,8 @@ func TestReleaseLexers(t *testing.T) {
 			writeFile(t, filepath.Join(at, "main.mjs"), heredoc(t, "README.md", "main.mjs"))
 			got = run(t, at, node, "main.mjs")
 		}
-		if !strings.Contains(got, `"a"`) || !strings.Contains(got, "1") {
+		// The C prints positions, the JavaScript texts.
+		if want := map[string]string{"c": "2014 1 to 4\n", "js": `"a"`}[target]; got == "" || !strings.Contains(got, want) {
 			t.Errorf("%s: the example prints\n%s", target, got)
 		}
 	}

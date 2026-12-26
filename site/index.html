@@ -20,14 +20,7 @@
 
 <main>
 <h1>reglex</h1>
-<p>reglex generates lexers for syntax highlighting, as Go, C or JavaScript, from the rules of <a href="#credits">chroma and Pygments</a>.</p>
-<ul>
-	<li>In Go it takes {{.GoTimes}} times fewer CPU cycles than chroma. In C it takes {{.CTimes}} times fewer, without the decoding of UTF-8. Both are medians over {{.Over}} common languages. <a href="{{.URL}}/blob/master/doc/bench.md">How it was measured</a>.</li>
-	<li>It has <a href="downloads.html#languages">{{.Languages}} languages and file formats</a>, and each can be had alone.</li>
-	<li>The tokens are chroma’s, so its themes and formatters fit. <a href="{{.URL}}/blob/master/doc/departures.md">The few departures</a> are listed.</li>
-	<li>No regex engine runs. Every pattern is worked out when the lexer is generated.</li>
-</ul>
-
+<p>reglex is for programs that highlight code. One that uses <a href="#credits">chroma</a> keeps its tokens and themes, for a fraction of the CPU cycles. One that is not in Go gets the same lexers as C or JavaScript.</p>
 <figure id="demo" aria-label="Demo">
 	<div class="bar">
 		<label>Language
@@ -66,11 +59,23 @@
 	</figcaption>
 	<noscript><p>The demo needs JavaScript. Everything below works without it.</p></noscript>
 </figure>
+<ul>
+	<li>In Go it takes {{.GoTimes}} times fewer CPU cycles than chroma and is {{.GoFaster}} times faster by the clock. In C it takes {{.CTimes}} times fewer and is {{.CFaster}} times faster, without the decoding of UTF-8. These are medians over {{.Over}} common languages. <a href="{{.URL}}/blob/master/doc/bench.md">How it was measured</a>.</li>
+	<li>It has <a href="downloads.html#languages">{{.Languages}} languages and file formats</a>, and each can be had alone. Haxe, HTTP and Raku are missing, since chroma has them in Go and not as rules.</li>
+	<li>The tokens are chroma’s, so its themes and formatters fit. <a href="{{.URL}}/blob/master/doc/departures.md">The few departures</a> are listed.</li>
+	<li>No regex engine runs. reglex works out every pattern when it generates the lexer.</li>
+</ul>
 <p>The {{len .Themes}} themes are chroma’s own. <a href="dl/{{.AllThemes.File}}" download>{{.AllThemes.File}}</a> has them all as style sheets, and any made for chroma or Pygments fits too.</p>
-<p>No compiler has read the examples of some rare languages. <a href="{{.URL}}/issues">Corrections are welcome</a>.</p>
+<p>No compiler has read the demo’s examples of some rare languages. <a href="{{.URL}}/issues">Corrections are welcome</a>.</p>
 
 <section id="start">
 	<h2>Get started</h2>
+	<h3>Go</h3>
+	<p>The command writes a package for each language, and holds all the rules. It needs Go 1.26 or later. With this program in a new directory:</p>
+	<pre class="plate code" data-lang="go" data-name="main.go">{{.Snippets.main_go}}</pre>
+	<pre class="plate code shell" data-lang="bash">{{.Snippets.go_sh}}</pre>
+	<p><a href="{{.URL}}/blob/master/doc/go.md">More on the Go</a>. Each lexer is a <code>chroma.Lexer</code> too, so it fits where chroma does.</p>
+
 	<h3>JavaScript</h3>
 	<p>Get <a href="dl/json-js.tar.gz" download>json-js.tar.gz</a>, or <a href="downloads.html#languages">another language</a>. The files are plain modules, for a browser or for Node, with no build step.</p>
 	<pre class="plate code" data-lang="javascript" data-name="main.mjs">{{.Snippets.main_mjs}}</pre>
@@ -82,12 +87,6 @@
 	<pre class="plate code" data-lang="c" data-name="main.c">{{.Snippets.main_c}}</pre>
 	<pre class="plate code shell" data-lang="bash">{{.Snippets.c_sh}}</pre>
 	<p><a href="{{.URL}}/blob/master/doc/c.md">More on the C</a>, eg how to build it as WebAssembly.</p>
-
-	<h3>Go</h3>
-	<p>The command writes a package for each language, and holds all the rules. It needs Go 1.26 or later. With this program in a new directory:</p>
-	<pre class="plate code" data-lang="go" data-name="main.go">{{.Snippets.main_go}}</pre>
-	<pre class="plate code shell" data-lang="bash">{{.Snippets.go_sh}}</pre>
-	<p><a href="{{.URL}}/blob/master/doc/go.md">More on the Go</a>. Each lexer is a <code>chroma.Lexer</code> too, so it fits where chroma does.</p>
 </section>
 
 <section id="credits">

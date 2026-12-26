@@ -177,7 +177,7 @@ func TestExamplesRun(t *testing.T) {
 	want := map[string]string{
 		"main.mjs": "Punctuation {\nNameTag \"tea\"\nPunctuation :\nText  \nLiteralNumberFloat 2.5\n",
 		"main.c":   "5000 0 to 1\n2014 1 to 6\n",
-		"main.go":  "5000 {\n2014 \"tea\"\n",
+		"main.go":  "Punctuation {\nNameTag \"tea\"\n",
 	}
 	repo, err := os.Getwd()
 	if err != nil {
@@ -217,6 +217,15 @@ func TestExamplesRun(t *testing.T) {
 			out, err := cmd.Output()
 			if err != nil {
 				t.Fatalf("%v\n%s%s", err, out, errs.String())
+			}
+			if name == "main.c" {
+				// "é", "名" and "🔥" are one character each.
+				cmd := exec.Command(filepath.Join(dir, "a.out"))
+				cmd.Stdin = strings.NewReader(`["é名🔥", 1]`)
+				got, err := cmd.Output()
+				if err != nil || !strings.HasSuffix(string(got), "5000 9 to 10\n") {
+					t.Errorf("on characters of several bytes: %v\n%s", err, got)
+				}
 			}
 			if !strings.HasPrefix(string(out), want[name]) {
 				t.Errorf("it prints %q, not first %q", out, want[name])
@@ -376,7 +385,7 @@ func TestFigures(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := index(t)
-	for _, s := range []string{"In Go it takes " + p.GoTimes + " times", "In C it takes " + p.CTimes + " times fewer, without the decoding of UTF-8", "over " + p.Over + " common"} {
+	for _, s := range []string{"In Go it takes " + p.GoTimes + " times fewer CPU cycles than chroma and is " + p.GoFaster + " times faster", "In C it takes " + p.CTimes + " times fewer and is " + p.CFaster + " times faster, without the decoding of UTF-8", "over " + p.Over + " common"} {
 		if !strings.Contains(text, s) {
 			t.Errorf("the page lacks %q", s)
 		}
