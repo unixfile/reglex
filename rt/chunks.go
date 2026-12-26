@@ -72,7 +72,7 @@ func (ch *chunk) states(mk mark) []int {
 // from there to the next mark. With flush, as for loop, it hands the
 // tokens over in batches and each run of a chunk's tokens as one, without
 // a copy. It gives false when the text has no line start to cut at.
-func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t string, end, top int, out []Span, flush func([]Span) bool) ([]Span, bool) {
+func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, g *Sink, t string, end, top int, out []Span, flush func([]Span) bool) ([]Span, bool) {
 	k := runtime.GOMAXPROCS(0)
 	var starts []int
 	for i := 1; i < k; i++ {
@@ -119,7 +119,7 @@ func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t string, end, top int, out
 		if nl := strings.IndexByte(t[pos:learn], '\n'); nl >= 0 {
 			next = pos + nl + 1
 		}
-		out, pos, stack = l.loop(c, r, m, t, pos, end, top, stack, next, flush, out)
+		out, pos, stack = l.loop(c, r, m, g, t, pos, end, top, stack, next, flush, out)
 		on := stack[len(stack)-min(len(stack), keep):]
 		if len(on) == 0 || slices.Min(on) < 0 {
 			continue
@@ -144,7 +144,7 @@ func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t string, end, top int, out
 			ch := &chunks[i]
 			defer func() { recover() }()
 			ch.run.Limit, ch.run.made = r.Limit, r.made
-			cm := newM(t, r.Limit)
+			cm, cg := newM(t, r.Limit), Sink{}
 			lim := limit(i)
 			pos, stack := b, slices.Clone(start)
 			ch.out = make([]Span, 0, (lim-b)/8+16)
@@ -158,7 +158,7 @@ func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t string, end, top int, out
 				}
 				was := len(stack)
 				ch.run.low = was
-				ch.out, pos, stack = l.loop(c, &ch.run, cm, t, pos, end, top, stack, next, nil, ch.out)
+				ch.out, pos, stack = l.loop(c, &ch.run, cm, &cg, t, pos, end, top, stack, next, nil, ch.out)
 				d := len(stack)
 				prev := ch.marks[len(ch.marks)-1]
 				mk := mark{pos, len(ch.out), len(ch.run.Slow), d, ch.run.low, prev.top}
@@ -174,7 +174,7 @@ func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t string, end, top int, out
 		})
 	}
 	if pos < starts[0] && len(stack) > 0 {
-		out, pos, stack = l.loop(c, r, m, t, pos, end, top, stack, starts[0], flush, out)
+		out, pos, stack = l.loop(c, r, m, g, t, pos, end, top, stack, starts[0], flush, out)
 	}
 	wg.Wait()
 	for i := range starts {
@@ -186,7 +186,7 @@ func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t string, end, top int, out
 				continue
 			}
 			if mk.pos > pos {
-				out, pos, stack = l.loop(c, r, m, t, pos, end, top, stack, mk.pos, flush, out)
+				out, pos, stack = l.loop(c, r, m, g, t, pos, end, top, stack, mk.pos, flush, out)
 				continue
 			}
 			// The states on top that the loop and the chunk share, and
@@ -235,7 +235,7 @@ func (l *Lexer) lexChunks(c *compiled, r *Run, m *M, t string, end, top int, out
 			if i+1 < len(starts) {
 				stop = starts[i+1]
 			}
-			out, pos, stack = l.loop(c, r, m, t, pos, end, top, stack, stop, flush, out)
+			out, pos, stack = l.loop(c, r, m, g, t, pos, end, top, stack, stop, flush, out)
 		}
 	}
 	if stopped {

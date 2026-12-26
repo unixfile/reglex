@@ -106,6 +106,28 @@ type Run struct {
 	low int
 	// made holds the texts the lexers made, which chunks share.
 	made *made
+	// free holds what lexers called on this text have done with, for the
+	// next one called.
+	free []*scratch
+}
+
+// scratch is what a lexer needs to lex a text, besides the text.
+type scratch struct {
+	m     M
+	g     Sink
+	stack []int
+}
+
+// take gives a scratch for t.
+func (r *Run) take(t string) *scratch {
+	var s *scratch
+	if n := len(r.free); n > 0 {
+		s, r.free = r.free[n-1], r.free[:n-1]
+	} else {
+		s = &scratch{}
+	}
+	s.m.Text, s.m.Limit = t, matchLimit(t, r.Limit)
+	return s
 }
 
 // maxStuck is how often chroma's loop stays at one position before it
@@ -358,30 +380,32 @@ func (l *Lexer) run(r *Run, out []Span, t string, end int, first string, nested 
 	// called this one.
 	defer func(low int) { r.low = low }(r.low)
 	c := l.compile()
-	m := newM(t, r.Limit)
+	s := r.take(t)
+	m := &s.m
 	top, ok := c.index[first]
 	if !ok {
 		top = moveUnknown
 	}
 	if !nested && ChunkMin > 0 && len(t) >= ChunkMin && top >= 0 {
-		if chunked, ok := l.lexChunks(c, r, m, t, end, top, out, flush); ok {
+		if chunked, ok := l.lexChunks(c, r, m, &s.g, t, end, top, out, flush); ok {
 			return chunked
 		}
 	}
-	out, _, _ = l.loop(c, r, m, t, 0, end, top, []int{top}, -1, flush, out)
+	out, _, s.stack = l.loop(c, r, m, &s.g, t, 0, end, top, append(s.stack[:0], top), -1, flush, out)
+	r.free = append(r.free, s)
 	return out
 }
 
 // loop lexes t from pos with the stack of states, to end or, when stop is
 // not -1, to the first token that starts at or past stop. It gives the
 // tokens appended to out, and the position and the stack it stopped at.
-func (l *Lexer) loop(c *compiled, r *Run, m *M, t string, pos, end, top int, stack []int, stop int, flush func([]Span) bool, out []Span) ([]Span, int, []int) {
+func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top int, stack []int, stop int, flush func([]Span) bool, out []Span) ([]Span, int, []int) {
 	last, stuck := -1, 0
 	limit := end
 	if stop >= 0 {
 		limit = min(end, stop)
 	}
-	g := &Sink{Limit: limit, Batch: math.MaxInt, End: end, Lexer: l, Run: r}
+	*g = Sink{Limit: limit, Batch: math.MaxInt, End: end, Lexer: l, Run: r}
 	if flush != nil {
 		g.Batch = batch
 	}

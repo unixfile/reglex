@@ -20,10 +20,16 @@ const (
 // newM gives an M for text whose matches take at most limit steps, or the
 // default bound when limit is 0.
 func newM(text string, limit int) *M {
+	return &M{Text: text, Limit: matchLimit(text, limit)}
+}
+
+// matchLimit gives the steps a match in text may take: limit, or where that
+// is 0 what MaxSteps and StepsPerByte say.
+func matchLimit(text string, limit int) int {
 	if limit == 0 {
 		limit = int(min(MaxSteps+StepsPerByte*int64(len(text)), math.MaxInt))
 	}
-	return &M{Text: text, Limit: limit}
+	return limit
 }
 
 // Branch is an untried way on: an instruction, a position and the length
