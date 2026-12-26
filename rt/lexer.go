@@ -99,8 +99,9 @@ type Slow struct {
 
 // Run holds what the nested lexers of one text share.
 type Run struct {
-	Slow  []Slow
-	Limit int // steps a match may take, when 0 as MaxSteps and StepsPerByte say
+	callees callees
+	Slow    []Slow
+	Limit   int // steps a match may take, when 0 as MaxSteps and StepsPerByte say
 	// low is the least depth of the stack since the caller set it; the
 	// reset to the first state at a line end sets it to 0.
 	low int
@@ -139,6 +140,22 @@ const maxStuck = 1000
 // call lexes text for another lexer, appends its spans to out and gives
 // them. Their positions are in text, or from madeAt on in a text made.
 type call func(r *Run, out []Span, text string, nested bool) []Span
+
+// callee gives the lexer that l calls by name, or nil. A text often calls
+// the same one many times in a row, so r remembers the last.
+func (r *Run) callee(l *Lexer, name string) call {
+	if c := &r.callees; c.from != l || c.name != name || c.f == nil {
+		*c = callees{l, name, l.callee(name)}
+	}
+	return r.callees.f
+}
+
+// callees is the last lexer looked up: the one that from calls name.
+type callees struct {
+	from *Lexer
+	name string
+	f    call
+}
 
 // callee gives the lexer a call names, or nil.
 func (l *Lexer) callee(name string) call {
@@ -215,7 +232,7 @@ func (l *Lexer) all(r *Run, out []Span, text string, nested bool) []Span {
 	if l.Delegate == "" {
 		return l.nest(r, out, text, "root", nested)
 	}
-	root := l.callee(l.Delegate)
+	root := r.callee(l, l.Delegate)
 	if root == nil {
 		panic(Trouble("no such lexer"))
 	}
@@ -605,7 +622,7 @@ func (l *Lexer) emit(r *Run, out []Span, e *Emitter, t string, regs []int) []Spa
 		shift(out[n:], from)
 		return out
 	case "using":
-		f := l.callee(e.Name)
+		f := r.callee(l, e.Name)
 		if f == nil {
 			panic(Trouble("no such lexer"))
 		}
@@ -640,7 +657,7 @@ func (l *Lexer) emit(r *Run, out []Span, e *Emitter, t string, regs []int) []Spa
 	var sub call
 	if e.Kind == "usingbygroup" {
 		a, b := group(e.Lexer)
-		sub = l.callee(t[a:b])
+		sub = r.callee(l, t[a:b])
 	}
 	for i, k := range e.Kids {
 		if sub != nil && i == e.Code-1 {
