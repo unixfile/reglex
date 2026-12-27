@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"math/bits"
 	"os"
 	"path/filepath"
 	"slices"
@@ -149,11 +150,20 @@ func (g *jsgen) emitter(e *emitter) {
 	}
 }
 
+// smallLetters counts the small letters in the set a of ASCII characters.
+func smallLetters(a [2]uint64) int {
+	return bits.OnesCount64(a[1] >> ('a' - 64) & (1<<26 - 1))
+}
+
+// jsOne reports whether ru is a rule of one character whose matches in a
+// row give one token.
+func jsOne(ru *rule) bool {
+	return oneChar(ru.prog) != nil && len(ru.moves) == 0 && ru.emit != nil && ru.emit.kind == "token"
+}
+
 func (g *jsgen) rule(ru *rule) {
 	p := ru.prog
-	// A rule of one character whose matches in a row give one token.
-	one := oneChar(p) != nil && len(ru.moves) == 0 && ru.emit != nil && ru.emit.kind == "token"
-	g.n(p.groups, p.regs, b2i(one), len(p.code))
+	g.n(p.groups, p.regs, b2i(jsOne(ru)), len(p.code))
 	for i := range p.code {
 		in := &p.code[i]
 		g.n(int(in.op) | b2i(in.back)<<4 | b2i(in.not)<<5 | b2i(in.fold)<<6 | b2i(in.memo)<<7)
@@ -178,6 +188,41 @@ func (g *jsgen) rule(ru *rule) {
 	g.flag(ru.emit != nil)
 	if ru.emit != nil {
 		g.emitter(ru.emit)
+	}
+}
+
+// scans writes, for each rule whose matches in a row give one token, the
+// ASCII characters that no earlier rule can start with, as an index of the
+// rule and a set, and the pairs of characters that a run goes on over. d is
+// the state's automaton, or nil. A run without most letters is short, so
+// looking for one costs more than it gains.
+func (g *jsgen) scans(rules []*rule, d *rt.DFA) {
+	_, runs := dispatchOf(rules)
+	var list []int
+	for i, r := range runs {
+		if r != nil && jsOne(rules[i]) && smallLetters(r.ascii) >= 13 {
+			list = append(list, i)
+		}
+	}
+	g.n(len(list))
+	for _, i := range list {
+		g.n(i, g.set(&runeSet{ascii: runs[i].ascii}))
+		var p *pairs
+		if d != nil {
+			p = pairsOf(d, i, cStay{run: true, ascii: runs[i].ascii})
+		}
+		g.flag(p != nil)
+		if p == nil {
+			continue
+		}
+		g.n(g.set(&runeSet{ascii: p.after}))
+		for _, t := range [][128]uint8{p.x, p.y} {
+			var vs []int
+			for _, v := range t {
+				vs = append(vs, int(v))
+			}
+			g.runs(vs)
+		}
 	}
 }
 
@@ -420,6 +465,7 @@ func writeJS(l *lexer, file string, calls []string) []byte {
 	autoOf := map[string]int{}
 	var autos jsgen
 	count := 0
+	dfas := []*rt.DFA{nil}
 	auto := make([]int, len(states))
 	for i, s := range names {
 		if len(l.states[s]) == 0 {
@@ -435,6 +481,7 @@ func writeJS(l *lexer, file string, calls []string) []byte {
 				autos.automaton(d, groups)
 				count++
 				a = count
+				dfas = append(dfas, d)
 			}
 			autoOf[key] = a
 		}
@@ -454,6 +501,7 @@ func writeJS(l *lexer, file string, calls []string) []byte {
 			body.n(ids[ru])
 		}
 		body.n(auto[i])
+		body.scans(rules, dfas[auto[i]])
 	}
 	var head jsNumbers
 	head.flag(l.ensureNL)

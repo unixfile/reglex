@@ -462,9 +462,24 @@ class Job {
 	}
 }
 
-function encode(s) {
-	const t = new Uint16Array(s.length);
-	for (let i = 0; i < t.length; i++) t[i] = s.charCodeAt(i);
+// encoder writes a long text of ASCII characters alone faster than a loop
+// does. An engine may lack it.
+const encoder = typeof TextEncoder === "undefined" ? null : new TextEncoder();
+let bytes = new Uint8Array(0);
+
+function encode(s, to) {
+	const n = s.length;
+	const t = to === undefined ? new Uint16Array(n) : to.subarray(0, n);
+	if (encoder !== null && n >= 256 && n <= MAX_SPARE) {
+		if (bytes.length < n) bytes = new Uint8Array(Math.min(2 * n, MAX_SPARE));
+		// As many bytes as characters, and all read: each is ASCII.
+		const { read, written } = encoder.encodeInto(s, bytes);
+		if (read === n && written === n) {
+			t.set(n === bytes.length ? bytes : bytes.subarray(0, n));
+			return t;
+		}
+	}
+	for (let i = 0; i < n; i++) t[i] = s.charCodeAt(i);
 	return t;
 }
 
@@ -625,6 +640,10 @@ function call(job, c, t, base, nested, out) {
 	}
 }
 
+// What spans used for one text, for the next: null while a call uses it.
+const MAX_SPARE = 1 << 18;
+let spareText = null, spareSpans = null;
+
 export class Lexer {
 	constructor(name, aliases, strings, data) {
 		this.name = name;
@@ -683,11 +702,16 @@ export class Lexer {
 		});
 		const autos = d.list(() => readAutomaton(d));
 		this.states = d.list(() => {
-			const s = { name: strings[d.n()], rules: null, auto: null };
+			// scans has, by rule, what a match of the rule goes on over, or null.
+			const s = { name: strings[d.n()], rules: null, auto: null, scans: null };
 			if (d.n()) {
 				s.rules = d.list(() => rules[d.n()]);
 				const a = d.n();
 				if (a) s.auto = autos[a - 1];
+				for (let k = d.n(); k > 0; k--) {
+					if (s.scans === null) s.scans = new Array(s.rules.length).fill(null);
+					s.scans[d.n()] = readScan(d, this.sets);
+				}
 			}
 			return s;
 		});
@@ -820,6 +844,7 @@ export class Lexer {
 						ran = null;
 					} else if (rule.emit === null || rule.emit.kind === TOKEN) {
 						to = ends;
+						if (rule.one && st.scans !== null && st.scans[w] !== null) to = scanFrom(st.scans[w], t, to, end);
 						const e = rule.emit;
 						if (e !== null && e.type !== IGNORE) {
 							if (rule === ran && out.a[out.n - 1] === base + pos) out.a[out.n - 1] = base + to;
@@ -967,8 +992,14 @@ export class Lexer {
 	// and where the token starts and ends in text, in UTF-16 units. A
 	// newline that the lexer adds to a text without one is left out.
 	spans(text, options) {
-		const src = encode(text), t = lineEnds(src);
-		const out = new Spans();
+		// The memory of the last text is used again, unless a call is inside
+		// another or options may keep the text.
+		let room = spareText, out = spareSpans;
+		spareText = spareSpans = null;
+		if (room === null || room.length < text.length) room = new Uint16Array(Math.max(2 * text.length, 1024));
+		if (out === null) out = new Spans();
+		out.n = 0;
+		const src = options ? encode(text) : encode(text, room), t = lineEnds(src);
 		this.all(new Job(options), t, 0, false, out);
 		const a = out.a;
 		let n = 0;
@@ -993,6 +1024,8 @@ export class Lexer {
 				a[i + 2] = at[a[i + 2]];
 			}
 		}
+		if (room.length <= MAX_SPARE) spareText = room;
+		if (a.length <= MAX_SPARE) spareSpans = out;
 		return a.slice(0, n);
 	}
 
@@ -1024,7 +1057,7 @@ function move(depths, moves, state) {
 	for (let i = 0; i < moves.length; i++) {
 		const m = moves[i];
 		if (m.check && depths.length === 0) throw new Error("pop of an empty stack");
-		if (m.pop > 0) depths.length = Math.max(0, depths.length - m.pop);
+		if (m.pop > 0) for (let k = m.pop; k > 0 && depths.length > 0; k--) depths.pop();
 		else if (!m.check) depths.push(m.state < 0 ? state : m.state);
 	}
 }
@@ -1047,6 +1080,40 @@ function splitNewline(job, out, from, end) {
 		if (at < end) out.add(type, at, end);
 		const p = job.make(Uint16Array.of(10));
 		out.add(type, p, p + 1);
+	}
+}
+
+// readScan reads what a run of one rule goes on over: the characters with 1
+// in on and, past a character with 1 in after, one where it and the next
+// have a bit in common, the first in x and the second in y.
+function readScan(d, sets) {
+	const scan = { on: sets[d.n()].ascii, after: null, x: null, y: null };
+	if (d.n() === 0) return scan;
+	scan.after = sets[d.n()].ascii;
+	const table = () => {
+		const a = new Uint8Array(128);
+		for (let i = 0; i < 128; ) {
+			const v = d.n();
+			for (let k = d.n(); k >= 0; k--) a[i++] = v;
+		}
+		return a;
+	};
+	scan.x = table();
+	scan.y = table();
+	return scan;
+}
+
+// scanFrom gives where the run that a match ending at pos starts ends. The
+// match is of one character, so pos is not 0.
+function scanFrom(scan, t, pos, end) {
+	const on = scan.on, x = scan.x;
+	for (;;) {
+		let c = 0;
+		while (pos < end && (c = t[pos]) < 128 && on[c] === 1) pos++;
+		if (x === null || pos + 1 >= end || c >= 128) return pos;
+		const next = t[pos + 1], before = t[pos - 1];
+		if (next >= 128 || before >= 128 || (x[c] & scan.y[next]) === 0 || scan.after[before] === 0) return pos;
+		pos++;
 	}
 }
 

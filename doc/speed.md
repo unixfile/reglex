@@ -608,3 +608,28 @@ Four commits, timed together, a7e5d86 against d5e71ae:
 | Tokens | 0.868 | 0.570 Docker | 0.974 C |
 
 With a used list Makefile took 0.737 of the cycles, TOML 0.838, YAML 0.849 and Markdown 0.881. The median spread was 1.0% there, 2.6% with a new list and 2.2% for tokens. By the wall time the medians are 0.954, 0.981 and 0.923. The C, whose code did not change, came out at 1.002, from 0.937 for Docker to 1.020 for TOML.
+
+## The JavaScript, 2026-12-27
+
+The repository has no benchmark of the JavaScript yet, so the figures of this section are trials, of 2026-12-27 on 6822b99. They time `spans` on the texts of [bench.md](bench.md), 25 languages in three rounds, each language in a Node 20.19 of its own that has run it for a second before, on a Core Ultra 5 125H. The figures are cycles over those of the form before. A change in the runtime moves a language by up to 5% even where it does nothing for it, since V8 then compiles the loop another way.
+
+| Step | Median | Least | Most |
+|---|---|---|---|
+| Runs of text, and the memory of one text used for the next | 0.842 | 0.586 Nix | 0.868 YAML |
+| The engine encodes a text of ASCII characters | 0.946 | 0.862 JSON | 1.012 HTML |
+
+### Runs of text
+
+A rule that takes one character went through the automaton for each. The runtime now goes on over the characters that no earlier rule can start with, and over a space by the character after it, as the generated Go does. With this for every such rule, 256 lexers had runs, and the median stayed at 1.002, with 1.035 for CSS. A run is now looked for only where it takes at least half the letters. That leaves 31 lexers, Markdown and Nix among the 25.
+
+### Memory used again
+
+Each call of `spans` made a list for the characters of the text and one for its spans, which grew by copies. Both are now kept for the next call, up to 262,144 entries. The stack of states is cut by `pop`, not by setting its length. Alone, timed with runs in every lexer, this took a median 0.830.
+
+### The engine's encoder
+
+A text's characters were copied one at a time into a list of numbers. `TextEncoder` does it faster for a text of ASCII characters alone, which is seen from the count of bytes it writes. Another text, and an engine without it, takes the loop as before.
+
+### Tried and not kept
+
+One test in place of two in the loop over the automaton, and cells with a sign, gained nothing.

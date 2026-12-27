@@ -6,6 +6,7 @@
 - `SpansAppend` in Go gives the spans in a list that the program uses again
 - The Go lexers use the working memory of one text again for the next, so many short texts leave the garbage collector little to do
 - Markdown lexes faster in Go, and so do languages that call others for short texts, eg Makefile and Docker
+- The JavaScript lexers take about a fifth fewer CPU cycles, and Markdown and Nix a third or more
 - `release.sh` writes the JavaScript lexers as an npm package too, with types for TypeScript
 - The generated Go scans runs of characters with a table of bytes, which is faster
 - The cursor stays on the text when the code box of the homepage scrolls
