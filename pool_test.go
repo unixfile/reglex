@@ -26,6 +26,8 @@ func TestPool(t *testing.T) {
 		t.Fatal(err)
 	}
 	bad := l.runtime(vm)
+	// With a registry, a call that finds nothing panics.
+	bad.SetRegistry(chroma.NewLexerRegistry())
 	panics := func() (e any) {
 		defer func() { e = recover() }()
 		bad.Spans("ababac!ab")

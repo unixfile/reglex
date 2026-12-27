@@ -117,6 +117,29 @@ type generator struct {
 	funcs  bytes.Buffer
 }
 
+// writeConf writes what chroma's registry finds l by.
+func writeConf(w *bytes.Buffer, l *lexer) {
+	fmt.Fprintf(w, "\tConf: &chroma.Config{\n\t\tName: %q,\n", l.name)
+	for _, f := range []struct {
+		name  string
+		texts []string
+	}{{"Aliases", l.aliases}, {"Filenames", l.filenames}, {"AliasFilenames", l.aliasFilenames}} {
+		if len(f.texts) > 0 {
+			fmt.Fprintf(w, "\t\t%s: %#v,\n", f.name, f.texts)
+		}
+	}
+	if l.priority != 1 {
+		fmt.Fprintf(w, "\t\tPriority: %v,\n", l.priority)
+	}
+	if l.ensureNL {
+		w.WriteString("\t\tEnsureNL: true,\n")
+	}
+	if l.delegate != "" {
+		fmt.Fprintf(w, "\t\tDelegate: %q,\n", l.delegate)
+	}
+	w.WriteString("\t},\n")
+}
+
 // writeGo gives the Go source of l for package pkg.
 func writeGo(l *lexer, pkg string) ([]byte, error) {
 	g := &generator{sets: map[string]string{}}
@@ -152,6 +175,7 @@ func writeGo(l *lexer, pkg string) ([]byte, error) {
 		w.WriteString("},\n")
 	}
 	w.WriteString("\t},\n")
+	writeConf(w, l)
 	// States with the same rules share an automaton.
 	autos := map[string]string{}
 	var autoNames []string

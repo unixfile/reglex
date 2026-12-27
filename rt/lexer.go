@@ -18,8 +18,8 @@ type Lexer struct {
 	Delegate string // the lexer that lexes this one's Other tokens
 	EnsureNL bool
 	States   map[string][]*Rule
-	// Find gives the lexer a call names. When nil, chroma's registry
-	// gives it.
+	// Find gives the lexer a call names. When nil, the registry that
+	// SetRegistry set gives it, and without one the lexers registered.
 	Find func(name string) Callee
 	// FindLexer, when not nil, is asked before Find and gives the lexer a
 	// call names where it is one of reglex's, else nil. Its spans need no
@@ -157,6 +157,18 @@ type callees struct {
 	f    call
 }
 
+// alone reports whether nothing was set to give l the lexers it calls, so
+// that those registered do.
+func (l *Lexer) alone() bool { return l.FindLexer == nil && l.Find == nil && l.registry == nil }
+
+// plain is called for the root lexer that a lexer alone lacks.
+func plain(_ *Run, out []Span, text string, _ bool) []Span {
+	if text == "" {
+		return out
+	}
+	return append(out, span(chroma.Text, 0, len(text)))
+}
+
 // callee gives the lexer a call names, or nil.
 func (l *Lexer) callee(name string) call {
 	if l.FindLexer != nil {
@@ -172,6 +184,12 @@ func (l *Lexer) callee(name string) call {
 		return func(r *Run, out []Span, text string, nested bool) []Span {
 			return r.place(out, f(r, text, nested), text)
 		}
+	}
+	if l.alone() {
+		if q := lookup(name); q != nil {
+			return q.called
+		}
+		return nil
 	}
 	if l.registry == nil {
 		return nil
@@ -234,7 +252,10 @@ func (l *Lexer) all(r *Run, out []Span, text string, nested bool) []Span {
 	}
 	root := r.callee(l, l.Delegate)
 	if root == nil {
-		panic(Trouble("no such lexer"))
+		if !l.alone() {
+			panic(Trouble("no such lexer"))
+		}
+		root = plain
 	}
 	lang := l.nest(r, nil, text, "root", nested)
 	var b strings.Builder
@@ -630,11 +651,22 @@ func (l *Lexer) emit(r *Run, out []Span, e *Emitter, t string, regs []int) []Spa
 		return out
 	case "using":
 		f := r.callee(l, e.Name)
-		if f == nil {
+		if f == nil && !l.alone() {
 			panic(Trouble("no such lexer"))
 		}
 		if from == to {
 			return out
+		}
+		if f == nil {
+			// The text is plain, or what the call makes of text that the
+			// other lexer leaves to others, eg a string.
+			typ := chroma.Text
+			for _, rm := range e.Remap {
+				if rm[0] == chroma.Other {
+					typ = rm[1]
+				}
+			}
+			return append(out, span(typ, from, to))
 		}
 		out = f(r, out, t[from:to], true)
 		shift(out[n:], from)
@@ -785,15 +817,3 @@ func (l *Lexer) AnalyseText(text string) float32 {
 	}
 	return l.analyser(text)
 }
-
-// registered holds the lexers that Register was given, by name.
-var registered = map[string]*Lexer{}
-
-// Register keeps l under its name, as its XML file's config gives it.
-func Register(name string, l *Lexer) *Lexer {
-	registered[name] = l
-	return l
-}
-
-// Registered gives the lexer of that name, or nil.
-func Registered(name string) *Lexer { return registered[name] }

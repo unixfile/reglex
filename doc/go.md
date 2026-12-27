@@ -53,7 +53,7 @@ for _, s := range spans {
 }
 ```
 
-A span is three 32-bit numbers: the type, and where the token starts and ends in `src`, in bytes. `src` is the text as the lexer reads it, with `\n` as its line ends and U+FFFD for each byte of bad UTF-8. A text that a lexer made follows it, eg the newline some lexers add to a text without one. `Spans` panics where chroma does and on a text of 1 GiB or more, for which `Tokenise` gives an error.
+A span is three 32-bit numbers: the type, and where the token starts and ends in `src`, in bytes. `src` is the text as the lexer reads it, with `\n` as its line ends and U+FFFD for each byte of bad UTF-8. A text that a lexer made follows it, eg the newline some lexers add to a text without one. `Spans` panics where chroma does, apart from [the departures](departures.md), and on a text of 1 GiB or more, for which `Tokenise` gives an error.
 
 `Spans` makes a new list for each text. A program that lexes many texts can use one list again with `SpansAppend`, which appends to the list it is given:
 
@@ -86,9 +86,21 @@ For colours in the elements themselves, line numbers or a whole page, give the t
 
 ## More than one lexer
 
-Each lexer has a package of its own, since the generated files share names such as `_r0`. The lexers that one calls by a fixed name are written with it, and the program must import their packages too.
+Each lexer has a package of its own, since the generated files share names such as `_r0`. Some lexers call others, eg HTML those of CSS and JavaScript, and Go that of Go Template for a raw string. `reglex go` writes the lexers called by a fixed name too, but Go does not import them by itself. Import them beside the one you use:
 
-A lexer that calls others, eg HTML for CSS and JavaScript, needs to be told where they are. Without that it panics at the first call with "no such lexer". This gives it the generated lexers the program holds, and chroma's own for the rest:
+```go
+import (
+	_ "example.com/hl/lexers/css"
+	_ "example.com/hl/lexers/html"
+	_ "example.com/hl/lexers/javascript"
+)
+```
+
+A lexer finds those it calls among the lexers imported, by the names, aliases and file names that chroma's registry goes by. A name that comes from the text, eg of a code block in Markdown, is looked up the same way, so import the languages such texts need. The text for a lexer that is not imported comes out plain: as `Text`, or as `LiteralString` for a raw string of Go.
+
+### chroma's lexers for the rest
+
+A program can let chroma's own lexers take the calls to languages it has no generated lexer for, eg HTTP, which reglex lacks. This does it for one lexer. Do the same for each generated lexer that calls others:
 
 ```go
 l := rt.Registered("HTML")
@@ -102,7 +114,7 @@ l.FindLexer = func(name string) *rt.Lexer {
 }
 ```
 
-`lexers` is chroma's package. The detour through its registry finds a lexer by an alias, since rules call `Javascript` what chroma registers as `JavaScript`. Do the same for each generated lexer that calls others.
+`lexers` is chroma's package, and it brings all of chroma's lexers into the program. With a registry, `FindLexer` or `Find` set, a lexer no longer looks among those imported by itself, and a call by a fixed name that finds nothing panics with "no such lexer", as in chroma.
 
 The lexers work in spans inside. `Tokenise` and `Tokens` make chroma's tokens from them. A lexer that calls another asks `FindLexer` for it, where that is set, before `Find`, whose lexers give tokens. `TestSpans` checks the spans against `Tokens` on every sample.
 

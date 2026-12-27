@@ -15,7 +15,7 @@ reglex translates chroma's XML files and nothing else. chroma v3.1.1 writes four
 
 Without help, a missing language has no lexer, and a block of it in eg Markdown gets the tokens of a block in an unknown language, where chroma would lex it. How a program supplies the lexer depends on the output:
 
-- Go: `SetRegistry` with chroma's registry, and chroma's own lexer does it, [go.md](go.md)
+- Go: `SetRegistry` with chroma's registry, and chroma's own lexer does it, [go.md](go.md#chromas-lexers-for-the-rest)
 - C: `rx_run.resolve` and `rx_run.hostlex`, with a lexer from the program, [c.md](c.md)
 - JavaScript: `setResolver`, with a lexer from the page, [js.md](js.md)
 
@@ -28,6 +28,8 @@ The two lexers of Plan 9 rc differ. On chroma's sample of 1,179 characters they 
 reglex leaves out empty tokens, and gives a run of one-character tokens of one type as one token. The text and the type of each character are chroma's.
 
 chroma's `lexers.Get` finds a lexer by name or alias and then tries the name as a file name. The C and the JavaScript keep the two apart: `rx_find_lexer` and `find` take a name or an alias, `rx_match_filename` and `matchFilename` a file name. Neither guesses a language from the text, as `lexers.Analyse` does. A file name of a missing language gives no lexer, or that of another language with the same pattern.
+
+A lexer of chroma's without a registry panics when it calls another. A generated Go lexer without one looks among the lexers the program imports. If the one called is not there, its text comes out plain: as `Text`, or as `LiteralString` for a raw string of Go. With a registry set, a call that finds nothing panics as in chroma.
 
 ## Bounds
 

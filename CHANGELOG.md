@@ -4,6 +4,8 @@
 
 - `rt/html` in Go writes a text as highlighted HTML, the same as chroma's formatter gives with classes
 - `SpansAppend` in Go gives the spans in a list that the program uses again
+- A Go lexer finds the lexers it calls among those the program imports, without `SetRegistry` or `FindLexer`. Before, eg Go panicked on a raw string and HTML on a script. The text for a lexer that is not imported comes out plain. Write the lexers again to get this for aliases too
+- `Config` of a generated Go lexer has chroma's aliases, file names and priority
 - The Go lexers use the working memory of one text again for the next, so many short texts leave the garbage collector little to do
 - Markdown lexes faster in Go, and so do languages that call others for short texts, eg Makefile and Docker
 - The JavaScript lexers take about a fifth fewer CPU cycles, and Markdown and Nix a third or more
