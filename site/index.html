@@ -62,7 +62,7 @@
 <ul>
 	<li>chroma is a Go library. reglex writes its lexers as JavaScript, C and Go, so a web page or a program in another language gets the same tokens without Go.</li>
 	<li>In Go it takes <strong>{{.GoTimes}} times fewer CPU cycles</strong> than chroma, and in C <strong>{{.CTimes}} times fewer</strong>, without the decoding of UTF-8. By the clock they are {{.GoFaster}} and {{.CFaster}} times faster. These are medians over {{.Over}} common languages. <a href="{{.URL}}/blob/master/doc/bench.md">How it was measured</a>.</li>
-	<li>The price is size, since each pattern becomes code. A small Go program with the Python lexer is 6.7 MB, and one with all of chroma’s languages is 6.3 MB. So take only <a href="{{.URL}}/blob/master/doc/go.md#size-and-build-time">the languages you need</a>.</li>
+	<li>The price is size. In a Go program, each language adds its own code: JSON makes a small program 2 MB larger, and Python 5.5 MB. All of chroma’s languages together add 5 MB, since they share one regex engine. So take only <a href="{{.URL}}/blob/master/doc/go.md#size-and-build-time">the languages you need</a>.</li>
 	<li>It has <a href="downloads.html#languages">{{.Languages}} languages and file formats</a>, and each can be had alone. Haxe, HTTP and Raku are missing, since chroma has them in Go and not as rules.</li>
 	<li>The tokens are chroma’s, so its themes and formatters fit. <a href="{{.URL}}/blob/master/doc/departures.md">The few departures</a> are listed.</li>
 	<li>No regex engine runs. reglex works out every pattern when it generates the lexer.</li>
