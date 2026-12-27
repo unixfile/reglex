@@ -49,6 +49,10 @@ go test -tags gen -count=1 -v -timeout 1800s .
 
 On 2026-12-23 it found that reglex compared lower case where regexp2 folds case, when a rule matches a group's text again. That took some 36 million texts, and 35ff385 fixes it. The fixed lexers, as instructions, Go and C, then ran on 621,979,863 texts in 12 hours on 10 threads of a Core Ultra 5 125H. No output differed. The texts kept by then took 20,687,732 of the 29,173,825 transitions.
 
+On 2026-12-27 the lexers of 2b15607, the same as those of v0.2.0, ran on from the texts kept so far, in ten parts of an hour on a Xeon E5-2650 v4. The instructions, the Go and the C ran on 300,069,623 texts, and the JavaScript on 122,713,347. No output differed.
+
+Another 102,715 and 34,942 texts were left out, since chroma gave up on them or reglex ran out of steps. The texts kept by then took 22,452,498 of the transitions on the first side and 21,504,708 on the JavaScript side.
+
 One more test parses the help of the commands with docopt-ng, the maintained Python docopt parser, run through `uv`. It skips when `uv` is missing.
 
 ## The pipeline
