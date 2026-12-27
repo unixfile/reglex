@@ -78,6 +78,7 @@ func TestJSRules(t *testing.T) {
 		{"pop of all", `<rule pattern="a"><token type="Text"/><pop depth="3"/></rule>`, "ab", `[[8000,"a"],[-11,"b"]]`},
 		{"backreference", `<rule pattern="(?i)(['aé])\1"><token type="Name"/></rule>`, "aAéÉa", `[[2000,"aA"],[2000,"éÉ"],[-11,"a"]]`},
 		{"backreference by simple folding", `<rule pattern="(?i)([sİ])\1"><token type="Name"/></rule>`, "sſİi", `[[2000,"sſ"],[-11,"İ"],[-11,"i"]]`},
+		{"jump over a loop", `<rule pattern="/\*[\w\W]*?\*/"><token type="Name"/></rule><rule pattern="(&lt;)([\w\W]*)(&gt;)"><bygroups><token type="Text"/><token type="Name"/><token type="Text"/></bygroups></rule>`, "/*é*😀**/<a>é><a/*", `[[2000,"/*é*😀**/"],[8000,"<"],[2000,"a>é"],[8000,">"],[-11,"<"],[-11,"a"],[-11,"/"],[-11,"*"]]`},
 		{"look behind", `<rule pattern="(?&lt;=😀)b"><token type="Name"/></rule><rule pattern="😀"><token type="Text"/></rule>`, "b😀b", `[[-11,"b"],[8000,"😀"],[2000,"b"]]`},
 	} {
 		t.Run(c.name, func(t *testing.T) {

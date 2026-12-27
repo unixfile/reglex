@@ -17,7 +17,7 @@ const MADE = 2 ** 30; // where the positions of texts that lexers made start
 // The instructions.
 const CHAR = 0, SPLIT = 1, JMP = 2, MATCH = 3, SAVE = 4, CAP = 5, MOVED = 6, LOOK = 7, CUT = 8, SAME = 9, AT = 10;
 // Flags of an instruction.
-const BACK = 16, NOT = 32, FOLD = 64, MEMO = 128;
+const BACK = 16, NOT = 32, FOLD = 64, MEMO = 128, SKIP = 256;
 // Flags of an automaton's state: a match ends before the character that led
 // to it; it settles on a rule whose end is known; that end is past the
 // character; slots are set on the way in; it reads no further.
@@ -254,6 +254,13 @@ function run(code, sets, t, n, pc, pos) {
 				break;
 			}
 			case SPLIT:
+				if (op & SKIP) {
+					// One character alone can end the loop, so it goes on there.
+					// Each character on the way counts as a step.
+					const stop = code[at + 3], from = pos;
+					while (pos < n && t[pos] !== stop) pos++;
+					steps += pos - from;
+				}
 				if (op & MEMO && steps >= MEMO_AFTER) {
 					const k = pc * 2 ** 31 + pos;
 					if (seen.has(k)) break;
@@ -692,6 +699,7 @@ export class Lexer {
 						code[i + 1] = d.n();
 						code[i + 2] = d.n();
 				}
+				if (op & SKIP) code[i + 3] = d.n();
 			}
 			r.code = code;
 			// A move pushes state, or the state it is in at -1, or pops.

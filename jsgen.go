@@ -166,7 +166,8 @@ func (g *jsgen) rule(ru *rule) {
 	g.n(p.groups, p.regs, b2i(jsOne(ru)), len(p.code))
 	for i := range p.code {
 		in := &p.code[i]
-		g.n(int(in.op) | b2i(in.back)<<4 | b2i(in.not)<<5 | b2i(in.fold)<<6 | b2i(in.memo)<<7)
+		stop, skip := loopStop(p, i)
+		g.n(int(in.op) | b2i(in.back)<<4 | b2i(in.not)<<5 | b2i(in.fold)<<6 | b2i(in.memo)<<7 | b2i(skip)<<8)
 		switch in.op {
 		case opChar:
 			g.n(g.set(in.class.runes()))
@@ -174,6 +175,9 @@ func (g *jsgen) rule(ru *rule) {
 			g.n(in.x)
 		case opSplit, opCap, opMoved, opLook, opCut:
 			g.n(in.x, in.y)
+		}
+		if skip {
+			g.n(int(stop))
 		}
 	}
 	g.n(len(ru.moves))

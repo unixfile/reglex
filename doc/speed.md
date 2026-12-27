@@ -625,12 +625,13 @@ Lua took 0.894 with a used list, and Nix, next, 0.967. The median spread was 1.2
 
 ## The JavaScript, 2026-12-27
 
-The repository has no benchmark of the JavaScript yet, so the figures of this section are trials, of 2026-12-27 on 6822b99. They time `spans` on the texts of [bench.md](bench.md), 25 languages in three rounds, each language in a Node 20.19 of its own that has run it for a second before, on a Core Ultra 5 125H. The figures are cycles over those of the form before. A change in the runtime moves a language by up to 5% even where it does nothing for it, since V8 then compiles the loop another way.
+The repository has no benchmark of the JavaScript yet, so the figures of this section are trials, of 2026-12-27 on 6822b99, and on 69c1bdc for the jump. They time `spans` on the texts of [bench.md](bench.md), 25 languages in three rounds, each language in a Node 20.19 of its own that has run it for a second before, on a Core Ultra 5 125H. The figures are cycles over those of the form before. A change in the runtime moves a language by up to 5% even where it does nothing for it, since V8 then compiles the loop another way.
 
 | Step | Median | Least | Most |
 |---|---|---|---|
 | Runs of text, and the memory of one text used for the next | 0.842 | 0.586 Nix | 0.868 YAML |
 | The engine encodes a text of ASCII characters | 0.946 | 0.862 JSON | 1.012 HTML |
+| A jump over a loop's characters | 1.001 | 0.421 Markdown | 1.023 CSS |
 
 ### Runs of text
 
@@ -644,6 +645,14 @@ Each call of `spans` made a list for the characters of the text and one for its 
 
 A text's characters were copied one at a time into a list of numbers. `TextEncoder` does it faster for a text of ASCII characters alone, which is seen from the count of bytes it writes. Another text, and an engine without it, takes the loop as before.
 
+### The loop's jump
+
+A profile of Markdown showed 61% of its time in the matcher, and 93% of the matcher's steps in one rule, the one for a block of code. The matcher took five steps at nearly each character of a block to see whether it ends there. It now goes on at the next character that can end the loop, as the generated Go does. reglex finds these loops when it writes a lexer and puts the character into the lexer's data, which grows all 320 lexers by 0.3%.
+
+Lua took 0.850 and Rust 0.929. The other languages stayed within 2.3%, at a median spread of 1.5%.
+
 ### Tried and not kept
+
+The engine's `indexOf` for the jump took the same time as a plain loop on Markdown, Lua and C#.
 
 One test in place of two in the loop over the automaton, and cells with a sign, gained nothing.
