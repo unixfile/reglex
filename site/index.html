@@ -34,12 +34,12 @@
 			<select id="theme" autocomplete="off" data-light="{{.Light.Name}}" data-dark="{{.Dark.Name}}">
 				<option value="">as the page</option>
 				<optgroup label="Light">
-				{{- range .Themes}}{{if not .Dark}}
+				{{- range .Themes}}{{if not (or .Dark .Unfit)}}
 					<option>{{.Name}}</option>
 				{{- end}}{{end}}
 				</optgroup>
 				<optgroup label="Dark">
-				{{- range .Themes}}{{if .Dark}}
+				{{- range .Themes}}{{if and .Dark (not .Unfit)}}
 					<option>{{.Name}}</option>
 				{{- end}}{{end}}
 				</optgroup>

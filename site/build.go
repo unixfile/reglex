@@ -181,6 +181,7 @@ func (l language) Names() string {
 type theme struct {
 	Name     string
 	Dark     bool
+	Unfit    bool              // left out of the menu
 	Back, On string            // the background, and the colour of plain text
 	Rules    map[string]string // the classes of each declaration
 }
@@ -569,6 +570,10 @@ var (
 	backing   = regexp.MustCompile(`background-color: (#[0-9a-f]+)`)
 )
 
+// noGround are the dark themes whose file in chroma gives the background as
+// the colour of the text, without "bg:", so that they show on white.
+var noGround = []string{"hr_high_contrast", "hrdark"}
+
 // writeThemes reads the style sheets of chroma's themes in dir and writes
 // their highlights into one module, OUT/themes.js.
 func writeThemes(dir, out string) ([]theme, error) {
@@ -610,6 +615,7 @@ func writeThemes(dir, out string) ([]theme, error) {
 			class, rule := string(m[1]), string(m[2])
 			t.Rules[rule] = strings.TrimSpace(t.Rules[rule] + " " + class)
 		}
+		t.Unfit = slices.Contains(noGround, t.Name)
 		themes = append(themes, t)
 		module[t.Name] = data{t.Back, t.On, t.Dark, t.Rules}
 	}
