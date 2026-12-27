@@ -318,6 +318,17 @@ func build(o options) error {
 	return check(o.out)
 }
 
+// aRelease is what git describe says of a commit with a tag.
+var aRelease = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
+
+// VersionURL is the release on GitHub, or the commit where there is none.
+func (p page) VersionURL() string {
+	if aRelease.MatchString(p.Version) {
+		return p.URL + "/releases/tag/" + p.Version
+	}
+	return p.URL + "/tree/" + p.Rev
+}
+
 // readVersion takes the lines of reglex -V apart.
 func (p *page) readVersion(text string) {
 	p.Pushed = true

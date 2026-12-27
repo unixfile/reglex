@@ -379,6 +379,32 @@ func TestInBrowser(t *testing.T) {
 	}
 }
 
+// Both pages name the version in the row of links.
+func TestVersionShows(t *testing.T) {
+	v, err := os.ReadFile(filepath.Join(thePage, "VERSION"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p page
+	p.readVersion(string(v))
+	want := `<a href="` + p.VersionURL() + `">` + p.Version + "</a>"
+	for _, name := range []string{"index.html", "downloads.html"} {
+		b, err := os.ReadFile(filepath.Join(thePage, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		nav, _, _ := strings.Cut(string(b), "</nav>")
+		if !strings.Contains(html.UnescapeString(nav), want) {
+			t.Errorf("the links of %s lack %s", name, want)
+		}
+	}
+	for version, end := range map[string]string{"v0.3.0": "/releases/tag/v0.3.0", "v0.3.0-2-gabc": "/tree/abc", "v0.3.0-dirty": "/tree/abc"} {
+		if got := (page{URL: "u", Rev: "abc", Version: version}).VersionURL(); got != "u"+end {
+			t.Errorf("%s links to %s", version, got)
+		}
+	}
+}
+
 // The page's figures are those of doc/bench.md.
 func TestFigures(t *testing.T) {
 	var p page
