@@ -1,6 +1,6 @@
 # Lexers as Go
 
-`reglex go OUT NAME...` writes each lexer as a Go package, `OUT/NAME/lexer.go`, where `NAME` is made a plain name, eg `c_` for `c#`. The package's own name is `lexer`, so import it as `_`. It registers an `rt.Lexer` under the lexer's name, and `rt.Registered` gives it back. `rt` is this module's runtime package: chroma's loop of states, its delegation and emitters, and the state a matcher works in. An `rt.Lexer` is a `chroma.Lexer`, so it takes chroma's options, styles and formatters. `LICENSE.reglex` in `OUT` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
+`reglex go OUT NAME...` writes each lexer as a Go package, `OUT/NAME/lexer.go`, where `NAME` is made a plain name, eg `c_` for `c#`. The package's own name is `lexer`, so import it as `_`. It registers an `rt.Lexer` under the lexer's name, and `rt.Registered` gives it back. `rt` is this module's runtime package: chroma's loop of states, its delegation and emitters, and the state a matcher works in. `rt.Version()` gives its version, as Go recorded it in the program. An `rt.Lexer` is a `chroma.Lexer`, so it takes chroma's options, styles and formatters. `LICENSE.reglex` in `OUT` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
 
 This makes a module with a program that colours JSON from stdin:
 

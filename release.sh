@@ -161,7 +161,7 @@ write_site() {
 }
 
 main() {
-	local force=no all=no version='' source='' flags='' trouble='' artifact='' cmd=''
+	local force=no all=no version='' source='' flags='' trouble='' artifact='' cmd='' heading=''
 	unset CDPATH
 	while [ $# -gt 0 ]; do
 		case $1 in
@@ -209,6 +209,12 @@ main() {
 		[ "$force" = yes ] || error 1 "$trouble; --force builds all the same"
 		[ -z "$(git tag --points-at HEAD)" ] || error 1 "$trouble, and the commit is tagged"
 		printf 'warning: %s\n' "$trouble" >&2
+	fi
+
+	if git describe --tags --exact-match >/dev/null 2>&1; then
+		heading=$(git show HEAD:CHANGELOG.md | sed -n '/^## /{s/^## //p;q;}')
+		[ "$heading" = "${version%-dirty}" ] ||
+			error 1 "CHANGELOG.md starts with $heading, not with the tag ${version%-dirty}"
 	fi
 
 	trap cleanup EXIT

@@ -435,6 +435,9 @@ void rx_add_values(rx_run *r, rx_toks *out, int32_t ntok, const int32_t *types, 
    the match ran out of steps. */
 int rx_match(const rx_rule *ru, const int32_t *text, int32_t n, int32_t pos, int64_t limit, int32_t *regs, int *slow);
 
+/* The version of reglex that wrote these files, eg "v0.3.0". */
+extern const char rx_version[];
+
 /* The lexers reglex wrote, by name. */
 extern const rx_lexer *const rx_lexers[];
 extern const int32_t rx_nlexers;

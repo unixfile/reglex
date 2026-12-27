@@ -539,7 +539,7 @@ func jsConfig(file string, c config) string {
 // \w and the case folds.
 func writeJSTables() []byte {
 	var b bytes.Buffer
-	fmt.Fprintf(&b, "// %s\nexport const ERROR = %d, OTHER = %d, IGNORE = %d;\n", header("Go's Unicode tables and the token types"), int(chroma.Error), int(chroma.Other), int(chroma.Ignore))
+	fmt.Fprintf(&b, "// %s\nexport const VERSION = %s;\nexport const ERROR = %d, OTHER = %d, IGNORE = %d;\n", header("Go's Unicode tables and the token types"), jsString(built().version), int(chroma.Error), int(chroma.Other), int(chroma.Ignore))
 	var word jsNumbers
 	word.steps(jsRanges(wordSet()))
 	fmt.Fprintf(&b, "export const WORD = %q;\n", word.b.String())
@@ -622,10 +622,10 @@ func writeJSRuntime(out string, written []string) error {
 	for _, m := range written {
 		fmt.Fprintf(&all, "import %s;\n", jsString("./"+m+".js"))
 	}
-	all.WriteString("export { find, matchFilename, setResolver, NAMES, CLASSES } from \"./reglex.js\";\n")
+	all.WriteString("export { find, matchFilename, setResolver, NAMES, CLASSES, VERSION } from \"./reglex.js\";\n")
 	src, err := fs.ReadFile(jsFiles, "js/reglex.js")
 	return errors.Join(err,
-		os.WriteFile(filepath.Join(out, "reglex.js"), src, 0o644),
+		os.WriteFile(filepath.Join(out, "reglex.js"), append([]byte("// "+runtimeHeader("reglex.js")+"\n"), src...), 0o644),
 		os.WriteFile(filepath.Join(out, "tables.js"), writeJSTables(), 0o644),
 		os.WriteFile(filepath.Join(out, "all.js"), all.Bytes(), 0o644))
 }

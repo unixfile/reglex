@@ -42,7 +42,7 @@
 <p class="find"><label for="find">Find</label> <input id="find" type="search" placeholder="a name or a file, eg .tsx" autocomplete="off" spellcheck="false"> <output id="found">{{.Languages}} languages</output></p>
 <ul class="index" id="index">
 {{- range .Letters}}{{range .Langs}}
-	<li data-find="{{.Find}}"><a href="./#lang={{.File}}">{{.Name}}</a><span><a href="dl/{{.File}}-js.tar.gz" download title="{{.Name}} as JavaScript, {{size .JS}}">js</a> <a href="dl/{{.File}}-c.tar.gz" download title="{{.Name}} as C, {{size .C}}">c</a></span></li>
+	<li data-find="{{.Find}}"><a href="./#lang={{.File}}">{{.Name}}</a><span><a href="dl/{{.File}}-{{$.Version}}-js.tar.gz" download title="{{.Name}} as JavaScript, {{size .JS}}">js</a> <a href="dl/{{.File}}-{{$.Version}}-c.tar.gz" download title="{{.Name}} as C, {{size .C}}">c</a></span></li>
 {{- end}}{{end}}
 </ul>
 <p id="none" hidden>No language here has that in its name or its files. Haxe, HTTP and Raku are missing.</p>

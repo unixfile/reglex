@@ -141,7 +141,7 @@ function mark(name) {
 	const title = titles.get(name), sizes = $("lang").selectedOptions[0].dataset;
 	const link = (kind, what) => {
 		const a = document.createElement("a");
-		a.href = `dl/${name}-${kind}.tar.gz`;
+		a.href = `dl/${name}-${$("take").dataset.version}-${kind}.tar.gz`;
 		a.download = "";
 		a.title = `${title} as ${what}, ${sizes[kind]}`;
 		a.textContent = kind;

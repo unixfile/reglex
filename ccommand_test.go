@@ -86,8 +86,8 @@ func TestCCommand(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 	rt, _ := os.ReadFile("crt/rt.c")
-	if got, _ := os.ReadFile(filepath.Join(out, "rt.c")); !bytes.Equal(got, rt) {
-		t.Error("rt.c is not crt/rt.c")
+	if got, _ := os.ReadFile(filepath.Join(out, "rt.c")); !bytes.HasPrefix(got, []byte("/* rt.c of reglex "+built().version)) || !bytes.HasSuffix(got, rt) {
+		t.Error("rt.c is not a line with the version and crt/rt.c")
 	}
 	all, _ := os.ReadFile(filepath.Join(out, "all.c"))
 	if !bytes.Contains(all, []byte("&rx_lexer_abap,\n\t&rx_lexer_abnf,\n")) {
@@ -145,7 +145,7 @@ func TestCCommandNames(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 	rt, _ := os.ReadFile("crt/rt.c")
-	if got, _ := os.ReadFile(filepath.Join(out, "rt.c")); !bytes.Equal(got, rt) {
+	if got, _ := os.ReadFile(filepath.Join(out, "rt.c")); !bytes.HasPrefix(got, []byte("/* rt.c of reglex "+built().version)) || !bytes.HasSuffix(got, rt) {
 		t.Error("rt.xml's C took the runtime's rt.c")
 	}
 }

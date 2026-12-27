@@ -56,7 +56,7 @@
 	</div>
 	<figcaption>
 		<span id="token">Point at the code, or type in it.</span>
-		<span><output id="said"></output> <span id="take"></span></span>
+		<span><output id="said"></output> <span id="take" data-version="{{.Version}}"></span></span>
 	</figcaption>
 	<noscript><p>The demo needs JavaScript. Everything below works without it.</p></noscript>
 </figure>
@@ -80,13 +80,13 @@
 	<p><a href="{{.URL}}/blob/master/doc/go.md">More on the Go</a>. Each lexer is a <code>chroma.Lexer</code> too, so it fits where chroma does.</p>
 
 	<h3>JavaScript</h3>
-	<p>Get <a href="dl/json-js.tar.gz" download>json-js.tar.gz</a>, or <a href="downloads.html#languages">another language</a>. The files are plain modules, for a browser or for Node, with no build step.</p>
+	<p>Get <a href="dl/json-{{.Version}}-js.tar.gz" download>json-{{.Version}}-js.tar.gz</a>, or <a href="downloads.html#languages">another language</a>. The files are plain modules, for a browser or for Node, with no build step.</p>
 	<pre class="plate code" data-lang="javascript" data-name="main.mjs">{{.Snippets.main_mjs}}</pre>
 	<pre class="plate code shell" data-lang="bash">{{.Snippets.js_sh}}</pre>
 	<p><a href="{{.URL}}/blob/master/doc/js.md">More on the JavaScript</a>, with an example that colours an element of a page.</p>
 
 	<h3>C</h3>
-	<p>Get <a href="dl/json-c.tar.gz" download>json-c.tar.gz</a>. It needs a C99 compiler and nothing else, and any language that can call C can use it.</p>
+	<p>Get <a href="dl/json-{{.Version}}-c.tar.gz" download>json-{{.Version}}-c.tar.gz</a>. It needs a C99 compiler and nothing else, and any language that can call C can use it.</p>
 	<pre class="plate code" data-lang="c" data-name="main.c">{{.Snippets.main_c}}</pre>
 	<pre class="plate code shell" data-lang="bash">{{.Snippets.c_sh}}</pre>
 	<p><a href="{{.URL}}/blob/master/doc/c.md">More on the C</a>, eg how to build it as WebAssembly.</p>

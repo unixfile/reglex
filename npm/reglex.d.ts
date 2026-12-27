@@ -35,3 +35,6 @@ export const NAMES: Readonly<Record<number, string>>;
 
 /** The CSS class that chroma's HTML gives a token type, eg "kt". */
 export const CLASSES: Readonly<Record<number, string>>;
+
+/** The version of reglex, eg "v0.3.0". */
+export const VERSION: string;

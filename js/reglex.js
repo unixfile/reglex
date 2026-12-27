@@ -4,7 +4,7 @@
 // of a JavaScript string.
 import { WORD, FOLDS, ERROR, OTHER, IGNORE } from "./tables.js";
 
-export { NAMES, CLASSES } from "./tables.js";
+export { NAMES, CLASSES, VERSION } from "./tables.js";
 
 // The steps of one match, where chroma allows 2 s, and those added for each
 // character of the text, so that a long literal has the steps to reach its end.

@@ -262,9 +262,9 @@ func build(o options) error {
 		return err
 	}
 	if o.from != "" {
-		err = takeFrom(filepath.Join(o.from, "dl"), filepath.Join(o.out, "dl"), langs)
+		err = takeFrom(filepath.Join(o.from, "dl"), filepath.Join(o.out, "dl"), p.Version, langs)
 	} else {
-		err = writeArchives(reglex, tmp, o, version, langs)
+		err = writeArchives(reglex, tmp, o, &p, version, langs)
 	}
 	if err != nil {
 		return err
@@ -274,7 +274,7 @@ func build(o options) error {
 	if p.Themes, err = writeThemes(filepath.Join(tmp, "all"), o.out); err != nil {
 		return err
 	}
-	if p.AllThemes, err = packThemes(tmp, o, version); err != nil {
+	if p.AllThemes, err = packThemes(tmp, o, &p, version); err != nil {
 		return err
 	}
 	for _, t := range p.Themes {
@@ -367,7 +367,8 @@ func (p *page) readFigures(doc string) error {
 	return nil
 }
 
-// readSnippets reads the programs that the page shows under "Get started".
+// readSnippets reads the programs that the page shows under "Get started",
+// with the version for the word VERSION.
 func (p *page) readSnippets(dir string) error {
 	ents, err := os.ReadDir(dir)
 	if err != nil {
@@ -378,7 +379,7 @@ func (p *page) readSnippets(dir string) error {
 		if err != nil {
 			return err
 		}
-		p.Snippets[strings.NewReplacer(".", "_", "-", "_").Replace(e.Name())] = string(b)
+		p.Snippets[strings.NewReplacer(".", "_", "-", "_").Replace(e.Name())] = strings.ReplaceAll(string(b), "VERSION", p.Version)
 	}
 	return nil
 }
@@ -469,12 +470,13 @@ func byLetter(langs []language) []letter {
 	return out
 }
 
-// takeFrom copies the archives of the languages from an earlier page.
-func takeFrom(from, to string, langs []language) error {
+// takeFrom copies the archives of the languages from an earlier page of the
+// same version.
+func takeFrom(from, to, version string, langs []language) error {
 	for i := range langs {
 		l := &langs[i]
 		for suffix, size := range map[string]*int{"js": &l.JS, "c": &l.C} {
-			name := l.File + "-" + suffix + ".tar.gz"
+			name := archiveName(l.File, version, suffix)
 			b, err := os.ReadFile(filepath.Join(from, name))
 			if err != nil {
 				return err
@@ -488,9 +490,15 @@ func takeFrom(from, to string, langs []language) error {
 	return nil
 }
 
-// writeArchives writes dl/FILE-js.tar.gz and dl/FILE-c.tar.gz of every
+// archiveName names the archive of one language, as release.sh names those
+// of all.
+func archiveName(file, version, target string) string {
+	return file + "-" + version + "-" + target + ".tar.gz"
+}
+
+// writeArchives writes dl/FILE-VERSION-js.tar.gz and its C beside it of every
 // language: what reglex writes for it alone, with VERSION.
-func writeArchives(reglex, tmp string, o options, version []byte, langs []language) error {
+func writeArchives(reglex, tmp string, o options, p *page, version []byte, langs []language) error {
 	type job struct {
 		l      *language
 		target string
@@ -512,7 +520,7 @@ func writeArchives(reglex, tmp string, o options, version []byte, langs []langua
 					err = run(reglex, j.target, dir, j.l.XML)
 				}
 				if err == nil {
-					n, err = pack(dir, name, version, filepath.Join(o.out, "dl", name+".tar.gz"), o.time)
+					n, err = pack(dir, name, version, filepath.Join(o.out, "dl", archiveName(j.l.File, p.Version, j.target)), o.time)
 				}
 				os.RemoveAll(dir)
 				mu.Lock()
@@ -652,7 +660,7 @@ func luminance(hex string) float64 {
 }
 
 // packThemes writes the style sheet of every theme into one archive.
-func packThemes(tmp string, o options, version []byte) (archive, error) {
+func packThemes(tmp string, o options, p *page, version []byte) (archive, error) {
 	dir := filepath.Join(tmp, "themes")
 	files, err := filepath.Glob(filepath.Join(tmp, "all", "*.css"))
 	if err != nil {
@@ -666,7 +674,7 @@ func packThemes(tmp string, o options, version []byte) (archive, error) {
 			return archive{}, err
 		}
 	}
-	a := archive{File: "themes.tar.gz", Label: "themes"}
+	a := archive{File: "themes-" + p.Version + ".tar.gz", Label: "themes"}
 	a.Bytes, err = pack(dir, "themes", version, filepath.Join(o.out, "dl", a.File), o.time)
 	return a, err
 }

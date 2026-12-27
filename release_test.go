@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,8 +35,8 @@ func releaseRepo(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files = append(append(append(files, xml...), npm...), "release.sh", ".gitignore", "LICENSE", "licenses/chroma", "licenses/pygments")
-	for _, sub := range []string{"licenses", "chroma/lexers", "chroma/styles", "npm"} {
+	files = append(append(append(files, xml...), npm...), "js/reglex.js", "crt/reglex.h", "crt/rt.c", "release.sh", ".gitignore", "LICENSE", "licenses/chroma", "licenses/pygments")
+	for _, sub := range []string{"licenses", "chroma/lexers", "chroma/styles", "npm", "js", "crt"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -270,6 +271,17 @@ func TestReleaseLexers(t *testing.T) {
 		if err != nil || !strings.Contains(string(notice), chromaLicense) || !strings.Contains(string(notice), pygmentsLicense) {
 			t.Errorf("%s: %s, %v, lacks a license", target, noticeFile, err)
 		}
+		sources, _ := filepath.Glob(filepath.Join(out, "*.[chj]*"))
+		for _, name := range sources {
+			b, err := os.ReadFile(name)
+			if first, _, _ := strings.Cut(string(b), "\n"); err != nil || !strings.Contains(first, " reglex "+version) {
+				t.Errorf("%s, %v, does not name %s first: %s", filepath.Base(name), err, version, first)
+			}
+		}
+		tables := map[string]string{"c": "\nconst char rx_version[] = %q;\n", "js": "\nexport const VERSION = %q;\n"}[target]
+		if b, err := os.ReadFile(filepath.Join(out, "tables."+target)); err != nil || !strings.Contains(string(b), fmt.Sprintf(tables, version)) {
+			t.Errorf("tables.%s, %v, does not hold %s", target, err, version)
+		}
 		var got string
 		switch target {
 		case "c":
@@ -313,6 +325,13 @@ func TestReleaseNpm(t *testing.T) {
 	dir := releaseRepo(t)
 	fewLexers(t, dir)
 	run(t, dir, "git", "tag", "v9.8.7")
+	refused(t, dir, 1, "not with the tag v9.8.7", "npm")
+	run(t, dir, "git", "tag", "-d", "v9.8.7")
+	writeFile(t, filepath.Join(dir, "CHANGELOG.md"), []byte("# Changelog\n\n## v9.8.7\n\n- One\n\n## v9.8.6\n"))
+	run(t, dir, "git", "add", "CHANGELOG.md")
+	commitEmpty(t, dir)
+	run(t, dir, "git", "update-ref", "refs/remotes/origin/pushed", "HEAD")
+	run(t, dir, "git", "tag", "v9.8.7")
 	run(t, dir, "./release.sh", "npm")
 	tgz := filepath.Join(dir, "release/reglex-v9.8.7-npm.tgz")
 	run(t, filepath.Join(dir, "release"), "sha256sum", "--check", "--strict", "SHA256SUMS")
@@ -351,12 +370,12 @@ func TestReleaseNpm(t *testing.T) {
 	if got := run(t, at, node, "main.mjs"); !strings.Contains(got, `NameTag "\"a\""`) {
 		t.Errorf("the README's example prints\n%s", got)
 	}
-	writeFile(t, filepath.Join(at, "all.mjs"), []byte(`import { find, matchFilename } from "reglex/all";
+	writeFile(t, filepath.Join(at, "all.mjs"), []byte(`import { find, matchFilename, VERSION } from "reglex/all";
 import html from "reglex/html";
-console.log(find("html") === html, matchFilename("a.json").name);
+console.log(find("html") === html, matchFilename("a.json").name, VERSION);
 for (const m of ["tables", "reglex"]) await import("reglex/" + m).then(() => console.log(m), () => {});
 `))
-	if got := run(t, at, node, "all.mjs"); got != "true JSON\n" {
+	if got := run(t, at, node, "all.mjs"); got != "true JSON v9.8.7\n" {
 		t.Errorf("reglex/all gives %q", got)
 	}
 }

@@ -1528,6 +1528,7 @@ func (g *cgen) inlineCut(w *bytes.Buffer, p *prog, pc int) {
 func writeCTables() []byte {
 	var b bytes.Buffer
 	b.WriteString("/* " + header("Go's Unicode tables and the token types") + " */\n\n#include \"reglex.h\"\n\n")
+	fmt.Fprintf(&b, "const char rx_version[] = %q;\n", built().version)
 	fmt.Fprintf(&b, "const int32_t rx_type_error = %d, rx_type_other = %d, rx_type_ignore = %d;\n\n", int(chroma.Error), int(chroma.Other), int(chroma.Ignore))
 	var word []rune
 	in := false
@@ -1667,7 +1668,7 @@ func writeCRuntime(out string, written []cEntry) error {
 		if err != nil {
 			return err
 		}
-		files[name] = b
+		files[name] = append([]byte("/* "+runtimeHeader(name)+" */\n"), b...)
 	}
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		if err := os.WriteFile(filepath.Join(out, name), files[name], 0o644); err != nil {

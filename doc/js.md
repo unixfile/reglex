@@ -9,7 +9,7 @@ reglex js --all OUT
 reglex js OUT typescript css
 ```
 
-It writes each lexer as `OUT/NAME.js`, where `NAME` is made a plain name, eg `c_.js` for `c#`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, and `all.js`, which imports every lexer written and exports `find`, `matchFilename`, `setResolver`, `NAMES` and `CLASSES`. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
+It writes each lexer as `OUT/NAME.js`, where `NAME` is made a plain name, eg `c_.js` for `c#`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, and `all.js`, which imports every lexer written and exports `find`, `matchFilename`, `setResolver`, `NAMES`, `CLASSES` and `VERSION`, the version of reglex that wrote them. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
 
 The lexers that one calls by a fixed name are written with it, as for [the C](c.md).
 

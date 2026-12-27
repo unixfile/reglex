@@ -68,7 +68,9 @@ npm publish --access=public ./release/reglex-VERSION-npm.tgz
 
 A version is an annotated git tag in semver, eg `v0.1.0`. Its number covers reglex's commands, package `rt`, the interfaces of the C and the JavaScript and the form of the tokens. chroma's version is no part of it: a new chroma changes tokens, so it raises the minor version, and `reglex -V` prints it on the line `chroma=`.
 
-A release can be traced to its commit: `VERSION` in each archive names it. The first line of each generated file names the versions of reglex and chroma, so a file copied into a project still tells where it came from.
+A release can be traced to its commit: `VERSION` in each archive names it. The first line of each generated file names the versions of reglex and chroma, so a file copied into a project still tells where it came from. The runtimes do too, and a program can ask: `VERSION` in JavaScript, `rx_version` in C and `rt.Version()` in Go.
+
+The git tag is the only place where the version is set. The command takes it from git and writes it into the files, and `rt.Version()` reads what Go recorded of the module. `release.sh` refuses a tagged commit whose `CHANGELOG.md` does not start with that version.
 
 The script refuses a tree with uncommitted changes and a commit that origin lacks. It builds from a fresh clone of the commit, which leaves out untracked files.
 
