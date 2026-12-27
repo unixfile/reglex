@@ -1,12 +1,16 @@
 # reglex
 
-reglex generates fast lexers for syntax highlighting, as Go, C or JavaScript. A lexer is the part of a highlighter that splits source code into tokens, eg keywords, strings and comments, so that each kind can get its colour. There are lexers for 320 languages, eg Python, HTML and YAML.
+reglex is a syntax highlighting library for JavaScript, C and Go. It has lexers for 320 languages, eg Python, HTML and YAML. A lexer splits source code into tokens, eg keywords, strings and comments, so that your program can give each kind its colour.
 
-[reglex.frans.sh](https://reglex.frans.sh/) has a demo of each language and theme, and every lexer to download.
+The lexers are those of [chroma](https://github.com/alecthomas/chroma), a highlighter for Go programs, taken beyond Go. They give the same tokens and work with the same themes. The JavaScript runs in a browser too, and eg Python, Rust and Zig can call the C. In Go they are many times faster than chroma.
 
-The rules for each language come from [chroma](https://github.com/alecthomas/chroma), the syntax highlighter in Go that eg the site generator Hugo, the Git forge Gitea and GitHub's command `gh` use. chroma keeps most of its lexers as XML files, many of them converted from the Python highlighter [Pygments](https://pygments.org). The rules are built on regular expressions, which chroma runs through a regex engine whenever it lexes a text. reglex reads the same files once and turns each into code that runs without one.
+Take the lexers you need ready-made from [the downloads](https://reglex.frans.sh/downloads.html), as JavaScript or C, or write them with the command `reglex`, which also makes the Go.
 
-The generated lexers do far less work for the same tokens. Over 25 common languages the Go takes a median 24 times fewer CPU cycles than chroma v3.1.1 and the C 163, without UTF-8 decoding, as [doc/bench.md](doc/bench.md) shows. The price is size, since each pattern becomes code, so take only the languages you need; [doc/go.md](doc/go.md#size-and-build-time) has figures. A program in eg Python or Rust can call the C, and the JavaScript runs in a browser.
+[reglex.frans.sh](https://reglex.frans.sh/) has a demo of each language and theme.
+
+The rules for each language come from chroma, which eg the site generator Hugo, the Git forge Gitea and GitHub's command `gh` use. chroma keeps most of its lexers as XML files, many of them converted from the Python highlighter [Pygments](https://pygments.org). The rules are built on regular expressions, which chroma runs through a regex engine whenever it lexes a text. reglex reads the same files once and turns each into code that runs without one.
+
+The generated lexers do far less work for the same tokens. Over 25 common languages the Go takes a median 24 times fewer CPU cycles than chroma v3.1.1 and the C 163, without UTF-8 decoding, as [doc/bench.md](doc/bench.md) shows. The price is size, since each pattern becomes code, so take only the languages you need; [doc/go.md](doc/go.md#size-and-build-time) has figures.
 
 The tokens are chroma's, except that empty ones are left out and a run of one-character tokens of one type comes as one. All 320 XML files translate, and no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. Haxe, HTTP and Raku are missing, since chroma writes those lexers in Go, not XML. [doc/departures.md](doc/departures.md) lists every difference from chroma.
 
