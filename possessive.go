@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"math/bits"
+	"unicode/utf8"
 )
 
 // A greedy loop of one set of characters gives characters back one at a
@@ -203,4 +205,58 @@ func freeStart(p *prog) map[int]bool {
 	}
 	walk(0)
 	return seen
+}
+
+// loopStop gives the one character, an ASCII one, at which a run can leave
+// the loop whose split is at pc or fail there, whether the loop is greedy
+// or lazy. The loop takes any other character and goes on, and leaves
+// nothing to go back to.
+func loopStop(p *prog, pc int) (byte, bool) {
+	in := &p.code[pc]
+	if in.op != opSplit || in.memo {
+		return 0, false
+	}
+	body, exit := in.x, in.y
+	if !loopBody(p, body, pc) {
+		body, exit = exit, body
+	}
+	if !loopBody(p, body, pc) {
+		return 0, false
+	}
+	c, out := &p.code[body], first(p, exit)
+	s := c.class.runes()
+	if out == nil || len(out.ranges) > 0 || !allWide(s.ranges) {
+		return 0, false
+	}
+	stop := [2]uint64{^s.ascii[0] | out.ascii[0], ^s.ascii[1] | out.ascii[1]}
+	if bits.OnesCount64(stop[0])+bits.OnesCount64(stop[1]) != 1 {
+		return 0, false
+	}
+	if stop[0] != 0 {
+		return byte(bits.TrailingZeros64(stop[0])), true
+	}
+	return byte(64 + bits.TrailingZeros64(stop[1])), true
+}
+
+// loopBody reports whether a run from body takes one character and comes to
+// the split at pc.
+func loopBody(p *prog, body, pc int) bool {
+	c := &p.code[body]
+	if c.op != opChar || c.back || body+1 >= len(p.code) {
+		return false
+	}
+	next := &p.code[body+1]
+	return body+1 == pc || next.op == opJmp && next.x == pc
+}
+
+// allWide reports whether ranges hold every character past ASCII.
+func allWide(ranges []rune) bool {
+	next := rune(utf8.RuneSelf)
+	for i := 0; i < len(ranges); i += 2 {
+		if ranges[i] > next && !(next == 0xD800 && ranges[i] <= 0xE000) {
+			return false
+		}
+		next = max(next, ranges[i+1]+1)
+	}
+	return next > utf8.MaxRune
 }

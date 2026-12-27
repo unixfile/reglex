@@ -309,6 +309,19 @@ func (m *M) CharWide(pos int) (rune, int) {
 	return -1, 0
 }
 
+// Skip gives the next b, an ASCII character, from pos, or the end of the
+// text. Each character on the way counts as a step, as if the loop that
+// takes them had tried each.
+func (m *M) Skip(pos int, b byte) int {
+	rest := m.Text[pos:]
+	n := strings.IndexByte(rest, b)
+	if n < 0 {
+		n = len(rest)
+	}
+	m.steps += utf8.RuneCountInString(rest[:n])
+	return pos + n
+}
+
 // Before is the character that ends at pos and its length in bytes, or
 // -1 and 0 at the start.
 func (m *M) Before(pos int) (rune, int) {

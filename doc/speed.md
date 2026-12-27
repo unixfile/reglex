@@ -609,6 +609,20 @@ Four commits, timed together, a7e5d86 against d5e71ae:
 
 With a used list Makefile took 0.737 of the cycles, TOML 0.838, YAML 0.849 and Markdown 0.881. The median spread was 1.0% there, 2.6% with a new list and 2.2% for tokens. By the wall time the medians are 0.954, 0.981 and 0.923. The C, whose code did not change, came out at 1.002, from 0.937 for Docker to 1.020 for TOML.
 
+### A jump over a loop's characters
+
+The block of code in Markdown ends at a line that starts with three backticks. The matcher of its rule took one character at a time and looked at each for the way out, though only a backtick can be one. Where a single ASCII character can end such a loop, or fail in it, the generated Go now searches for that character and goes on there. It counts each character it skips as a step, so a match runs out of steps where it did before. 98 lexers have such loops, eg for block comments.
+
+Timed as a trial against 6822b99:
+
+| Against 6822b99 | Median | Least | Most |
+|---|---|---|---|
+| Spans in a used list | 0.992 | 0.866 Markdown | 1.037 Ruby |
+| Spans in a new list | 0.998 | 0.877 Markdown | 1.023 Docker |
+| Tokens | 1.002 | 0.908 Markdown | 1.022 JSON |
+
+Lua took 0.894 with a used list, and Nix, next, 0.967. The median spread was 1.2% there. The C, whose code did not change, moved between 0.980 and 1.040, so a change of that size says nothing about a language.
+
 ## The JavaScript, 2026-12-27
 
 The repository has no benchmark of the JavaScript yet, so the figures of this section are trials, of 2026-12-27 on 6822b99. They time `spans` on the texts of [bench.md](bench.md), 25 languages in three rounds, each language in a Node 20.19 of its own that has run it for a second before, on a Core Ultra 5 125H. The figures are cycles over those of the form before. A change in the runtime moves a language by up to 5% even where it does nothing for it, since V8 then compiles the loop another way.

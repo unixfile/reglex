@@ -816,6 +816,9 @@ func (g *generator) entry(name string, p *prog, e int) {
 			}
 			jump(pc, pc+1)
 		case opSplit:
+			if b, ok := loopStop(p, pc); ok {
+				fmt.Fprintf(&body, "pos = m.Skip(pos, %q)\n", b)
+			}
 			body.WriteString("if m.Tick() {\nreturn 0, false\n}\n")
 			if in.memo {
 				usesScope = true
