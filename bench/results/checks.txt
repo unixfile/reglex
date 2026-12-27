@@ -1,9 +1,9 @@
 kind: checks
-command: bench/check.sh --rev=7a7a9a62b2039ffae6b0be0f32d1a2f89502a960 -- ~/work/reglex/c78/corpus ~/work/reglex/all-7a7a9a6/out/checks
-commit: 7a7a9a62b2039ffae6b0be0f32d1a2f89502a960
+command: bench/check.sh --rev=2b15607dd7162691992de6cf726b50c8d1bafac0 -- ~/work/reglex/c78/corpus ~/work/reglex/v0.2.0-2b15607/out/checks
+commit: 2b15607dd7162691992de6cf726b50c8d1bafac0
 scripts_committed: yes
-scripts_commit: 7a7a9a62b2039ffae6b0be0f32d1a2f89502a960
-date: 2026-12-26T17:00:34Z
+scripts_commit: 2b15607dd7162691992de6cf726b50c8d1bafac0
+date: 2026-12-27T08:12:31Z
 go: go1.27.1
 cc: cc (Debian 14.2.0-19) 14.2.0
 kernel: Linux 6.12.117+deb13-amd64
@@ -26,7 +26,7 @@ TestSamples.lexed_again_without_a_bound: 0
 TestCross.comparisons: 233280
 TestCross.bytes: 250252800
 TestCross.differ: 0
-TestCross.left_out: 25
+TestCross.left_out: 26
 TestCross.lexed_again_without_a_bound: 1
 TestCross.left_out.0: caddyfile on terraform.actual: chroma gives up
 TestCross.left_out.1: caddyfile_directives on terraform.actual: chroma gives up
@@ -47,12 +47,13 @@ TestCross.left_out.15: fortranfixed on wat.actual: chroma gives up
 TestCross.left_out.16: jsonata on tlaplus.actual: chroma gives up
 TestCross.left_out.17: luau on docopt/tartrazine_cli_help.actual: chroma gives up
 TestCross.left_out.18: luau on fish.actual: chroma gives up
-TestCross.left_out.19: luau on org.actual: chroma gives up
-TestCross.left_out.20: luau on qml.actual: chroma gives up
-TestCross.left_out.21: luau on ring.actual: chroma gives up
-TestCross.left_out.22: luau on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.23: v on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.24: v_shell on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.19: luau on gherkin.actual: chroma gives up
+TestCross.left_out.20: luau on org.actual: chroma gives up
+TestCross.left_out.21: luau on qml.actual: chroma gives up
+TestCross.left_out.22: luau on ring.actual: chroma gives up
+TestCross.left_out.23: luau on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.24: v on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.25: v_shell on yaml.long-whitespace.actual: chroma gives up
 TestRules.rules: 9829
 TestRules.comparisons: 8580157
 TestRules.differ: 0
@@ -70,9 +71,9 @@ TestGenerated.bytes: 8016455
 TestGenerated.differ: 0
 TestGenerated.left_out: 0
 TestGenerated.lexed_again_without_a_bound: 0
-tests.passed: 77
+tests.passed: 85
 tests.failed: 
-tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestCorpus TestCorpusSums TestEdges TestFuzz TestUsageIsDocopt TestReleaseRefuses TestRelease TestReleaseLexers TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
+tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestCorpus TestCorpusSums TestEdges TestFuzz TestUsageIsDocopt TestGeneratedConfig TestReleaseRefuses TestRelease TestReleaseLexers TestReleaseNpm TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
 side: instructions
 run: corpus, 40 files
 TestCorpus.files_of_a_language: 40
@@ -129,7 +130,7 @@ TestSamples.lexed_again_without_a_bound: 0
 TestCross.comparisons: 233280
 TestCross.bytes: 250252800
 TestCross.differ: 0
-TestCross.left_out: 19
+TestCross.left_out: 20
 TestCross.lexed_again_without_a_bound: 0
 TestCross.left_out.0: caddyfile on terraform.actual: chroma gives up
 TestCross.left_out.1: caddyfile_directives on terraform.actual: chroma gives up
@@ -145,11 +146,12 @@ TestCross.left_out.10: devicetree on vala.actual: chroma gives up
 TestCross.left_out.11: devicetree on yaml.long-whitespace.actual: chroma gives up
 TestCross.left_out.12: devicetree on yang.actual: chroma gives up
 TestCross.left_out.13: devicetree on zig.actual: chroma gives up
-TestCross.left_out.14: luau on fish.actual: chroma gives up
-TestCross.left_out.15: luau on org.actual: chroma gives up
-TestCross.left_out.16: luau on qml.actual: chroma gives up
-TestCross.left_out.17: luau on ring.actual: chroma gives up
-TestCross.left_out.18: luau on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.14: jsonata on tlaplus.actual: chroma gives up
+TestCross.left_out.15: luau on fish.actual: chroma gives up
+TestCross.left_out.16: luau on org.actual: chroma gives up
+TestCross.left_out.17: luau on qml.actual: chroma gives up
+TestCross.left_out.18: luau on ring.actual: chroma gives up
+TestCross.left_out.19: luau on yaml.long-whitespace.actual: chroma gives up
 TestRules.rules: 9829
 TestRules.comparisons: 8580157
 TestRules.differ: 0
@@ -167,9 +169,9 @@ TestGenerated.bytes: 8016455
 TestGenerated.differ: 0
 TestGenerated.left_out: 0
 TestGenerated.lexed_again_without_a_bound: 0
-tests.passed: 78
+tests.passed: 87
 tests.failed: 
-tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestCorpus TestCorpusSums TestEdges TestFuzz TestUsageIsDocopt TestReleaseRefuses TestRelease TestReleaseLexers TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
+tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestCorpus TestCorpusSums TestEdges TestFuzz TestUsageIsDocopt TestReleaseRefuses TestRelease TestReleaseLexers TestReleaseNpm TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
 side: Go
 run: corpus, 40 files
 TestCorpus.files_of_a_language: 40
@@ -226,7 +228,7 @@ TestSamples.lexed_again_without_a_bound: 0
 TestCross.comparisons: 233280
 TestCross.bytes: 250252800
 TestCross.differ: 0
-TestCross.left_out: 25
+TestCross.left_out: 27
 TestCross.lexed_again_without_a_bound: 0
 TestCross.left_out.0: caddyfile on terraform.actual: chroma gives up
 TestCross.left_out.1: caddyfile_directives on terraform.actual: chroma gives up
@@ -239,20 +241,22 @@ TestCross.left_out.7: devicetree on openedgeabl.actual: chroma gives up
 TestCross.left_out.8: devicetree on python/test_complex_file1.actual: chroma gives up
 TestCross.left_out.9: devicetree on qml.actual: chroma gives up
 TestCross.left_out.10: devicetree on ring.actual: chroma gives up
-TestCross.left_out.11: devicetree on vala.actual: chroma gives up
-TestCross.left_out.12: devicetree on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.13: devicetree on yang.actual: chroma gives up
-TestCross.left_out.14: devicetree on zig.actual: chroma gives up
-TestCross.left_out.15: fortranfixed on wat.actual: chroma gives up
-TestCross.left_out.16: jsonata on tlaplus.actual: chroma gives up
-TestCross.left_out.17: luau on docopt/tartrazine_cli_help.actual: chroma gives up
-TestCross.left_out.18: luau on fish.actual: chroma gives up
-TestCross.left_out.19: luau on org.actual: chroma gives up
-TestCross.left_out.20: luau on qml.actual: chroma gives up
-TestCross.left_out.21: luau on ring.actual: chroma gives up
-TestCross.left_out.22: luau on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.23: v on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.24: v_shell on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.11: devicetree on sml.actual: chroma gives up
+TestCross.left_out.12: devicetree on vala.actual: chroma gives up
+TestCross.left_out.13: devicetree on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.14: devicetree on yang.actual: chroma gives up
+TestCross.left_out.15: devicetree on zig.actual: chroma gives up
+TestCross.left_out.16: fortranfixed on wat.actual: chroma gives up
+TestCross.left_out.17: jsonata on tlaplus.actual: chroma gives up
+TestCross.left_out.18: luau on docopt/tartrazine_cli_help.actual: chroma gives up
+TestCross.left_out.19: luau on fish.actual: chroma gives up
+TestCross.left_out.20: luau on gherkin.actual: chroma gives up
+TestCross.left_out.21: luau on org.actual: chroma gives up
+TestCross.left_out.22: luau on qml.actual: chroma gives up
+TestCross.left_out.23: luau on ring.actual: chroma gives up
+TestCross.left_out.24: luau on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.25: v on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.26: v_shell on yaml.long-whitespace.actual: chroma gives up
 TestRules.rules: 9829
 TestRules.comparisons: 8580157
 TestRules.differ: 0
@@ -270,9 +274,9 @@ TestGenerated.bytes: 8016455
 TestGenerated.differ: 0
 TestGenerated.left_out: 0
 TestGenerated.lexed_again_without_a_bound: 0
-tests.passed: 77
+tests.passed: 85
 tests.failed: 
-tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestCorpus TestCorpusSums TestEdges TestFuzz TestUsageIsDocopt TestReleaseRefuses TestRelease TestReleaseLexers TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
+tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestCorpus TestCorpusSums TestEdges TestFuzz TestUsageIsDocopt TestGeneratedConfig TestReleaseRefuses TestRelease TestReleaseLexers TestReleaseNpm TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
 side: C
 run: corpus, 40 files
 TestCorpus.files_of_a_language: 40
@@ -329,7 +333,7 @@ TestSamples.lexed_again_without_a_bound: 0
 TestCross.comparisons: 233280
 TestCross.bytes: 250252800
 TestCross.differ: 0
-TestCross.left_out: 25
+TestCross.left_out: 26
 TestCross.lexed_again_without_a_bound: 0
 TestCross.left_out.0: caddyfile on terraform.actual: chroma gives up
 TestCross.left_out.1: caddyfile_directives on terraform.actual: chroma gives up
@@ -350,12 +354,13 @@ TestCross.left_out.15: fortranfixed on wat.actual: chroma gives up
 TestCross.left_out.16: jsonata on tlaplus.actual: chroma gives up
 TestCross.left_out.17: luau on docopt/tartrazine_cli_help.actual: chroma gives up
 TestCross.left_out.18: luau on fish.actual: chroma gives up
-TestCross.left_out.19: luau on org.actual: chroma gives up
-TestCross.left_out.20: luau on qml.actual: chroma gives up
-TestCross.left_out.21: luau on ring.actual: chroma gives up
-TestCross.left_out.22: luau on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.23: v on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.24: v_shell on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.19: luau on gherkin.actual: chroma gives up
+TestCross.left_out.20: luau on org.actual: chroma gives up
+TestCross.left_out.21: luau on qml.actual: chroma gives up
+TestCross.left_out.22: luau on ring.actual: chroma gives up
+TestCross.left_out.23: luau on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.24: v on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.25: v_shell on yaml.long-whitespace.actual: chroma gives up
 TestRules.rules: 9829
 TestRules.comparisons: 8580157
 TestRules.differ: 0
@@ -373,9 +378,9 @@ TestGenerated.bytes: 8016455
 TestGenerated.differ: 0
 TestGenerated.left_out: 0
 TestGenerated.lexed_again_without_a_bound: 0
-tests.passed: 78
+tests.passed: 86
 tests.failed: 
-tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestCorpus TestCorpusSums TestEdges TestFuzz TestJSTime TestUsageIsDocopt TestReleaseRefuses TestRelease TestReleaseLexers TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
+tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestCorpus TestCorpusSums TestEdges TestFuzz TestJSTime TestUsageIsDocopt TestGeneratedConfig TestReleaseRefuses TestRelease TestReleaseLexers TestReleaseNpm TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
 side: JavaScript
 run: corpus, 40 files
 TestCorpus.files_of_a_language: 40
@@ -417,5 +422,5 @@ TestEdges.left_out: 0
 tests.passed: 1
 tests.failed: 
 tests.skipped: 
-seconds: 3244
+seconds: 3285
 result: ok

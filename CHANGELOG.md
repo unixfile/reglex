@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.0
 
 - A Go lexer finds the lexers it calls among those the program imports, without `SetRegistry` or `FindLexer`. Before, eg Go panicked on a raw string and HTML on a script. The text for a lexer that is not imported comes out plain. Write the lexers again to get this for aliases too
 - `rt/html` in Go writes a text as highlighted HTML, the same as chroma's formatter gives with classes

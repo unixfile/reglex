@@ -65,7 +65,7 @@ docker build --progress=plain --target test -f ci/Dockerfile .
 
 ## Result for chroma v3.1.1
 
-All 320 XML files translate, 11,523 rules into 668,424 instructions, and no output differs from chroma's. This is the record of reglex 7a7a9a6 against chroma v3.1.1 and regexp2 v2.10.1, on 2026-12-26 on a Core Ultra 5 125H, with Go 1.27.1 and gcc 14.2.
+All 320 XML files translate, 11,523 rules into 668,424 instructions, and no output differs from chroma's. This is the record of reglex 2b15607 against chroma v3.1.1 and regexp2 v2.10.1, on 2026-12-27 on a Core Ultra 5 125H, with Go 1.27.1 and gcc 14.2.
 
 | Check | Side | Comparisons | Text | Differ | Left out |
 |---|---|---|---|---|---|
@@ -73,10 +73,10 @@ All 320 XML files translate, 11,523 rules into 668,424 instructions, and no outp
 | each language on its own samples | Go | 720 | 1 MB | 0 | 0 |
 | each language on its own samples | C | 720 | 1 MB | 0 | 0 |
 | each language on its own samples | JavaScript | 720 | 1 MB | 0 | 0 |
-| each language on every language's samples | instructions | 233,280 | 250 MB | 0 | 25 |
-| each language on every language's samples | Go | 233,280 | 250 MB | 0 | 19 |
-| each language on every language's samples | C | 233,280 | 250 MB | 0 | 25 |
-| each language on every language's samples | JavaScript | 233,280 | 250 MB | 0 | 25 |
+| each language on every language's samples | instructions | 233,280 | 250 MB | 0 | 26 |
+| each language on every language's samples | Go | 233,280 | 250 MB | 0 | 20 |
+| each language on every language's samples | C | 233,280 | 250 MB | 0 | 27 |
+| each language on every language's samples | JavaScript | 233,280 | 250 MB | 0 | 26 |
 | each language on texts generated from its own rules | instructions | 48,000 | 8 MB | 0 | 0 |
 | each language on texts generated from its own rules | Go | 48,000 | 8 MB | 0 | 0 |
 | each language on texts generated from its own rules | C | 48,000 | 8 MB | 0 | 0 |
@@ -102,7 +102,7 @@ The files of real projects reach 266 of the 320 languages, among them 68 of the 
 
 The texts made from the automata take 28,942,342 of their 29,173,825 transitions, 99.2%.
 
-The script ran the four sides at the same time, in 54 minutes with the build. Under that load chroma gave up on some more texts than the 18 below. The record names each text left out. The suite skipped the check of the help with docopt-ng, as `uv` was missing there.
+The script ran the four sides at the same time, in 55 minutes with the build. Under that load chroma gave up on some more texts than the 18 below. The record names each text left out. The suite skipped the check of the help with docopt-ng, as `uv` was missing there.
 
 The checks compare tokens after joining neighbours of one type and dropping empty ones. reglex gives a run of characters, which chroma gives one token at a time, as one token, so its own tokens are fewer. The check of each rule at each position compares the groups the rule captures.
 
