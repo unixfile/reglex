@@ -591,3 +591,20 @@ The two were timed together, d5e71ae against 0554799. The median of the 25 langu
 | C++ | 0.824 | 0.931 | 0.933 |
 
 The cycles fall by more than the wall time because the collector, which runs on other threads, has less to do. The median spread was 1.3% with a used list. XML took 1.083 of the cycles and 0.987 of the wall time, Nix 1.053 and 0.967, and Ruby 1.048 and 1.050. Why Ruby is slower was not looked into.
+
+### Memory used again, and quicker calls
+
+Four commits, timed together, a7e5d86 against d5e71ae:
+
+- aad3658 keeps the working memory of one text for the next, so a text with a list used again needs no new memory
+- 8b17163 remembers the last lexer that a text called, in place of a search by its name each time
+- 8c057d4 goes on over a space inside plain text by the byte after it, in Gherkin, Markdown and PowerShell
+- a7e5d86 does not check a text for bad UTF-8 again when one lexer passes it to another
+
+| Against d5e71ae | Median | Least | Most |
+|---|---|---|---|
+| Spans in a used list | 0.958 | 0.569 Docker | 0.996 Python |
+| Spans in a new list | 0.972 | 0.687 Docker | 1.006 Go |
+| Tokens | 0.868 | 0.570 Docker | 0.974 C |
+
+With a used list Makefile took 0.737 of the cycles, TOML 0.838, YAML 0.849 and Markdown 0.881. The median spread was 1.0% there, 2.6% with a new list and 2.2% for tokens. By the wall time the medians are 0.954, 0.981 and 0.923. The C, whose code did not change, came out at 1.002, from 0.937 for Docker to 1.020 for TOML.
