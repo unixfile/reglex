@@ -29,7 +29,7 @@ With [Go](https://go.dev/dl/) 1.26 or later, this builds it into `~/go/bin`:
 go install github.com/unixfile/reglex@latest
 ```
 
-reglex does not target Apple's systems. The macOS command in the downloads is built on Linux and has never run on a Mac, since the project has none. The C may well build for macOS and iOS, but nothing checks it, and there is no Swift package. If Apple wants a port, it is welcome to provide a Mac.
+reglex does not target Apple's systems. The macOS command in the downloads is built on Linux and has never run on a Mac, since the project has none. The C may well build for macOS and iOS, but nothing checks it, and there is no Swift package. If Apple wants a port, it can provide me with a Mac and pay me.
 
 The downloads also have every lexer ready-made, as C and as JavaScript, each alone or all at once.
 
