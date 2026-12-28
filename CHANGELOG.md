@@ -12,6 +12,8 @@ The lexers are those of chroma v3.1.1.
 - `rx_tokens_utf8` in C lexes a text in UTF-8, and `rx_html` writes its tokens as highlighted HTML, the same as chroma's formatter gives with classes
 - CSS in C takes 3% fewer cycles, and HTML 2%
 - The JavaScript lexers take 7% fewer CPU cycles
+- `rt/tty` in Go writes a text in colour for the terminal, the same as chroma's four terminal formatters give
+- `html.New` in Go writes the HTML of any chroma formatter that writes all lines alike, eg with the colours in the elements
 - The Go module with every lexer, `golexers/`, has a README and package comments of its own, which say plainly that the first build is slow
 - The Go lexers build in less time: all 320 take 19% less of the CPU, and CSS alone 39% less time
 - Each C file holds a table once that several of its automata have in common

@@ -82,7 +82,33 @@ page = html.Append(page[:0], l, text)
 
 The HTML is that of chroma's formatter with `WithClasses(true)`, byte for byte, with neighbouring tokens of one type merged: a `pre` with the class `chroma`, an element for each line and one for each token. The style sheets of [themes.md](themes.md) fit it. `AppendInline` leaves out the `pre` and the elements of the lines, as chroma does with `PreventSurroundingPre(true)`. `AppendSpans` and `AppendSpansInline` do the same for spans that the program already has.
 
-For colours in the elements themselves, line numbers or a whole page, give the tokens of `Tokenise` to chroma's formatter.
+`html.New` gives a writer for any other form that chroma's formatter has, eg with the colours in the elements themselves. It learns the form from the formatter once, so keep the writer. Many goroutines may use one:
+
+```go
+import (
+	chromahtml "github.com/alecthomas/chroma/v3/formatters/html"
+	"github.com/alecthomas/chroma/v3/styles"
+)
+
+w, err := html.New(chromahtml.New(), styles.Get("monokai"))
+page = w.Append(page[:0], l, text)
+```
+
+All lines must be written alike. For line numbers, highlighted lines or prompts, give the tokens of `Tokenise` to chroma's formatter.
+
+## Terminal
+
+The package `rt/tty` does the same for chroma's formatters `terminal`, `terminal16`, `terminal256` and `terminal16m`:
+
+```go
+import (
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/unixfile/reglex/rt/tty"
+)
+
+w, err := tty.New(formatters.TTY256, styles.Get("monokai"))
+out = w.Append(out[:0], l, text)
+```
 
 ## More than one lexer
 
