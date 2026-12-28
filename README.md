@@ -178,7 +178,7 @@ To judge them:
 - [doc/bench.md](doc/bench.md): chroma, the Go and the C timed on 1 MB of files per language
 - [doc/departures.md](doc/departures.md): where reglex departs from chroma, and why
 
-To work on reglex:
+To work on reglex, for which the [Makefile](Makefile) has the common tasks:
 
 - [doc/design.md](doc/design.md): how a regex becomes instructions, an automaton and code
 - [doc/speed.md](doc/speed.md): the log of speed work, with what was tried and dropped
