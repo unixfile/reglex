@@ -138,6 +138,8 @@ The word lists of such a rule become tries. A list may be followed by a loop or 
 
 The speed is paid for in size, since each pattern becomes code. chroma keeps its rules as XML and runs them all through one regex engine, so a language adds little to a program. Here TOML adds 238 kB to a program that has JSON, and Python is some 3.5 MB larger than JSON. So take only the languages you need.
 
+The first build is slow, once. Go has to compile the code of each language, which takes from under a second for JSON to 24 s for CSS on a laptop, and minutes for all 320. It keeps the result, so later builds take seconds until the lexers, `rt` or the version of Go change. A CI job that starts with an empty cache pays each time, unless it keeps the directory that `go env GOCACHE` names. [speed.md](speed.md#the-build-time-of-the-generated-go-2026-12-28) has the figures.
+
 These are programs that print the tokens of an argument, built on 2026-12-27 with Go 1.27.1 for Linux on amd64, with `CGO_ENABLED=0 go build -trimpath -ldflags='-s -w'`:
 
 | Program | Bytes |

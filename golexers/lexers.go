@@ -1,7 +1,3 @@
-// Package lexers has the functions of chroma's package lexers and gives the
-// lexers that reglex generates. Import it in the place of
-// github.com/alecthomas/chroma/v3/lexers. It brings every language into the
-// program. The packages below it bring one each, with those it calls.
 package lexers
 
 import (
