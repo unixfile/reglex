@@ -669,8 +669,13 @@ Two thirds of the time went to the loop over rows, at 3.3 instructions a cycle, 
 
 Timed with `bench/compare.sh` on the 25 languages, four rounds, as a commit with the same code over 18f072e: CSS took 0.970 of the cycles and HTML, which calls it, 0.982. The others took from 0.991 to 1.013 at a median spread of 1.9%. No other language of the 25 has rows. In a trial the same day, automata in tables alone, as `--code-states=0` writes them, took 0.98 of the time on CSS and Rust.
 
+In that run the C took a median of 170.1 times fewer cycles than chroma over the 25 languages, against 165.1 before. CSS is the language in the middle.
+
 ### Tried and not kept
 
 - A cap of 2,000 states writes both automata as code. CSS then took 0.69 of the time, but gcc took 57 s for `css.c` in place of 3 s and Clang 44 s, which everyone who builds HTML would pay. `--code-states=2000` gives it to those who want it
 - A run of one character's loop skipped only once a state had repeated took CSS to 1.04, and never skipped to 1.17
 - Positions of 64 bits in this loop gained nothing
+- In the Go, a token of one byte as a piece of a fixed table of all bytes, so that the collector would have fewer pointers into the source to follow. The Go lexer took 1.07 of the time and Bash 1.15, and with `GOGC=off` the Go lexer took 1.06. The test for one byte costs more than the collector saves
+
+A profile of the Go lexer as chroma's callers use it, with the tokens collected in a list, has 18% of the cycles in the automaton, with no hot spot, and 3% in making chroma's tokens. Most of the rest is Go's collector and the growth of the caller's list. `Tokens` and `Spans` avoid much of that.
