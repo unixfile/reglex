@@ -128,6 +128,26 @@ BOLT, LLVM's tool that reorders a linked program by a recorded run, gains 3% on 
 
 The C has no scan for one kind of CPU. One with SSSE3, behind the switch `RX_SIMD`, read 16 characters at a time until 2026-12-23. It was dropped when the plain scan got a table of bytes: it then took a median 1.010 of the plain time, as [speed.md](speed.md) tells.
 
+### A small library
+
+For a library that others download, eg in a package for a script language, size may count more than the last tenth of speed. These steps write all automata as tables, compile the lexers for size and the runtime for speed, and let LLVM's linker keep one copy of the tables that lexers have in common:
+
+```sh
+reglex c --all --code-states=0 OUT
+for f in OUT/*.c; do
+	case $f in
+	*/rt.c | */tables.c | */all.c) set -- -O2 ;;
+	*) set -- -Os -fvisibility=hidden ;;
+	esac
+	gcc -std=c99 "$@" -fPIC -fdata-sections -ffunction-sections -fno-asynchronous-unwind-tables -c "$f" -o "${f%.c}.o"
+done
+gcc -shared -s -fuse-ld=lld -Wl,--icf=all -Wl,--ignore-data-address-equality -o libreglex.so OUT/*.o
+```
+
+With all 320 lexers the library is 55.0 MB and 8.9 MB with `gzip -9`, on 2026-12-28 at e419a48 with gcc 14.2 and lld 19.1.7. GNU's linker, which folds nothing, gives 70.0 MB. A program finds the lexers with `rx_find_lexer`, since the library does not export their own names.
+
+In a trial that day on eight common languages, automata as tables took 1.09 to 1.25 times as long as the default, with the writing of HTML included.
+
 ## WebAssembly
 
 Clang builds the C for wasm32 as it is. With Debian's `wasi-libc`, `lld` and `libclang-rt-dev-wasm32`:
