@@ -31,7 +31,8 @@ of the files it wrote. An ARTIFACT is:
   npm      reglex-VERSION-npm.tgz: the same as an npm package, with types,
            which npm publish takes
   wasm     reglex-VERSION-wasm-npm.tgz: every lexer as WebAssembly, as the npm
-           package reglex-wasm; wasm/package.py has the compiler it takes
+           package reglex-wasm; wasm/package.py has the compiler it takes,
+           and wasm-opt of Binaryen makes it smaller
   python   reglex-VERSION-py3-none-*.whl: every lexer as a Python package, for
            Linux on amd64 and arm64 and for Windows on amd64; python/wheel.py
            has the compilers it takes
@@ -162,7 +163,7 @@ pack_npm() {
 # pack_wasm SOURCE VERSION: write every lexer as WebAssembly as an npm package.
 pack_wasm() {
 	local source="$1" version="$2" stage="$tmp/wasm/package"
-	"$source/wasm/package.py" "$tmp/reglex" "$stage" ||
+	"$source/wasm/package.py" --wasm-opt "$tmp/reglex" "$stage" ||
 		error 5 'the package reglex-wasm does not build'
 	cp -- "$tmp/VERSION" "$source/LICENSE" "$stage/"
 	write_meta "$source/wasm/package.json" "$version" "$stage/package.json"

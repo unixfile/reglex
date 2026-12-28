@@ -14,8 +14,8 @@ import (
 // the Ruby gem from it, and the npm package reglex-wasm, and runs
 // python/test.py, ruby/test.rb and wasm/test.mjs on them. It does the same
 // with what reglex python and reglex ruby write. It takes Python with pip,
-// Ruby with minitest, gcc and lld, and for wasm Node, clang, wasi-libc and
-// clang's runtime for wasm32.
+// Ruby with minitest, gcc and lld, and for wasm Node, clang, wasi-libc,
+// clang's runtime for wasm32 and Binaryen.
 func TestPackages(t *testing.T) {
 	dir := t.TempDir()
 	run := func(t *testing.T, env string, name string, args ...string) {
@@ -52,7 +52,7 @@ func TestPackages(t *testing.T) {
 		t.Parallel()
 		langs := []string{"json", "html", "markdown", "ruby", "erb", "rpm_spec"}
 		js := filepath.Join(dir, "js")
-		run(t, "", "python3", append([]string{"wasm/package.py", reglex, filepath.Join(dir, "node_modules/reglex-wasm")}, langs...)...)
+		run(t, "", "python3", append([]string{"wasm/package.py", "--wasm-opt", reglex, filepath.Join(dir, "node_modules/reglex-wasm")}, langs...)...)
 		run(t, "", reglex, append([]string{"js", js}, langs...)...)
 		run(t, "", "node", test(t, "wasm/test.mjs"), js)
 	})

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Usage:
-  package.py REGLEX OUT [NAME...]
+  package.py [--wasm-opt] REGLEX OUT [NAME...]
   package.py -h | --help
 
 Writes the files of the npm package reglex-wasm into the directory OUT: each
@@ -8,6 +8,11 @@ lexer as a wasm module, and the JavaScript that loads them. REGLEX is the
 command reglex, which writes the lexers. With NAMEs the package holds only
 those lexers and the ones they call, for a quick trial. package.json has the
 version 0.0.0.
+
+Options:
+  --wasm-opt  Run wasm-opt of Binaryen on each module, which makes them
+              a little smaller. A release is built with it.
+  -h --help   Show this screen.
 
 It takes clang, wasm-ld, the C library wasi-libc and clang's runtime for
 wasm32.
@@ -26,7 +31,12 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 CC = ["clang", "--target=wasm32-wasi", "-std=c99", "-w", "-DRX_ORIGIN", "-ffunction-sections", "-fdata-sections"]
 # Calls inside each other need up to 1,024 times some 700 bytes.
+# With an -O here clang runs a wasm-opt that it finds, which fails on a stripped
+# module. --no-wasm-opt is no way out: clang 19 then links nothing.
 LINK = ["-mexec-model=reactor", "-Wl,-z,stack-size=2097152", "-Wl,--gc-sections", "-Wl,--strip-all"]
+# What clang's modules use, named since --strip-all drops the module's own list.
+WASM_OPT = ["wasm-opt", "-O3", "--enable-bulk-memory", "--enable-sign-ext", "--enable-mutable-globals",
+            "--enable-nontrapping-float-to-int", "--enable-reference-types", "--enable-multivalue"]
 RUNTIME = ("rt", "tables")
 
 
@@ -66,10 +76,15 @@ def main(argv):
     if argv[:1] in (["-h"], ["--help"]):
         print(__doc__, end="")
         return
+    optimize = argv[:1] == ["--wasm-opt"]
+    if optimize:
+        argv = argv[1:]
     if len(argv) < 2 or argv[0].startswith("-"):
         print("E22: give REGLEX and OUT", file=sys.stderr)
         print(__doc__, end="", file=sys.stderr)
         sys.exit(22)
+    if optimize and not shutil.which(WASM_OPT[0]):
+        fail(2, "no wasm-opt: install binaryen, or leave out --wasm-opt")
     reglex, out, names = str(pathlib.Path(argv[0]).resolve()), pathlib.Path(argv[1]), argv[2:]
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -84,8 +99,11 @@ def main(argv):
 
         def link_one(symbol):
             stem = lexers[symbol][0]
-            run(*CC, "-O2", *LINK, f"-DLEXER={symbol}", f"-I{src}", HERE / "glue.c",
-                *(src / f"{s}.o" for s in (stem, *RUNTIME)), "-o", out / f"{stem}.wasm")
+            glue = src / f"{stem}.glue.o"
+            run(*CC, "-O2", f"-DLEXER={symbol}", f"-I{src}", "-c", HERE / "glue.c", "-o", glue)
+            run(*CC, *LINK, glue, *(src / f"{s}.o" for s in (stem, *RUNTIME)), "-o", out / f"{stem}.wasm")
+            if optimize:
+                run(*WASM_OPT, out / f"{stem}.wasm", "-o", out / f"{stem}.wasm")
 
         with concurrent.futures.ThreadPoolExecutor(len(os.sched_getaffinity(0))) as pool:
             stems = [*RUNTIME, *(stem for stem, _, _ in lexers.values())]
