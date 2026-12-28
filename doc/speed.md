@@ -693,3 +693,23 @@ In that run the C took a median of 170.1 times fewer cycles than chroma over the
 - In the Go, a token of one byte as a piece of a fixed table of all bytes, so that the collector would have fewer pointers into the source to follow. The Go lexer took 1.07 of the time and Bash 1.15, and with `GOGC=off` the Go lexer took 1.06. The test for one byte costs more than the collector saves
 
 A profile of the Go lexer as chroma's callers use it, with the tokens collected in a list, has 18% of the cycles in the automaton, with no hot spot, and 3% in making chroma's tokens. Most of the rest is Go's collector and the growth of the caller's list. `Tokens` and `Spans` avoid much of that.
+
+## The build time of the generated Go, 2026-12-28
+
+A first build of all 320 languages took 455 s on 24 cores. The largest functions take most of it: an automaton is one function, and some of the compiler's passes take more than twice as long for twice the code.
+
+### Switches as tests
+
+Go's compiler turns a `switch` over the class of a character into a binary search, and first copies the class to a variable of its own. An automaton has a switch in each state, so the compiler followed thousands of such variables through the whole function. The generator now writes the same tests itself, each with a `goto`. A switch the compiler makes a jump table of stays a switch.
+
+| | Before | After |
+|---|---|---|
+| all 320, time | 455 s | 372 s |
+| all 320, CPU time | 8,574 s | 6,932 s |
+| all 320, program | 332 MB | 334 MB |
+| the 25 languages of [bench.md](bench.md), time | 49.8 s | 32.7 s |
+| CSS, time | 38.6 s | 23.6 s |
+
+These are clean builds as a commit with the same code over c63e030. All 320 were built 40 packages at a time on two Xeon E5-2650 v4, the others on a Core Ultra 5 125H. Go's standard library was built before.
+
+The lexers are as fast as before. Timed with `bench/compare.sh` on the 25 languages, three rounds, the Go took a median 1.006 of the wall time, from 0.992 for YAML to 1.026 for Ruby. The C, which did not change, went from 0.978 to 1.027 in the same run.

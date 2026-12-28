@@ -1023,6 +1023,57 @@ func startsOf(d *rt.DFA) (order []int, of map[int][]string) {
 	return order, of
 }
 
+// classTests writes the tests that Go's compiler makes of a switch over the
+// class c, each with a goto to the label of the state in next, and none for
+// the state def. It gives "" where the compiler makes a jump table. The
+// compiler copies what a switch is over into a variable of its own, which it
+// then follows through the whole function, so thousands of them make it slow.
+func classTests(next []int, def int, label func(int) string) string {
+	type run struct{ lo, hi, to int }
+	var runs []run
+	for c, x := range next {
+		if x == def {
+			continue
+		}
+		if k := len(runs) - 1; k >= 0 && runs[k].hi == c-1 && runs[k].to == x {
+			runs[k].hi = c
+		} else {
+			runs = append(runs, run{c, c, x})
+		}
+	}
+	if n := len(runs); n >= 8 && runs[n-1].hi-runs[0].lo+1 <= 4*n {
+		return ""
+	}
+	var b strings.Builder
+	var search func(runs []run)
+	search = func(runs []run) {
+		if len(runs) >= 4 {
+			half := len(runs) / 2
+			fmt.Fprintf(&b, "if c <= %d {\n", runs[half-1].hi)
+			search(runs[:half])
+			b.WriteString("} else {\n")
+			search(runs[half:])
+			b.WriteString("}\n")
+			return
+		}
+		for i, r := range runs {
+			if i > 0 {
+				b.WriteString(" else ")
+			}
+			test := fmt.Sprintf("%d <= c && c <= %d", r.lo, r.hi)
+			if r.lo == r.hi {
+				test = fmt.Sprintf("c == %d", r.lo)
+			} else if r.lo == 0 {
+				test = fmt.Sprintf("c <= %d", r.hi)
+			}
+			fmt.Fprintf(&b, "if %s {\ngoto %s\n}", test, label(r.to))
+		}
+		b.WriteString("\n")
+	}
+	search(runs)
+	return b.String()
+}
+
 // writeDFACode writes d as the function name, a label for each state
 // that reads on, which gives what d.RunEnd gives.
 func (g *generator) writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cStay) {
@@ -1212,6 +1263,16 @@ func (g *generator) writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays 
 		}
 		if len(order) == 1 {
 			b.WriteString(to(s, def))
+			continue
+		}
+		if tests := classTests(next, def, func(x int) string { return fmt.Sprintf("b%d_%d", s, x) }); tests != "" {
+			fmt.Fprintf(b, "%sgoto o%d\n", tests, s)
+			for _, x := range order {
+				if x != def {
+					fmt.Fprintf(b, "b%d_%d:\n%s", s, x, to(s, x))
+				}
+			}
+			fmt.Fprintf(b, "o%d:\n%s", s, to(s, def))
 			continue
 		}
 		b.WriteString("switch c {\n")
