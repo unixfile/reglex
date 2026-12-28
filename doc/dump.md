@@ -45,35 +45,7 @@ A character is `'c'` when it is printable ASCII other than `'` and `\`, else `U+
 
 ## Instructions
 
-A run starts at instruction 0 at the position where chroma tries the rule. It ends with the groups in the registers, or it fails. Operands are numbers, registers `rN` and instruction numbers. Flags come last.
-
-| Instruction | Does |
-|---|---|
-| `char C` | the next character is C: move past it |
-| `char not C` | the next character is any but C |
-| `char none` | fail |
-| `char SET` | the next character is in the set named SET |
-| `split X, Y` | try X, then Y if X fails |
-| `jmp X` | go to X |
-| `match` | succeed; inside `look` or `cut`, end the body |
-| `save rN` | note the position in register N |
-| `group N from rR` | group N runs from register R to here, the lower of the two first |
-| `moved rN, Y` | go to Y if the position is not register N, else go on |
-| `look X, Y` | run X without moving, then go on at Y if it matched |
-| `cut X, Y` | run X, drop its untried branches, go on at Y from where it ended |
-| `same N` | the text of group N again |
-| `at PLACE` | the position is at PLACE |
-
-PLACE is one of `line-start`, `line-end`, `text-start`, `text-end`, `last-line-end`, `rule-start`, `word-edge` and `no-word-edge`, which are regexp2's `^`, `$`, `\A`, `\z`, `\Z`, `\G`, `\b` and `\B` under the rule's flags.
-
-The flags:
-
-- `back` on `char` and `same`: move left, for lookbehind
-- `fold` on `same`: ignore case, by Unicode's simple folding. `s` and `ſ` are the same, `i` and `İ` are not
-- `not` on `look`: the body must fail, and its groups are dropped
-- `memo` on `split`: no register the rest of the run reads is set before here, so a run that comes back to this split at a position it has failed from fails at once. A runtime may ignore it and still match the same; it only bounds the time
-
-An undone branch puts back the registers it set.
+Each line has the instruction's number, its name, its operands and its flags, eg `4  split 3, 5 memo`. The flags come last: `back`, `fold`, `not` and `memo`. [instructions.md](instructions.md) says what each instruction does.
 
 ## Moves
 

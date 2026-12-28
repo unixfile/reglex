@@ -169,7 +169,8 @@ To use the lexers:
 - [doc/js.md](doc/js.md): the generated JavaScript, in a page, and the runtime
 - [doc/packages.md](doc/packages.md): the Python package and the Ruby gem, how to install them and what they hold
 - [doc/themes.md](doc/themes.md): chroma's themes as CSS
-- [doc/dump.md](doc/dump.md): the listing of instructions, for a runtime in another language
+- [doc/instructions.md](doc/instructions.md): the instructions and their instruction sets, for a runtime in another language
+- [doc/dump.md](doc/dump.md): the file format that lists a lexer's instructions
 
 To judge them:
 

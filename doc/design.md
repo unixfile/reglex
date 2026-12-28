@@ -6,14 +6,16 @@ It works in three steps. Each regex becomes a list of simple instructions, each 
 
 ## Instructions
 
-The form is Ken Thompson's, "Regular Expression Search Algorithm", 1968, in the spelling of Rob Pike's and Russ Cox's virtual machine. Four instructions are theirs: `char`, `split`, `jmp` and `match`. The others cover what chroma's regexes add:
+The form is Ken Thompson's, "Regular Expression Search Algorithm", 1968, in the spelling of Rob Pike's and Russ Cox's virtual machine. Five instructions are theirs: `char`, `split`, `jmp`, `match` and `save`, which notes the position in a register. The others cover what chroma's regexes add:
 
-- `save` notes the position in a register, and `group` makes a group from a register to here
+- `group` makes a group from a register to here
 - `look` runs a list without moving, for lookahead and lookbehind
 - `cut` runs a list and drops its untried branches, for atomic groups
 - `same` matches the text of an earlier group again
 - `at` checks a place, eg the start of a line or the edge of a word
 - `moved` ends a loop whose last round matched nothing
+
+[instructions.md](instructions.md) defines each one and sorts them into instruction sets.
 
 A group that neither a backreference nor the rule's emitter reads is not captured.
 
