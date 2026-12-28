@@ -770,7 +770,7 @@ INLINED rx_hit run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos
 				return rx_hit_of(w, -1, at);
 			if (p.f & RX_PAST)
 				end = pos;
-			if (groups) {
+			if (groups && p.f & RX_GIVES) {
 				if (p.f & RX_NOTES) {
 					const uint8_t *l = d->noted + d->notes[p.s];
 					note(l + 1 + *l, e, pos);
@@ -784,25 +784,27 @@ INLINED rx_hit run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos
 		if (p.f & RX_LOOPS) {
 			/* Stay in the state over a run of its characters, as a
 			   matcher's loop does. */
-			uint32_t s = dfa_state(d, p, rows);
 			int32_t from = pos;
-			pos = rx_span_end(&d->loops[d->loop[s]], t, pos, n);
+			pos = rx_span_end(&d->loops[rows ? d->rows[p.s + d->nclasses + 1] : (uint32_t)d->loop[p.s]], t, pos, n);
 			if (pos > from) {
 				if (p.f & RX_ACCEPT)
 					end = pos - 1;
 				if (groups && p.f & RX_NOTES)
-					note(d->noted + d->notes[s], e, pos - 1);
+					note(d->noted + d->notes[dfa_state(d, p, rows)], e, pos - 1);
 			}
 		}
+		int32_t from;
 		do {
-			p = dfa_next(d, p.s, dfa_class(d, t, n, pos), rows);
-			if (p.f & RX_ACCEPT)
-				end = pos;
-			if (groups && p.f & RX_NOTES)
-				note(d->noted + d->notes[dfa_state(d, p, rows)], e, pos);
-			if (pos < n)
-				pos++;
+			uint16_t c = d->end;
+			from = pos;
+			if (RX_LIKELY(pos < n))
+				c = rx_dfa_class(d, t[pos++]);
+			p = dfa_next(d, p.s, c, rows);
 		} while (!(p.f & (RX_ACCEPT | RX_EXACT | RX_PAST | RX_NOTES | RX_SETTLED | RX_LOOPS)));
+		if (p.f & RX_ACCEPT)
+			end = from;
+		if (groups && p.f & RX_NOTES)
+			note(d->noted + d->notes[dfa_state(d, p, rows)], e, from);
 	}
 }
 

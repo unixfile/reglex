@@ -194,18 +194,19 @@ typedef struct rx_onerun {
    and then rx_dfa_run_end follows a rule's whole match. loop[s], when not
    -1, is the index in loops of the ASCII characters after which s stays s.
    flags holds rt's Accept, Exact and Past for each state, RX_NOTES,
-   RX_SETTLED where win is not -2, RX_LOOPS where loop is not -1 and
-   RX_NAMED where rx_dfa_run stops.
+   RX_SETTLED where win is not -2, RX_LOOPS where loop is not -1, RX_NAMED
+   where rx_dfa_run stops and RX_GIVES where give has the tokens of the rule
+   in win.
 
    The states after a state come in one of two forms. In tables row s is the
    template that starts at dense[tmpl[s]], a state for each class. Where the
    template holds RX_LISTED, the row has the class among
    keys[off[s]..off[s+1]) and its state in next. In rows, which take about
    twice the room and one load less a step, each state that reads on has
-   nclasses cells and then itself. A cell has the flags of the state it leads
+   nclasses cells, then itself and its loop. A cell has the flags of the state it leads
    to in the low byte, and above them where that state's row starts or, when
    it is settled, the state. rowed then has a cell for each of start. */
-enum { RX_ACCEPT = 1, RX_EXACT = 2, RX_PAST = 4, RX_NOTES = 8, RX_SETTLED = 16, RX_LOOPS = 32, RX_NAMED = 64 };
+enum { RX_ACCEPT = 1, RX_EXACT = 2, RX_PAST = 4, RX_NOTES = 8, RX_SETTLED = 16, RX_LOOPS = 32, RX_NAMED = 64, RX_GIVES = 128 };
 #define RX_LISTED 0xffff
 
 struct rx_dfa;

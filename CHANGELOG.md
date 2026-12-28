@@ -6,6 +6,7 @@
 - A Python package, `python/`, writes highlighted HTML with every lexer and theme, for Linux and Windows
 - A Ruby gem, `ruby/`, does the same for Linux
 - `rx_tokens_utf8` in C lexes a text in UTF-8, and `rx_html` writes its tokens as highlighted HTML, the same as chroma's formatter gives with classes
+- CSS in C takes 3% fewer cycles, and HTML 2%
 - Each C file holds a table once that several of its automata have in common
 - Apple's systems are not a target, and the downloads no longer have the command for macOS
 - The homepage shows its version at the top, with a link to the release

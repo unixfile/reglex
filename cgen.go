@@ -897,6 +897,9 @@ func (g *cgen) writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int
 		if d.Named != nil && d.Named[i] != -2 || d.Named == nil && d.Win[i] != -2 {
 			f |= 64 // RX_NAMED
 		}
+		if w := d.Win[i]; w >= 0 && int(w) < len(stays) && stays[w].group != nil {
+			f |= 128 // RX_GIVES
+		}
 		return f
 	}
 	flags := nums("flags", "uint8_t", len(d.Win), func(i int) int64 { return int64(flagsOf(i)) })
@@ -904,7 +907,7 @@ func (g *cgen) writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int
 	classes := cClasses(d)
 	var cells, first []uint32
 	if codeStates > 0 && len(d.Win) > codeStates {
-		cells, first = cRows(d, classes, flagsOf)
+		cells, first = cRows(d, classes, loop, flagsOf)
 	}
 	if cells != nil {
 		rows = nums("rows", "uint32_t", len(cells), func(i int) int64 { return int64(cells[i]) })
@@ -970,7 +973,7 @@ func cClasses(d *rt.DFA) int {
 
 // cRows gives the rows of d as reglex.h describes them, and the cells of its
 // starts. They are nil where a row would start past what a cell holds.
-func cRows(d *rt.DFA, classes int, flags func(int) uint32) (cells, first []uint32) {
+func cRows(d *rt.DFA, classes int, loop []int, flags func(int) uint32) (cells, first []uint32) {
 	const most = 1 << 24
 	to := make([]uint32, len(d.Win))
 	at := 0
@@ -983,7 +986,7 @@ func cRows(d *rt.DFA, classes int, flags func(int) uint32) (cells, first []uint3
 			return nil, nil
 		}
 		to[s] = uint32(at)<<8 | flags(s)
-		at += classes + 1
+		at += classes + 2
 	}
 	for s := range d.Win {
 		if d.Win[s] != -2 {
@@ -992,7 +995,7 @@ func cRows(d *rt.DFA, classes int, flags func(int) uint32) (cells, first []uint3
 		for c := range classes {
 			cells = append(cells, to[d.Step(s, uint16(c))])
 		}
-		cells = append(cells, uint32(s))
+		cells = append(cells, uint32(s), uint32(max(loop[s], 0)))
 	}
 	for _, s := range d.Start {
 		first = append(first, to[s])

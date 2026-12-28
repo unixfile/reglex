@@ -656,3 +656,21 @@ Lua took 0.850 and Rust 0.929. The other languages stayed within 2.3%, at a medi
 The engine's `indexOf` for the jump took the same time as a plain loop on Markdown, Lua and C#.
 
 One test in place of two in the loop over the automaton, and cells with a sign, gained nothing.
+
+## The loop over rows, 2026-12-28
+
+CSS was the language with the largest gap between the C and the Go: 22.0 cycles a byte against 14.9 with spans in a used list. Two of its automata have 1,592 and 1,677 states, over the C's cap of 1,250, so they run from rows, where Go has them as code.
+
+Two thirds of the time went to the loop over rows, at 3.3 instructions a cycle, so the count of instructions was what to cut:
+
+- The loop tested each position against the end twice, and three flags at each character. It now tests the position once and looks at the flags after it has left the characters that need nothing
+- At the end of each match it called the function that gives the tokens of groups, though most rules have none. A flag now marks the states whose rule has some
+- A row holds the number of its state's loop, which took two loads to find
+
+Timed with `bench/compare.sh` on the 25 languages, four rounds, as a commit with the same code over 18f072e: CSS took 0.970 of the cycles and HTML, which calls it, 0.982. The others took from 0.991 to 1.013 at a median spread of 1.9%. No other language of the 25 has rows. In a trial the same day, automata in tables alone, as `--code-states=0` writes them, took 0.98 of the time on CSS and Rust.
+
+### Tried and not kept
+
+- A cap of 2,000 states writes both automata as code. CSS then took 0.69 of the time, but gcc took 57 s for `css.c` in place of 3 s and Clang 44 s, which everyone who builds HTML would pay. `--code-states=2000` gives it to those who want it
+- A run of one character's loop skipped only once a state had repeated took CSS to 1.04, and never skipped to 1.17
+- Positions of 64 bits in this loop gained nothing
