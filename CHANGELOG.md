@@ -5,6 +5,7 @@
 - `reglex js` writes `page.js`, a script that colours the code blocks of a web page and loads only the lexers they need
 - A Python package, `python/`, writes highlighted HTML with every lexer and theme, for Linux and Windows
 - A Ruby gem, `ruby/`, does the same for Linux
+- An npm package, `wasm/`, has every lexer as WebAssembly, which is faster than the JavaScript
 - `rx_tokens_utf8` in C lexes a text in UTF-8, and `rx_html` writes its tokens as highlighted HTML, the same as chroma's formatter gives with classes
 - CSS in C takes 3% fewer cycles, and HTML 2%
 - Each C file holds a table once that several of its automata have in common

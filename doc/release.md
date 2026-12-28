@@ -1,6 +1,6 @@
 # Release
 
-`release.sh` writes the files of a release: the command for people without Go, and every lexer as C, as JavaScript and as Python and Ruby packages for people who want no command at all.
+`release.sh` writes the files of a release: the command for people without Go, and every lexer as C, as JavaScript, as WebAssembly and as Python and Ruby packages for people who want no command at all.
 
 ```sh
 ./release.sh
@@ -13,6 +13,7 @@ reglex-VERSION-OS-ARCH.tar.gz  the command, for Linux and Windows on amd64 and a
 reglex-VERSION-c.tar.xz        all 320 lexers as C, with the runtime
 reglex-VERSION-js.tar.gz       all 320 lexers as JavaScript, with the runtime
 reglex-VERSION-npm.tgz         the JavaScript again, as an npm package with types
+reglex-VERSION-wasm-npm.tgz    the C again, built as WebAssembly, as the npm package reglex-wasm
 reglex-VERSION-py3-none-*.whl  the C again, built as Python packages for Linux on amd64 and arm64 and Windows on amd64
 reglex-VERSION-*-linux-gnu.gem  the Python packages for Linux as Ruby gems
 site/                          the page that offers all of these, and each lexer alone
@@ -61,6 +62,8 @@ The npm package holds what `reglex js --all` writes, with the files of [npm/](..
 ```sh
 npm publish --access=public ./release/reglex-VERSION-npm.tgz
 ```
+
+The package `reglex-wasm` comes from [wasm/](../wasm) in the same way, and [c.md](c.md) says how its modules are built. It is 18.5 MB, and takes 6 minutes on 48 threads of a Xeon E5-2650 v4.
 
 ## Before a version
 

@@ -164,6 +164,14 @@ In a trial of 2026-12-23, the wasm takes a median 1.46 times the native time in 
 
 The module holds 44 lexers in 40.1 MB, 4.5 MB with gzip. The native program is 43.4 MB. Clang takes 107 s to build it on 16 threads, against 47 s for the native one.
 
+### One module for each language
+
+[wasm/](../wasm) builds the npm package `reglex-wasm`. Each lexer is a module of its own, and every call to another lexer goes through `rx_run.resolve` and `rx_run.hostlex` to `wasm/reglex.js`, which loads a module when a text first calls it. So no lexer is in the package twice.
+
+The automata are tables there, and the lexers are compiled with `-Os`. In a trial with automata as code, node still ran Python, Ruby and TypeScript several times slower after 3 s, probably since V8 was compiling their large functions.
+
+The runtime is built with `RX_ORIGIN`. Each buffer that the lexers made then has `from`, where in the given text each of its characters lies. The wrapper needs that to give positions in the text for a token of a delegate, eg the HTML around ERB's code.
+
 ## How the C is made
 
 `crt/` holds the runtime, `reglex.h` and `rt.c`, which do what package `rt` does for Go. That covers the state a matcher works in, chroma's loop of states, its delegation and emitters, and the instructions of a rule too large to write as code.

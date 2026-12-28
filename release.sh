@@ -30,6 +30,8 @@ of the files it wrote. An ARTIFACT is:
            runtime
   npm      reglex-VERSION-npm.tgz: the same as an npm package, with types,
            which npm publish takes
+  wasm     reglex-VERSION-wasm-npm.tgz: every lexer as WebAssembly, as the npm
+           package reglex-wasm; wasm/package.py has the compiler it takes
   python   reglex-VERSION-py3-none-*.whl: every lexer as a Python package, for
            Linux on amd64 and arm64 and for Windows on amd64; python/wheel.py
            has the compilers it takes
@@ -135,20 +137,36 @@ pack_lexers() {
 	archive "$stage" "reglex-$version-$target.tar.$suffix"
 }
 
-# pack_npm SOURCE VERSION: write every lexer as JavaScript as an npm package.
-# npm takes a semver alone, so a commit without a tag becomes 0.0.0-COMMIT.
-pack_npm() {
-	local source="$1" version="$2" stage="$tmp/npm/package" semver="${2#v}"
-	case $version in
+# write_meta FILE VERSION OUT: write the package.json FILE with VERSION. npm
+# takes a semver alone, so a commit without a tag becomes 0.0.0-COMMIT.
+write_meta() {
+	local semver="${2#v}"
+	case $2 in
 	v[0-9]*) ;;
-	*) semver=0.0.0-g$version ;;
+	*) semver=0.0.0-g$2 ;;
 	esac
+	sed "s/\"version\": \"0\.0\.0\"/\"version\": \"$semver\"/" "$1" >"$3"
+}
+
+# pack_npm SOURCE VERSION: write every lexer as JavaScript as an npm package.
+pack_npm() {
+	local source="$1" version="$2" stage="$tmp/npm/package"
 	mkdir -p -- "$stage"
 	"$tmp/reglex" js --all "$stage" ||
 		error 5 'reglex does not write the lexers for npm'
 	cp -- "$tmp/VERSION" "$source/LICENSE" "$source"/npm/*.d.ts "$source/npm/README.md" "$stage/"
-	sed "s/\"version\": \"0\.0\.0\"/\"version\": \"$semver\"/" "$source/npm/package.json" >"$stage/package.json"
+	write_meta "$source/npm/package.json" "$version" "$stage/package.json"
 	archive "$stage" "reglex-$version-npm.tgz"
+}
+
+# pack_wasm SOURCE VERSION: write every lexer as WebAssembly as an npm package.
+pack_wasm() {
+	local source="$1" version="$2" stage="$tmp/wasm/package"
+	"$source/wasm/package.py" "$tmp/reglex" "$stage" ||
+		error 5 'the package reglex-wasm does not build'
+	cp -- "$tmp/VERSION" "$source/LICENSE" "$stage/"
+	write_meta "$source/wasm/package.json" "$version" "$stage/package.json"
+	archive "$stage" "reglex-$version-wasm-npm.tgz"
 }
 
 # pack_python SOURCE: write every lexer as Python packages. Python names them
@@ -219,9 +237,9 @@ main() {
 		shift
 	done
 	for artifact in "$@"; do
-		case " $platforms c js npm python ruby site " in
+		case " $platforms c js npm wasm python ruby site " in
 		*" $artifact "*) ;;
-		*) usage_error "not one of $platforms c js npm python ruby site: $artifact" ;;
+		*) usage_error "not one of $platforms c js npm wasm python ruby site: $artifact" ;;
 		esac
 	done
 	for cmd in go git tar gzip xz sha256sum; do
@@ -269,13 +287,14 @@ main() {
 	esac
 	if [ "$all" = yes ]; then
 		# shellcheck disable=SC2086 # the list is split into words
-		set -- $platforms c js npm python ruby site
+		set -- $platforms c js npm wasm python ruby site
 	fi
 	for artifact in "$@"; do
 		case $artifact in
 		site) write_site "$source" ;;
 		*/*) pack_command "$artifact" "$source" "$version" "$flags" ;;
 		npm) pack_npm "$source" "$version" ;;
+		wasm) pack_wasm "$source" "$version" ;;
 		python) grep -q '\.whl$' "$tmp/names" || pack_python "$source" ;;
 		ruby)
 			grep -q '\.whl$' "$tmp/names" || pack_python "$source"

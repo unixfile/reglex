@@ -1,0 +1,21 @@
+{
+  "name": "reglex-wasm",
+  "version": "0.0.0",
+  "description": "Syntax highlighting: chroma's lexers for 320 languages as WebAssembly, with the same tokens",
+  "keywords": ["syntax-highlighting", "highlighter", "lexer", "tokenizer", "chroma", "pygments", "wasm"],
+  "homepage": "https://reglex.frans.sh",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/unixfile/reglex.git"
+  },
+  "license": "MIT AND BSD-2-Clause",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./reglex.d.ts",
+      "default": "./reglex.js"
+    },
+    "./package.json": "./package.json"
+  }
+}

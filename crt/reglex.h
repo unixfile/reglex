@@ -341,8 +341,14 @@ typedef struct rx_token {
 	int32_t type, buf, start, end;
 } rx_token;
 
+/* With RX_ORIGIN defined for every file, from[i] is where in buffer 0
+   character i of a buffer the lexers made lies, or -1 for a newline they
+   added. It is NULL in buffer 0 and in a host's. */
 typedef struct rx_buf {
 	int32_t *text;
+#ifdef RX_ORIGIN
+	int32_t *from;
+#endif
 	int32_t n;
 	uint8_t owned;
 } rx_buf;

@@ -492,6 +492,9 @@ static int32_t add_buf(rx_run *r, int32_t *text, int32_t n, int owned) {
 		r->bufs = grow(r->bufs, &r->capbufs, sizeof *r->bufs);
 	rx_buf *b = &r->bufs[r->nbufs];
 	b->text = text, b->n = n, b->owned = (uint8_t)owned;
+#ifdef RX_ORIGIN
+	b->from = NULL;
+#endif
 	return r->nbufs++;
 }
 
@@ -501,6 +504,14 @@ static int32_t *new_text(int32_t n) {
 		abort();
 	return t;
 }
+
+#ifdef RX_ORIGIN
+/* origin gives where in buffer 0 character i of buf lies, or -1. */
+static int32_t origin(const rx_run *r, int32_t buf, int32_t i) {
+	const int32_t *f = r->bufs[buf].from;
+	return f ? f[i] : buf == 0 ? i : -1;
+}
+#endif
 
 static const int32_t *text_of(rx_run *r, view v) { return r->bufs[v.buf].text + v.start; }
 
@@ -862,7 +873,16 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		if (n > 0)
 			memcpy(u, t, (size_t)n * sizeof *u);
 		u[n] = '\n';
+#ifdef RX_ORIGIN
+		int32_t *from = new_text(n + 1);
+		for (int32_t i = 0; i < n; i++)
+			from[i] = origin(r, text.buf, text.start + i);
+		from[n] = -1;
+#endif
 		text.buf = add_buf(r, u, n + 1, 1), text.start = 0, text.end = n + 1;
+#ifdef RX_ORIGIN
+		r->bufs[text.buf].from = from;
+#endif
 		t = u, n++;
 	}
 	int32_t base = text.start, buf = text.buf;
@@ -1124,6 +1144,14 @@ static void tokens(rx_run *r, const rx_lexer *l, view text, int nested, rx_toks 
 				b[k++] = s[j];
 		}
 	view bv = {add_buf(r, b, total, 1), 0, total};
+#ifdef RX_ORIGIN
+	int32_t *from = new_text(total), at = 0;
+	for (int32_t i = 0; i < lang.n; i++)
+		if (lang.t[i].type == rx_type_other)
+			for (int32_t j = lang.t[i].start; j < lang.t[i].end; j++)
+				from[at++] = origin(r, lang.t[i].buf, j);
+	r->bufs[bv.buf].from = from;
+#endif
 	call(r, root, bv, nested, &rest);
 	if (r->trouble)
 		goto done;
@@ -1350,9 +1378,13 @@ char *rx_html(const rx_run *r, int lines, size_t *size) {
 }
 
 void rx_run_free(rx_run *r) {
-	for (int32_t i = 0; i < r->nbufs; i++)
+	for (int32_t i = 0; i < r->nbufs; i++) {
+#ifdef RX_ORIGIN
+		free(r->bufs[i].from);
+#endif
 		if (r->bufs[i].owned)
 			free(r->bufs[i].text);
+	}
 	for (int32_t i = 0; i < r->nframes; i++) {
 		m_free(&r->frames[i]->m);
 		free(r->frames[i]->stack), free(r->frames[i]->groups), free(r->frames[i]);

@@ -1,0 +1,32 @@
+# reglex-wasm
+
+The lexers of [chroma](https://github.com/alecthomas/chroma) for 320 languages, as WebAssembly. They give the same tokens as chroma, in a browser or in Node, with no dependencies.
+
+```sh
+npm install reglex-wasm
+```
+
+Each language is a module of its own, which loads when a text first needs it:
+
+```js
+import { find, NAMES } from "reglex-wasm";
+
+const text = '{"a": 1}';
+const spans = await find("json").spans(text);
+for (let i = 0; i < spans.length; i += 3)
+	console.log(NAMES[spans[i]], JSON.stringify(text.slice(spans[i + 1], spans[i + 2])));
+```
+
+- `find(name)` gives the lexer of a language by its name or an alias, or null
+- `spans(text)` gives a promise of an `Int32Array` with three numbers for each token: its type, and where it starts and ends in `text`
+- `load()` loads a lexer ahead of its first text
+- `languages()` gives the names of the languages
+- `CLASSES` has the CSS class of each type, so style sheets made for chroma or Pygments fit
+
+A lexer that calls others, eg HTML for its scripts or Markdown for its code blocks, loads those that the text needs.
+
+The package [reglex](https://www.npmjs.com/package/reglex) has the same lexers as JavaScript. It is a quarter of the size, needs no `await`, and colours the code blocks of a page with one script. Take this one where speed counts more.
+
+On a server of your own, keep the `.wasm` files beside `reglex.js`. A page whose security policy limits scripts has to allow `'wasm-unsafe-eval'`. Three languages of chroma are missing: Haxe, HTTP and Raku.
+
+The package's version is that of reglex. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments.

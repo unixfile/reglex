@@ -10,8 +10,10 @@ import (
 )
 
 // TestPackages builds the Python package of some lexers for this machine and
-// the Ruby gem from it, and runs python/test.py and ruby/test.rb on them. It
-// takes Python, Ruby with minitest, gcc and lld.
+// the Ruby gem from it, and the npm package reglex-wasm, and runs
+// python/test.py, ruby/test.rb and wasm/test.mjs on them. It takes Python,
+// Ruby with minitest, gcc and lld, and for wasm Node, clang, wasi-libc and
+// clang's runtime for wasm32.
 func TestPackages(t *testing.T) {
 	dir := t.TempDir()
 	run := func(t *testing.T, env string, name string, args ...string) {
@@ -43,6 +45,22 @@ func TestPackages(t *testing.T) {
 	}
 	reglex := filepath.Join(dir, "reglex")
 	run(t, "", "go", "build", "-o", reglex, ".")
+	t.Run("Wasm", func(t *testing.T) {
+		t.Parallel()
+		langs := []string{"json", "html", "markdown", "ruby", "erb", "rpm_spec"}
+		js := filepath.Join(dir, "js")
+		run(t, "", "python3", append([]string{"wasm/package.py", reglex, filepath.Join(dir, "node_modules/reglex-wasm")}, langs...)...)
+		run(t, "", reglex, append([]string{"js", js}, langs...)...)
+		run(t, "", "node", test(t, "wasm/test.mjs"), js)
+	})
+	t.Run("C", func(t *testing.T) {
+		t.Parallel()
+		testLibraries(t, dir, reglex, run, one, test)
+	})
+}
+
+// testLibraries tests the packages that hold the C as a library.
+func testLibraries(t *testing.T, dir, reglex string, run func(t *testing.T, env string, name string, args ...string), one, test func(t *testing.T, name string) string) {
 	run(t, "", "python3", "python/wheel.py", "linux-amd64", reglex, dir, "json", "python", "html", "ruby")
 	t.Run("Python", func(t *testing.T) {
 		site := filepath.Join(dir, "site")

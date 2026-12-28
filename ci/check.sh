@@ -1,8 +1,8 @@
 #!/bin/sh
 # check.sh: the pipeline's checks, minutes long: the lexers as instructions
 # and as JavaScript, and those of 25 languages as C built by gcc and by
-# clang, compared with chroma on chroma's samples, and the Python and
-# Ruby packages.
+# clang, compared with chroma on chroma's samples, and the Python,
+# Ruby and wasm packages.
 # bench/check.sh runs every check.
 set -eu
 cd -- "${0%/*}/.."
