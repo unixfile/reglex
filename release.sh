@@ -30,6 +30,9 @@ of the files it wrote. An ARTIFACT is:
            runtime
   npm      reglex-VERSION-npm.tgz: the same as an npm package, with types,
            which npm publish takes
+  python   reglex-VERSION-py3-none-*.whl: every lexer as a Python package, for
+           Linux on amd64 and arm64 and for Windows on amd64; python/wheel.py
+           has the compilers it takes
   site     site/, the page that offers all of these, and each lexer alone;
            it brings the others along
 
@@ -146,6 +149,19 @@ pack_npm() {
 	archive "$stage" "reglex-$version-npm.tgz"
 }
 
+# pack_python SOURCE: write every lexer as Python packages. Python names them
+# by its own rules, so they do not go through archive.
+pack_python() {
+	local source="$1" platform='' file=''
+	for platform in linux-amd64 linux-arm64 windows-amd64; do
+		file=$("$source/python/wheel.py" "$platform" "$tmp/reglex" release) ||
+			error 5 "the Python package for $platform does not build"
+		[ "$(wc -c <"$file")" -le "$max_bytes" ] || error 27 "$file is over the size limit"
+		printf '%s\n' "$file"
+		printf '%s\n' "${file##*/}" >>"$tmp/names"
+	done
+}
+
 # write_site SOURCE: write the page into release/site, with the archives
 # there.
 write_site() {
@@ -186,9 +202,9 @@ main() {
 		shift
 	done
 	for artifact in "$@"; do
-		case " $platforms c js npm site " in
+		case " $platforms c js npm python site " in
 		*" $artifact "*) ;;
-		*) usage_error "not one of $platforms c js npm site: $artifact" ;;
+		*) usage_error "not one of $platforms c js npm python site: $artifact" ;;
 		esac
 	done
 	for cmd in go git tar gzip xz sha256sum; do
@@ -235,13 +251,14 @@ main() {
 	esac
 	if [ "$all" = yes ]; then
 		# shellcheck disable=SC2086 # the list is split into words
-		set -- $platforms c js npm site
+		set -- $platforms c js npm python site
 	fi
 	for artifact in "$@"; do
 		case $artifact in
 		site) write_site "$source" ;;
 		*/*) pack_command "$artifact" "$source" "$version" "$flags" ;;
 		npm) pack_npm "$source" "$version" ;;
+		python) pack_python "$source" ;;
 		*) pack_lexers "$artifact" "$version" ;;
 		esac
 	done

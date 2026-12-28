@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `reglex js` writes `page.js`, a script that colours the code blocks of a web page and loads only the lexers they need
+- A Python package, `python/`, writes highlighted HTML with every lexer and theme, for Linux and Windows
 - `rx_tokens_utf8` in C lexes a text in UTF-8, and `rx_html` writes its tokens as highlighted HTML, the same as chroma's formatter gives with classes
 - Each C file holds a table once that several of its automata have in common
 - Apple's systems are not a target, and the downloads no longer have the command for macOS
