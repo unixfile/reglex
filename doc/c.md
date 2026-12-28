@@ -2,6 +2,8 @@
 
 `reglex c` writes lexers as C that builds with a C compiler alone, without Go. Any language can call them through the C ABI, and Clang can compile them to wasm.
 
+The C is checked on Linux with gcc and Clang. Apple's systems are not a target: nothing here has run on macOS or iOS, since the project has no Mac.
+
 ## Writing
 
 ```sh
