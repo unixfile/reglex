@@ -7,9 +7,10 @@ export { NAMES, CLASSES, VERSION } from "./tables.js";
 const wasi = new Proxy({}, { get: () => () => 52, has: () => true });
 const utf8 = new TextDecoder();
 
-async function read(file) {
-	const url = new URL(`./${file}.wasm`, import.meta.url);
-	if (url.protocol === "file:") return (await import("node:fs/promises")).readFile(url);
+// read gives the bytes of a module. Node's fetch takes no file, and an import
+// of node:fs would stop some bundlers.
+async function read(url) {
+	if (url.protocol === "file:" && globalThis.process?.getBuiltinModule) return process.getBuiltinModule("node:fs").promises.readFile(url);
 	const r = await fetch(url);
 	if (!r.ok) throw new Error(`${url}: ${r.status}`);
 	return r.arrayBuffer();
@@ -19,13 +20,13 @@ async function read(file) {
 let wanted = new Set();
 
 class Lexer {
-	#file;
+	#url;
 	#id;
 	#loading = null;
 	#x = null; // the module's exports, once it is loaded
 
-	constructor(file, id, name, aliases) {
-		this.#file = file;
+	constructor(url, id, name, aliases) {
+		this.#url = url;
 		this.#id = id;
 		this.name = name;
 		this.aliases = aliases;
@@ -41,7 +42,7 @@ class Lexer {
 
 	async #start() {
 		const env = { resolve: (p) => this.#resolve(p), call: (...a) => this.#call(...a) };
-		const { instance } = await WebAssembly.instantiate(await read(this.#file), { wasi_snapshot_preview1: wasi, env });
+		const { instance } = await WebAssembly.instantiate(await read(this.#url), { wasi_snapshot_preview1: wasi, env });
 		instance.exports._initialize?.();
 		this.#x = instance.exports;
 	}
@@ -108,8 +109,8 @@ class Lexer {
 }
 
 const byName = new Map();
-const lexers = Object.entries(LEXERS).map(([file, [name, ...names]], id) => {
-	const l = new Lexer(file, id, name, names);
+const lexers = LEXERS.map(([url, name, ...names], id) => {
+	const l = new Lexer(url, id, name, names);
 	for (const n of [name, ...names]) byName.set(n, l);
 	return l;
 });

@@ -2,8 +2,9 @@
 // directory, against the JavaScript lexers in the directory JS. Both hold at
 // least html, json, markdown and ruby.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { find, languages, NAMES, CLASSES, VERSION } from "reglex-wasm";
 const js = await import(pathToFileURL(path.resolve(process.argv[2], "all.js")));
 
@@ -18,6 +19,12 @@ const one = (a) => {
 	return o;
 };
 const same = async (name, text) => assert.deepEqual(one(await find(name).spans(text)), one(js.find(name).spans(text)), `${name}: ${JSON.stringify(text.slice(0, 80))}`);
+
+// for bundlers: no import of Node's own, and an address written out for each module
+const dir = path.dirname(fileURLToPath(import.meta.resolve("reglex-wasm")));
+assert.doesNotMatch(fs.readFileSync(path.join(dir, "reglex.js"), "utf8"), /(import\(|from )\s*["']node:/);
+const table = fs.readFileSync(path.join(dir, "lexers.js"), "utf8");
+for (const f of fs.readdirSync(dir)) if (f.endsWith(".wasm")) assert.ok(table.includes(`new URL("./${f}", import.meta.url)`), f);
 
 // find: names, aliases, any case, and none
 assert.equal(find("JSON"), find("json"));

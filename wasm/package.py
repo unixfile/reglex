@@ -91,9 +91,10 @@ def main(argv):
             stems = [*RUNTIME, *(stem for stem, _, _ in lexers.values())]
             list(pool.map(compile_one, sorted(stems, key=lambda s: -(src / f"{s}.c").stat().st_size)))
             list(pool.map(link_one, lexers))
-        table = {stem: [name, *sorted(others)] for stem, name, others in sorted(lexers.values())}
-        rows = "".join(f"\t{json.dumps(k)}: {json.dumps(v, ensure_ascii=False)},\n" for k, v in table.items())
-        (out / "lexers.js").write_text(f"// Each module with its lexer's name and the other names it goes by.\nexport const LEXERS = {{\n{rows}}};\n", "utf-8")
+        rows = "".join(f'\t[new URL("./{stem}.wasm", import.meta.url), {json.dumps([name, *sorted(others)], ensure_ascii=False)[1:]},\n'
+                       for stem, name, others in sorted(lexers.values()))
+        (out / "lexers.js").write_text("// Each module with its lexer's name and the other names it goes by. A bundler\n"
+                                       f"// finds the modules by their addresses here.\nexport const LEXERS = [\n{rows}];\n", "utf-8")
         shutil.copyfile(js / "tables.js", out / "tables.js")
         shutil.copyfile(src / "LICENSE.reglex", out / "LICENSE.reglex")
     for name in ("reglex.js", "reglex.d.ts", "README.md", "package.json"):

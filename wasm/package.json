@@ -11,6 +11,9 @@
   "license": "MIT AND BSD-2-Clause",
   "type": "module",
   "sideEffects": false,
+  "engines": {
+    "node": ">=20.16"
+  },
   "exports": {
     ".": {
       "types": "./reglex.d.ts",
