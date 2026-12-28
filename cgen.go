@@ -19,6 +19,7 @@ import (
 // cgen writes one lexer as C, for the runtime in crt/.
 type cgen struct {
 	sets  map[string]string
+	nums  map[string]string // the tables of numbers written, by type and content
 	defs  bytes.Buffer
 	decls bytes.Buffer
 	funcs bytes.Buffer
@@ -62,7 +63,7 @@ func cString(s string) string {
 // writeC gives the C source of l, which defines the lexer as ident, with
 // automata of at most codeStates states as code.
 func writeC(l *lexer, ident string, codeStates int) ([]byte, error) {
-	g := &cgen{sets: map[string]string{}}
+	g := &cgen{sets: map[string]string{}, nums: map[string]string{}}
 	names := slices.Sorted(func(yield func(string) bool) {
 		for s := range l.states {
 			if !yield(s) {
@@ -432,6 +433,19 @@ func (g *cgen) emitter(w *bytes.Buffer, name string, e *emitter, index map[strin
 	return name
 }
 
+// table writes a static table of the numbers in body and gives its name, or
+// the name of the one that holds the same already. A table of a set and one
+// of an automaton never share, since their numbers are written differently.
+func (g *cgen) table(w *bytes.Buffer, typ, name, body string) string {
+	key := typ + body
+	if old, ok := g.nums[key]; ok {
+		return old
+	}
+	g.nums[key] = name
+	fmt.Fprintf(w, "static const %s %s[] = {%s};\n", typ, name, body)
+	return name
+}
+
 // set names a static rx_set that holds s.
 func (g *cgen) set(s *runeSet) string {
 	if name, ok := g.sets[s.key()]; ok {
@@ -441,15 +455,14 @@ func (g *cgen) set(s *runeSet) string {
 	g.sets[s.key()] = name
 	ranges := "NULL"
 	if len(s.ranges) > 0 {
-		ranges = name + "_r"
-		fmt.Fprintf(&g.defs, "static const int32_t %s[] = {", ranges)
+		var b strings.Builder
 		for i, r := range s.ranges {
 			if i > 0 {
-				g.defs.WriteString(", ")
+				b.WriteString(", ")
 			}
-			fmt.Fprintf(&g.defs, "%#x", r)
+			fmt.Fprintf(&b, "%#x", r)
 		}
-		g.defs.WriteString("};\n")
+		ranges = g.table(&g.defs, "int32_t", name+"_r", b.String())
 	}
 	fmt.Fprintf(&g.defs, "static const rx_set %s = {{%#xULL, %#xULL}, %s, %d};\n", name, s.ascii[0], s.ascii[1], ranges, len(s.ranges))
 	return name
@@ -834,15 +847,14 @@ func (g *cgen) writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int
 		if n == 0 {
 			return "NULL"
 		}
-		fmt.Fprintf(w, "static const %s %s_%s[] = {", typ, name, field)
+		var b strings.Builder
 		for i := range n {
 			if i%32 == 0 {
-				w.WriteString("\n\t")
+				b.WriteString("\n\t")
 			}
-			fmt.Fprintf(w, "%d, ", at(i))
+			fmt.Fprintf(&b, "%d, ", at(i))
 		}
-		w.WriteString("\n};\n")
-		return name + "_" + field
+		return g.table(w, typ, name+"_"+field, b.String()+"\n")
 	}
 	// The ASCII characters after which each state that reads on stays.
 	loop := make([]int, len(d.Win))
@@ -920,11 +932,11 @@ func (g *cgen) writeCDFA(w *bytes.Buffer, name string, d *rt.DFA, codeStates int
 		code = name + "_run"
 		g.writeCDFACode(w, code, d, stays)
 	} else if grouped {
-		notes, noted, give = name+"_notes", name+"_noted", name+"_give"
+		give = name + "_give"
 		writeCGive(w, give, stays)
 		at, lists := cNotes(d, stays)
-		nums("notes", "uint16_t", len(at), func(i int) int64 { return int64(at[i]) })
-		nums("noted", "uint8_t", len(lists), func(i int) int64 { return int64(lists[i]) })
+		notes = nums("notes", "uint16_t", len(at), func(i int) int64 { return int64(at[i]) })
+		noted = nums("noted", "uint8_t", len(lists), func(i int) int64 { return int64(lists[i]) })
 	}
 	blocks := "NULL"
 	if len(d.Ranges) >= 64 {
