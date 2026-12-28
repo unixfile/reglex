@@ -708,8 +708,6 @@ func writeExamples(langs []language, out string) (map[string]string, error) {
 var platforms = []struct{ suffix, label string }{
 	{"linux-amd64", "Linux, amd64"},
 	{"linux-arm64", "Linux, arm64"},
-	{"darwin-arm64", "macOS, arm64"},
-	{"darwin-amd64", "macOS, amd64"},
 	{"windows-amd64", "Windows, amd64"},
 	{"windows-arm64", "Windows, arm64"},
 }

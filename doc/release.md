@@ -9,7 +9,7 @@
 It writes them into `release/`, which git ignores:
 
 ```
-reglex-VERSION-OS-ARCH.tar.gz  the command, for Linux, macOS and Windows on amd64 and arm64
+reglex-VERSION-OS-ARCH.tar.gz  the command, for Linux and Windows on amd64 and arm64
 reglex-VERSION-c.tar.xz        all 320 lexers as C, with the runtime
 reglex-VERSION-js.tar.gz       all 320 lexers as JavaScript, with the runtime
 reglex-VERSION-npm.tgz         the JavaScript again, as an npm package with types

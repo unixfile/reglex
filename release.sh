@@ -7,7 +7,7 @@ set -eu
 url=https://github.com/unixfile/reglex
 chroma=github.com/alecthomas/chroma/v3
 regexp2=github.com/dlclark/regexp2/v2
-platforms='linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64'
+platforms='linux/amd64 linux/arm64 windows/amd64 windows/arm64'
 # Cloudflare Pages serves no file over 25 MiB.
 max_bytes=26214400
 tmp=
@@ -23,7 +23,7 @@ Writes each ARTIFACT into release/, by default all, and SHA256SUMS, the sums
 of the files it wrote. An ARTIFACT is:
 
   OS/ARCH  reglex-VERSION-OS-ARCH.tar.gz: the command for a platform, one of
-           linux, darwin and windows on amd64 and arm64, with the licenses
+           linux and windows on amd64 and arm64, with the licenses
            of reglex, chroma, Pygments, regexp2 and Go
   c        reglex-VERSION-c.tar.xz: every lexer as C, with the runtime
   js       reglex-VERSION-js.tar.gz: every lexer as JavaScript, with the

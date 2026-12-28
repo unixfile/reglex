@@ -16,7 +16,7 @@ The tokens are chroma's, except that empty ones are left out and a run of one-ch
 
 ## Install
 
-[The downloads](https://reglex.frans.sh/downloads.html) have the command for Linux, macOS and Windows on amd64 and arm64. It needs nothing else and holds chroma's lexers and themes. Unpack it and put `reglex` in a directory of your `PATH`, eg on Linux:
+[The downloads](https://reglex.frans.sh/downloads.html) have the command for Linux and Windows on amd64 and arm64. It needs nothing else and holds chroma's lexers and themes. Unpack it and put `reglex` in a directory of your `PATH`, eg on Linux:
 
 ```sh
 tar xzf reglex-*-linux-amd64.tar.gz
@@ -37,7 +37,7 @@ The examples below are for a shell. A command names what to write, eg `go`, then
 
 reglex does not target Apple's systems. Membership is open to Apple, for one Mac and a yearly fee paid to me.
 
-Until then, nothing here has been tested on macOS or iOS. The macOS command in the downloads is built on Linux and has never run on a Mac. The C may well build there, but nothing checks it, and there is no Swift package.
+Until then, nothing here has been tested on macOS or iOS. The downloads have no command for macOS, though `go install` above may well build one. The C may build there too, but nothing checks either, and there is no Swift package.
 
 ## A lexer in Go
 
