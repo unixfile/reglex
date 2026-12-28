@@ -327,11 +327,20 @@ func TestReleaseNpm(t *testing.T) {
 	run(t, dir, "git", "tag", "v9.8.7")
 	refused(t, dir, 1, "not with the tag v9.8.7", "npm")
 	run(t, dir, "git", "tag", "-d", "v9.8.7")
-	writeFile(t, filepath.Join(dir, "CHANGELOG.md"), []byte("# Changelog\n\n## v9.8.7\n\n- One\n\n## v9.8.6\n"))
-	run(t, dir, "git", "add", "CHANGELOG.md")
-	commitEmpty(t, dir)
-	run(t, dir, "git", "update-ref", "refs/remotes/origin/pushed", "HEAD")
-	run(t, dir, "git", "tag", "v9.8.7")
+	of := strings.TrimSpace(run(t, dir, "go", "list", "-m", "-f", "{{.Version}}", "github.com/alecthomas/chroma/v3"))
+	tag := func(changelog string) {
+		t.Helper()
+		writeFile(t, filepath.Join(dir, "CHANGELOG.md"), []byte(changelog))
+		run(t, dir, "git", "add", "CHANGELOG.md")
+		commitEmpty(t, dir)
+		run(t, dir, "git", "update-ref", "refs/remotes/origin/pushed", "HEAD")
+		run(t, dir, "git", "tag", "v9.8.7")
+	}
+	// The older versions name chroma's, and the one of the tag does not.
+	tag("# Changelog\n\n## v9.8.7\n\n- One\n\n## v9.8.6\n\nOf chroma " + of + ".\n\n## v9.8.5\n\nOf chroma " + of + ".\n")
+	refused(t, dir, 1, "does not say that v9.8.7 is of chroma "+of, "npm")
+	run(t, dir, "git", "tag", "-d", "v9.8.7")
+	tag("# Changelog\n\n## v9.8.7\n\nOf chroma " + of + ".\n\n- One\n\n## v9.8.6\n")
 	run(t, dir, "./release.sh", "npm")
 	tgz := filepath.Join(dir, "release/reglex-v9.8.7-npm.tgz")
 	run(t, filepath.Join(dir, "release"), "sha256sum", "--check", "--strict", "SHA256SUMS")
@@ -348,10 +357,10 @@ func TestReleaseNpm(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	var meta struct{ Version string }
+	var meta struct{ Version, Chroma string }
 	b, err := os.ReadFile(filepath.Join(pkg, "package.json"))
-	if err := errors.Join(err, json.Unmarshal(b, &meta)); err != nil || meta.Version != "9.8.7" {
-		t.Errorf("package.json, %v, has version %q", err, meta.Version)
+	if err := errors.Join(err, json.Unmarshal(b, &meta)); err != nil || meta.Version != "9.8.7" || meta.Chroma != of {
+		t.Errorf("package.json, %v, has version %q and chroma %q", err, meta.Version, meta.Chroma)
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {

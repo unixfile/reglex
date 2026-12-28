@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The lexers are those of chroma v3.1.1.
+
 - `reglex js` writes `page.js`, a script that colours the code blocks of a web page and loads only the lexers they need
 - `reglex python` and `reglex ruby` write a Python package and a Ruby gem with the lexers you name, which `pip` and `gem` compile
 - A Python package, `python/`, writes highlighted HTML with every lexer and theme, for Linux and Windows
@@ -13,9 +15,12 @@
 - Apple's systems are not a target, and the downloads no longer have the command for macOS
 - The homepage shows its version at the top, with a link to the release
 - The runtimes name their version in the first line, and a program can ask for it: `VERSION` in JavaScript, `rx_version` in C and `rt.Version()` in Go
+- Each package names the version of chroma its lexers come from
 - The downloads of one language and of the themes have the version in their names, eg `json-v0.3.0-c.tar.gz`
 
 ## v0.2.0
+
+The lexers are those of chroma v3.1.1.
 
 - A Go lexer finds the lexers it calls among those the program imports, without `SetRegistry` or `FindLexer`. Before, eg Go panicked on a raw string and HTML on a script. The text for a lexer that is not imported comes out plain. Write the lexers again to get this for aliases too
 - `rt/html` in Go writes a text as highlighted HTML, the same as chroma's formatter gives with classes

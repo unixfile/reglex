@@ -82,12 +82,16 @@ def write_wheel(path, files):
 
 def pack(root, out, tag, library, readme=""):
     """Packs the package in root, with its compiled library, into the directory out and gives the wheel's path."""
-    version = re.search(r'^version = "(.*)"$', (root / "pyproject.toml").read_text("utf-8"), re.M)[1]
+    project = (root / "pyproject.toml").read_text("utf-8")
+    version, summary = (re.search(rf'^{key} = "(.*)"$', project, re.M)[1] for key in ("version", "description"))
+    chroma = re.search(r"chroma (\S+),", summary)[1]
+    home = "https://github.com/alecthomas/chroma"
+    readme = readme.replace(f"[chroma]({home})", f"[chroma {chroma}]({home}/tree/{chroma})")
     info = f"reglex-{version}.dist-info"
     metadata = f"""Metadata-Version: 2.4
 Name: reglex
 Version: {version}
-Summary: Syntax highlighting, compiled to C
+Summary: {summary}
 Project-URL: Homepage, https://reglex.frans.sh
 Project-URL: Source, https://github.com/unixfile/reglex
 Keywords: syntax,highlighting,highlighter,lexer,chroma,pygments

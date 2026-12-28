@@ -113,6 +113,12 @@ func packageVersion(version, dev string) string {
 	return dev + strings.Trim(notAlnum.ReplaceAllString(strings.ToLower(version), "."), ".")
 }
 
+// packageSummary describes a package and names chroma's version, which
+// python/backend.py reads from it.
+func packageSummary() string {
+	return "Syntax highlighting with the lexers of chroma " + built().chroma + ", compiled to C"
+}
+
 func pyproject(version string) string {
 	return fmt.Sprintf(`# %s
 [build-system]
@@ -123,9 +129,9 @@ backend-path = ["."]
 [project]
 name = "reglex"
 version = "%s"
-description = "Syntax highlighting, compiled to C"
+description = "%s"
 requires-python = ">=3.9"
-`, runtimeHeader("pyproject.toml"), packageVersion(version, "0.0.0.dev0+"))
+`, runtimeHeader("pyproject.toml"), packageVersion(version, "0.0.0.dev0+"), packageSummary())
 }
 
 // gemspec has 0.0.1.dev0 where Python has 0.0.0.dev0, which Ruby holds to
@@ -137,7 +143,7 @@ func gemspec(version string) string {
 Gem::Specification.new do |s|
   s.name = "reglex"
   s.version = "%s"
-  s.summary = "Syntax highlighting, compiled to C"
+  s.summary = "%s"
   s.author = "unixfile"
   s.homepage = "https://reglex.frans.sh"
   s.metadata = { "source_code_uri" => "https://github.com/unixfile/reglex" }
@@ -147,5 +153,5 @@ Gem::Specification.new do |s|
   s.extensions = ["ext/reglex/extconf.rb"]
   s.add_dependency "fiddle", "~> 1.0"
 end
-`, runtimeHeader("reglex.gemspec"), packageVersion(version, "0.0.1.dev0."))
+`, runtimeHeader("reglex.gemspec"), packageVersion(version, "0.0.1.dev0."), packageSummary())
 }

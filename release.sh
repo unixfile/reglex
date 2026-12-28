@@ -138,15 +138,19 @@ pack_lexers() {
 	archive "$stage" "reglex-$version-$target.tar.$suffix"
 }
 
-# write_meta FILE VERSION OUT: write the package.json FILE with VERSION. npm
-# takes a semver alone, so a commit without a tag becomes 0.0.0-COMMIT.
+# write_meta DIR VERSION STAGE: write the package.json and README.md of DIR into
+# STAGE, with VERSION and chroma's version. npm takes a semver alone, so a commit
+# without a tag becomes 0.0.0-COMMIT.
 write_meta() {
-	local semver="${2#v}"
+	local semver="${2#v}" of='' home=https://github.com/alecthomas/chroma
+	of=$(sed -n 's/^chroma=//p' "$tmp/VERSION")
 	case $2 in
 	v[0-9]*) ;;
 	*) semver=0.0.0-g$2 ;;
 	esac
-	sed "s/\"version\": \"0\.0\.0\"/\"version\": \"$semver\"/" "$1" >"$3"
+	sed "s/^  \"version\": \"0\.0\.0\",/  \"version\": \"$semver\",\\
+  \"chroma\": \"$of\",/" "$1/package.json" >"$3/package.json"
+	sed "s|\[chroma\]($home)|[chroma $of]($home/tree/$of)|" "$1/README.md" >"$3/README.md"
 }
 
 # pack_npm SOURCE VERSION: write every lexer as JavaScript as an npm package.
@@ -155,8 +159,8 @@ pack_npm() {
 	mkdir -p -- "$stage"
 	"$tmp/reglex" js --all "$stage" ||
 		error 5 'reglex does not write the lexers for npm'
-	cp -- "$tmp/VERSION" "$source/LICENSE" "$source"/npm/*.d.ts "$source/npm/README.md" "$stage/"
-	write_meta "$source/npm/package.json" "$version" "$stage/package.json"
+	cp -- "$tmp/VERSION" "$source/LICENSE" "$source"/npm/*.d.ts "$stage/"
+	write_meta "$source/npm" "$version" "$stage"
 	archive "$stage" "reglex-$version-npm.tgz"
 }
 
@@ -166,7 +170,7 @@ pack_wasm() {
 	"$source/wasm/package.py" --wasm-opt "$tmp/reglex" "$stage" ||
 		error 5 'the package reglex-wasm does not build'
 	cp -- "$tmp/VERSION" "$source/LICENSE" "$stage/"
-	write_meta "$source/wasm/package.json" "$version" "$stage/package.json"
+	write_meta "$source/wasm" "$version" "$stage"
 	archive "$stage" "reglex-$version-wasm-npm.tgz"
 }
 
@@ -267,6 +271,9 @@ main() {
 		heading=$(git show HEAD:CHANGELOG.md | sed -n '/^## /{s/^## //p;q;}')
 		[ "$heading" = "${version%-dirty}" ] ||
 			error 1 "CHANGELOG.md starts with $heading, not with the tag ${version%-dirty}"
+		of=$(go list -m -f '{{.Version}}' "$chroma")
+		git show HEAD:CHANGELOG.md | awk '/^## / { n++ } n == 1' | grep -qF "chroma $of" ||
+			error 1 "CHANGELOG.md does not say that $heading is of chroma $of"
 	fi
 
 	trap cleanup EXIT

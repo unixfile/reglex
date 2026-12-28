@@ -42,18 +42,23 @@ Dir.mktmpdir do |tmp|
     system("python3", "-m", "zipfile", "-e", wheel, "wheel") || fail(5, "#{wheel} does not unpack")
     FileUtils.mkdir_p("lib/reglex")
     FileUtils.cp(File.join(__dir__, "lib/reglex.rb"), "lib")
-    FileUtils.cp(File.join(__dir__, "README.md"), ".")
     FileUtils.mv(Dir["wheel/reglex/{themes,libreglex.so}"], "lib/reglex")
     FileUtils.mv(Dir["wheel/*.dist-info/licenses/LICENSE"], ".")
-    FileUtils.chmod("u=rwX,go=rX", Dir["lib/**/*", "LICENSE", "README.md"])
     # 0.0.0.dev0+g123 of Python is 0.0.1.dev0.g123 here, since Ruby has
     # 0.0.0.dev0 below 0 and never loads it.
-    version = File.read(Dir["wheel/*.dist-info/METADATA"].first)[/^Version: (.*)$/, 1].sub(/\A0\.0\.0\.(dev\d+)\+/, '0.0.1.\1.')
+    metadata = File.read(Dir["wheel/*.dist-info/METADATA"].first, encoding: "UTF-8")
+    summary = metadata[/^Summary: (.*)$/, 1]
+    chroma = summary[/chroma (\S+),/, 1]
+    home = "https://github.com/alecthomas/chroma"
+    readme = File.read(File.join(__dir__, "README.md"), encoding: "UTF-8")
+    File.write("README.md", readme.sub("[chroma](#{home})", "[chroma #{chroma}](#{home}/tree/#{chroma})"))
+    version = metadata[/^Version: (.*)$/, 1].sub(/\A0\.0\.0\.(dev\d+)\+/, '0.0.1.\1.')
+    FileUtils.chmod("u=rwX,go=rX", Dir["lib/**/*", "LICENSE", "README.md"])
     spec = Gem::Specification.new do |s|
       s.name = "reglex"
       s.version = version
       s.platform = platform
-      s.summary = "Syntax highlighting for 320 languages, compiled to C"
+      s.summary = summary
       s.author = "unixfile"
       s.homepage = "https://reglex.frans.sh"
       s.metadata = { "source_code_uri" => "https://github.com/unixfile/reglex", "rubygems_mfa_required" => "true" }
