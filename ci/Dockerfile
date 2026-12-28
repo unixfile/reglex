@@ -6,7 +6,7 @@
 # golang:1.27-trixie, Go 1.27.5, on 2026-12-26
 FROM docker.io/library/golang@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS tools
 RUN apt-get update \
- && apt-get install -y --no-install-recommends clang gcc-aarch64-linux-gnu gcc-mingw-w64-x86-64 libc6-dev-arm64-cross libclang-rt-dev-wasm32 lld nodejs python3 ruby ruby-minitest wasi-libc xz-utils \
+ && apt-get install -y --no-install-recommends clang gcc-aarch64-linux-gnu gcc-mingw-w64-x86-64 libc6-dev-arm64-cross libclang-rt-dev-wasm32 lld nodejs python3 python3-pip ruby ruby-minitest wasi-libc xz-utils \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY go.mod go.sum ./

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `reglex js` writes `page.js`, a script that colours the code blocks of a web page and loads only the lexers they need
+- `reglex python` and `reglex ruby` write a Python package and a Ruby gem with the lexers you name, which `pip` and `gem` compile
 - A Python package, `python/`, writes highlighted HTML with every lexer and theme, for Linux and Windows
 - A Ruby gem, `ruby/`, does the same for Linux
 - An npm package, `wasm/`, has every lexer as WebAssembly, which is faster than the JavaScript

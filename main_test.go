@@ -57,8 +57,10 @@ func TestParseArgsFails(t *testing.T) {
 		{"c --code-states=-1 out a.xml", `--code-states takes a count of states or max, not "-1"`},
 		{"c --code-states=all out a.xml", `--code-states takes a count of states or max, not "all"`},
 		{"c --code-states= out a.xml", `--code-states takes a count of states or max, not ""`},
-		{"js --code-states=3 out a.xml", "--code-states caps the C, which only c writes"},
-		{"--code-states=3", "--code-states caps the C, which only c writes"},
+		{"js --code-states=3 out a.xml", "--code-states goes with c alone"},
+		{"python --code-states=3 out a.xml", "--code-states goes with c alone"},
+		{"ruby out", "no lexer or theme to write into out"},
+		{"--code-states=3", "--code-states goes with c alone"},
 	} {
 		_, err := parseArgs(strings.Fields(tc.line))
 		if err == nil || err.Error() != tc.want {
@@ -80,7 +82,7 @@ func TestUsageIsDocopt(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(uv, "run", "--quiet", "--script", "testdata/docopt-check.py", path)
-	cmd.Stdin = strings.NewReader("\n-C x\ngo out a.xml\njs out a.xml b.xml\ndump out a.xml\nc out a.xml\nc -- -out a.xml\nc --code-states=max out a.xml b.xml\njs --all out\nc out --all styles/github\n-h\n--help\n-V\n--version\n")
+	cmd.Stdin = strings.NewReader("\n-C x\ngo out a.xml\njs out a.xml b.xml\ndump out a.xml\nc out a.xml\nc -- -out a.xml\nc --code-states=max out a.xml b.xml\npython out a.xml\nruby --all out\njs --all out\nc out --all styles/github\n-h\n--help\n-V\n--version\n")
 	out, err := cmd.CombinedOutput()
 	var ee *exec.ExitError
 	switch {

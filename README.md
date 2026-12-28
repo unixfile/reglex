@@ -1,10 +1,10 @@
 # reglex
 
-reglex is a syntax highlighting library for JavaScript, C and Go. It has lexers for 320 languages, eg Python, HTML and YAML. A lexer splits source code into tokens, eg keywords, strings and comments, so that your program can give each kind its colour.
+reglex is a syntax highlighting library for JavaScript, C, Go, Python and Ruby. It has lexers for 320 languages, eg Python, HTML and YAML. A lexer splits source code into tokens, eg keywords, strings and comments, so that your program can give each kind its colour.
 
-The lexers are those of [chroma](https://github.com/alecthomas/chroma), a highlighter for Go programs, taken beyond Go. They give the same tokens and work with the same themes. The JavaScript runs in a browser too, and eg Python, Rust and Zig can call the C. In Go they are many times faster than chroma.
+The lexers are those of [chroma](https://github.com/alecthomas/chroma), a highlighter for Go programs, taken beyond Go. They give the same tokens and work with the same themes. The JavaScript runs in a browser too, and eg Rust and Zig can call the C. In Go they are many times faster than chroma.
 
-Take the lexers you need ready-made from [the downloads](https://reglex.frans.sh/downloads.html), as JavaScript or C, or write them with the command `reglex`, which also makes the Go.
+Take the lexers you need ready-made from [the downloads](https://reglex.frans.sh/downloads.html), as JavaScript or C, or write them with the command `reglex`, which also makes the Go, the Python package and the Ruby gem.
 
 [reglex.frans.sh](https://reglex.frans.sh/) has a demo of each language and theme.
 
@@ -85,9 +85,31 @@ node main.mjs
 
 [doc/js.md](doc/js.md) has the use in a page and a demo.
 
+## A package for Python
+
+This writes a package with the lexers you name and installs it, which takes a C compiler:
+
+```sh
+reglex python out json python
+pip install ./out
+python3 -c 'import reglex; print(reglex.html("x = 1\n", "python"))'
+```
+
+`reglex.css("github")` gives the style sheet of a theme. [doc/packages.md](doc/packages.md) has the other calls.
+
+## A gem for Ruby
+
+The gem has the same calls and takes a C compiler and make:
+
+```sh
+reglex ruby out json ruby
+(cd out && gem build reglex.gemspec && gem install ./reglex-*.gem)
+ruby -e 'require "reglex"; puts Reglex.html("x = 1\n", "ruby")'
+```
+
 ## A theme
 
-Any of the commands writes chroma's 80 [themes](chroma/styles) as style sheets, beside lexers or alone:
+The Python package and the gem hold all of chroma's 80 [themes](chroma/styles). The other commands write those you name as style sheets, beside lexers or alone:
 
 ```sh
 reglex js out json styles/github styles/dracula
@@ -101,7 +123,7 @@ reglex js out json styles/github styles/dracula
 
 ```
 Usage:
-  reglex (go | js | dump) [--all] [--] OUT [NAME...]
+  reglex (go | js | python | ruby | dump) [--all] [--] OUT [NAME...]
   reglex c [--all] [--code-states=N] [--] OUT [NAME...]
   reglex [-C DIR] < FILE
   reglex -h | --help
@@ -112,14 +134,17 @@ a lexer, eg json, or a theme, eg styles/github. A NAME that ends in .xml
 is a file of your own in chroma's form. Give a NAME, --all or both.
 
 A lexer becomes:
-  go    the Go package OUT/NAME
-  c     OUT/NAME.c, with the runtime, so that OUT builds alone
-  js    the JavaScript module OUT/NAME.js, with the runtime
-  dump  OUT/NAME.rlx, a listing of its instructions
+  go      the Go package OUT/NAME
+  c       OUT/NAME.c, with the runtime, so that OUT builds alone
+  js      the JavaScript module OUT/NAME.js, with the runtime
+  python  part of one Python package: pip install ./OUT
+  ruby    part of one Ruby gem: gem build, in OUT, then gem install
+  dump    OUT/NAME.rlx, a listing of its instructions
 
 The lexers it calls by name, eg CSS from HTML, are written too. A theme
-becomes the style sheet OUT/NAME.css. OUT/LICENSE.reglex holds the
-licenses to pass on with the code.
+becomes the style sheet OUT/NAME.css; the Python package and the gem hold
+all themes, and take a C compiler to install. OUT/LICENSE.reglex holds
+the licenses to pass on with the code.
 
 Without a command, reads a lexer on stdin and prints its instructions.
 
@@ -142,6 +167,7 @@ To use the lexers:
 - [doc/go.md](doc/go.md): the generated Go, a program with it, and how large it is
 - [doc/c.md](doc/c.md): the generated C, its bounds, compiler flags, WebAssembly and fuzzing
 - [doc/js.md](doc/js.md): the generated JavaScript, in a page, and the runtime
+- [doc/packages.md](doc/packages.md): the Python package and the Ruby gem, how to install them and what they hold
 - [doc/themes.md](doc/themes.md): chroma's themes as CSS
 - [doc/dump.md](doc/dump.md): the listing of instructions, for a runtime in another language
 

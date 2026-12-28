@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>reglex: lexers for syntax highlighting</title>
-<meta name="description" content="A syntax highlighting library for JavaScript, C and Go, with chroma’s lexers for {{.Languages}} languages. Try them in the page.">
+<meta name="description" content="A syntax highlighting library for JavaScript, C, Go, Python and Ruby, with chroma’s lexers for {{.Languages}} languages. Try them in the page.">
 {{template "head"}}
 <link rel="canonical" href="https://reglex.frans.sh/">
 <script type="module" src="page.js"></script>
@@ -21,7 +21,7 @@
 
 <main>
 <h1>reglex</h1>
-<p>reglex is a syntax highlighting library for JavaScript, C and Go, with lexers for {{.Languages}} languages. They are the lexers of <a href="#credits">chroma</a>, a highlighter for Go programs, taken <strong>beyond Go</strong>, with the same tokens and themes. The JavaScript runs in the browser too, and eg Python, Rust and Zig can call the C. In Go they take a median <strong>{{.GoTimes}} times fewer CPU cycles</strong> than chroma.</p>
+<p>reglex is a syntax highlighting library for JavaScript, C, Go, Python and Ruby, with lexers for {{.Languages}} languages. They are the lexers of <a href="#credits">chroma</a>, a highlighter for Go programs, taken <strong>beyond Go</strong>, with the same tokens and themes. The JavaScript runs in the browser too, and eg Rust and Zig can call the C. In Go they take a median <strong>{{.GoTimes}} times fewer CPU cycles</strong> than chroma.</p>
 <figure id="demo" aria-label="Demo">
 	<div class="bar">
 		<label>Language
@@ -61,7 +61,7 @@
 	<noscript><p>The demo needs JavaScript. Everything below works without it.</p></noscript>
 </figure>
 <ul>
-	<li>chroma is a Go library. reglex writes its lexers as JavaScript, C and Go, so a web page or a program in another language gets the same tokens without Go.</li>
+	<li>chroma is a Go library. reglex writes its lexers as JavaScript, C and Go, and as packages for Python and Ruby, so a web page or a program in another language gets the same tokens without Go.</li>
 	<li>In Go it takes <strong>{{.GoTimes}} times fewer CPU cycles</strong> than chroma, and in C <strong>{{.CTimes}} times fewer</strong>, without the decoding of UTF-8. By the clock they are {{.GoFaster}} and {{.CFaster}} times faster. These are medians over {{.Over}} common languages. <a href="{{.URL}}/blob/master/doc/bench.md">How it was measured</a>.</li>
 	<li>The price is size. In a Go program, each language adds its own code: JSON makes a small program 2 MB larger, and Python 5.5 MB. All of chroma’s languages together add 5 MB, since they share one regex engine. It may pay to take only <a href="{{.URL}}/blob/master/doc/go.md#size-and-build-time">the languages you need</a>.</li>
 	<li>It has <a href="downloads.html#languages">{{.Languages}} languages and file formats</a>, and each can be had alone. Haxe, HTTP and Raku are missing, since chroma has them in Go and not as rules.</li>

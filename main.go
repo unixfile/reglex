@@ -1,5 +1,5 @@
-// Reglex turns chroma's XML lexers into Go, C or JavaScript, and its themes
-// into CSS. See README.md.
+// Reglex turns chroma's XML lexers into Go, C or JavaScript, or a package for
+// Python or Ruby, and its themes into CSS. See README.md.
 package main
 
 import (
@@ -21,7 +21,7 @@ import (
 var atNames = []string{"line-start", "line-end", "text-start", "text-end", "last-line-end", "rule-start", "word-edge", "no-word-edge"}
 
 const usage = `Usage:
-  reglex (go | js | dump) [--all] [--] OUT [NAME...]
+  reglex (go | js | python | ruby | dump) [--all] [--] OUT [NAME...]
   reglex c [--all] [--code-states=N] [--] OUT [NAME...]
   reglex [-C DIR] < FILE
   reglex -h | --help
@@ -32,14 +32,17 @@ a lexer, eg json, or a theme, eg styles/github. A NAME that ends in .xml
 is a file of your own in chroma's form. Give a NAME, --all or both.
 
 A lexer becomes:
-  go    the Go package OUT/NAME
-  c     OUT/NAME.c, with the runtime, so that OUT builds alone
-  js    the JavaScript module OUT/NAME.js, with the runtime
-  dump  OUT/NAME.rlx, a listing of its instructions
+  go      the Go package OUT/NAME
+  c       OUT/NAME.c, with the runtime, so that OUT builds alone
+  js      the JavaScript module OUT/NAME.js, with the runtime
+  python  part of one Python package: pip install ./OUT
+  ruby    part of one Ruby gem: gem build, in OUT, then gem install
+  dump    OUT/NAME.rlx, a listing of its instructions
 
 The lexers it calls by name, eg CSS from HTML, are written too. A theme
-becomes the style sheet OUT/NAME.css. OUT/LICENSE.reglex holds the
-licenses to pass on with the code.
+becomes the style sheet OUT/NAME.css; the Python package and the gem hold
+all themes, and take a C compiler to install. OUT/LICENSE.reglex holds
+the licenses to pass on with the code.
 
 Without a command, reads a lexer on stdin and prints its instructions.
 
@@ -65,7 +68,7 @@ type args struct {
 }
 
 // commands are the commands, each of which writes into a directory.
-var commands = []string{"go", "c", "js", "dump"}
+var commands = []string{"go", "c", "js", "python", "ruby", "dump"}
 
 // parseArgs parses a command line after the program's name, as usage
 // describes it, or gives the trouble.
@@ -131,7 +134,7 @@ func parseArgs(argv []string) (args, error) {
 	case a.all && a.cmd == "":
 		return a, errors.New("--all needs a command, eg reglex js --all OUT")
 	case statesSet && a.cmd != "c":
-		return a, errors.New("--code-states caps the C, which only c writes")
+		return a, errors.New("--code-states goes with c alone")
 	case dirSet && a.cmd != "":
 		return a, fmt.Errorf("-C goes with a lexer on stdin; %s finds lexers beside those named", a.cmd)
 	case a.dir == "":
@@ -266,10 +269,22 @@ func main() {
 // that does not translate is reported and the rest are written.
 func writeAll(a args) syscall.Errno {
 	in, code := readInputs(a.names, a.all)
+	form, isPackage := packageForms[a.cmd]
+	if code == 0 && isPackage && len(in.lexers) == 0 {
+		report(syscall.EINVAL, "no lexer for the package, which has the themes already")
+		code = syscall.EINVAL
+	}
 	if code == 0 {
 		code = makeDir(a.out)
 	}
 	if code != 0 {
+		return code
+	}
+	if isPackage {
+		code = packageAll(form, in, a.out)
+		if c := writeNotice(a.out); c != 0 {
+			code = c
+		}
 		return code
 	}
 	if len(in.lexers) > 0 {

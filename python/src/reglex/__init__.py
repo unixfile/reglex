@@ -1,4 +1,4 @@
-"""Syntax highlighting for 320 languages, compiled to C."""
+"""Syntax highlighting, compiled to C."""
 
 import ctypes
 import os

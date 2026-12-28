@@ -2,12 +2,14 @@
 
 require "fiddle"
 
-# Syntax highlighting for 320 languages, compiled to C.
+# Syntax highlighting, compiled to C.
 module Reglex
   # A language, file or theme that reglex lacks.
   class NotFound < ArgumentError; end
 
-  LIBRARY = Fiddle.dlopen(File.join(__dir__, "reglex", "libreglex.so"))
+  # A gem compiled at its install may have the library in a directory of its own.
+  LIBRARY = Fiddle.dlopen([__dir__, *$LOAD_PATH].map { |d| File.join(d.to_s, "reglex", "libreglex.so") }.find { |f| File.exist?(f) } ||
+                          raise(LoadError, "reglex/libreglex.so is not built"))
   THEMES = File.join(__dir__, "reglex", "themes")
   P = Fiddle::TYPE_VOIDP
   FIND = Fiddle::Function.new(LIBRARY["reglex_find"], [P], P)

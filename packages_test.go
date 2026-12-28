@@ -6,12 +6,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
 // TestPackages builds the Python package of some lexers for this machine and
 // the Ruby gem from it, and the npm package reglex-wasm, and runs
-// python/test.py, ruby/test.rb and wasm/test.mjs on them. It takes Python,
+// python/test.py, ruby/test.rb and wasm/test.mjs on them. It does the same
+// with what reglex python and reglex ruby write. It takes Python with pip,
 // Ruby with minitest, gcc and lld, and for wasm Node, clang, wasi-libc and
 // clang's runtime for wasm32.
 func TestPackages(t *testing.T) {
@@ -39,7 +41,8 @@ func TestPackages(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		to := filepath.Join(dir, filepath.Base(from))
+		// Tests side by side use the same file, so each has a copy of its own.
+		to := filepath.Join(dir, strings.ReplaceAll(t.Name(), "/", "-")+filepath.Ext(from))
 		writeFile(t, to, b)
 		return to
 	}
@@ -53,9 +56,36 @@ func TestPackages(t *testing.T) {
 		run(t, "", reglex, append([]string{"js", js}, langs...)...)
 		run(t, "", "node", test(t, "wasm/test.mjs"), js)
 	})
+	t.Run("Source", func(t *testing.T) {
+		t.Parallel()
+		testSources(t, dir, reglex, run, test)
+	})
 	t.Run("C", func(t *testing.T) {
 		t.Parallel()
 		testLibraries(t, dir, reglex, run, one, test)
+	})
+}
+
+// testSources installs what reglex python and reglex ruby write, as a user
+// does, with pip and gem.
+func testSources(t *testing.T, dir, reglex string, run func(t *testing.T, env string, name string, args ...string), test func(t *testing.T, name string) string) {
+	langs := []string{"json", "python", "html", "ruby"}
+	t.Run("Python", func(t *testing.T) {
+		src, site := filepath.Join(dir, "python-src"), filepath.Join(dir, "python-site")
+		run(t, "", reglex, append([]string{"python", src}, langs...)...)
+		run(t, "", "python3", "-m", "pip", "install", "--no-index", "--target", site, src)
+		run(t, "PYTHONPATH="+site, "python3", test(t, "python/test.py"))
+	})
+	t.Run("Ruby", func(t *testing.T) {
+		src, gems := filepath.Join(dir, "ruby-src"), filepath.Join(dir, "ruby-gems")
+		run(t, "", reglex, append([]string{"ruby", src}, langs...)...)
+		run(t, "", "gem", "build", "-C", src, "--output", filepath.Join(src, "reglex.gem"), "reglex.gemspec")
+		run(t, "", "gem", "install", "--local", "--no-document", "--ignore-dependencies", "--install-dir", gems, filepath.Join(src, "reglex.gem"))
+		path, err := exec.Command("gem", "env", "gempath").Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		run(t, "GEM_PATH="+gems+":"+string(path[:len(path)-1]), "ruby", test(t, "ruby/test.rb"))
 	})
 }
 
