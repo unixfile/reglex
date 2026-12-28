@@ -525,8 +525,25 @@ export function setResolver(f) {
 	resolver = f;
 }
 
+// The names that no lexer had, while missing runs.
+let missed = null;
+
 function callee(name) {
-	return resolver ? resolver(name) : find(name);
+	const c = resolver ? resolver(name) : find(name);
+	if (!c && missed !== null) missed.add(name);
+	return c;
+}
+
+// missing runs f and gives the names that lexers called in it and that no
+// lexer had. page.js loads those.
+export function missing(f) {
+	const names = (missed = new Set());
+	try {
+		f();
+	} finally {
+		missed = null;
+	}
+	return names;
 }
 
 function register(lexer, file, globs) {

@@ -566,20 +566,21 @@ func writeJSTables() []byte {
 	return b.Bytes()
 }
 
-//go:embed js/reglex.js
+//go:embed js/reglex.js js/page.js
 var jsFiles embed.FS
 
 // jsReserved are the names of the files writeJSRuntime writes, which no
 // lexer's module may take.
-var jsReserved = map[string]bool{"reglex": true, "tables": true, "all": true}
+var jsReserved = map[string]bool{"reglex": true, "tables": true, "all": true, "page": true}
 
 // jsAll writes the lexers of in as JavaScript modules under out, with the
-// runtime and all.js, which imports them all. The rest is as in cAll.
+// runtime, all.js, which imports them all, and page.js, the script for a
+// page. The rest is as in cAll.
 func jsAll(in *inputs, out string) syscall.Errno {
 	moduleOf := func(file string) string { return cName(baseName(file)) }
 	files, code := admit(in.lexers, moduleOf, jsReserved)
 	var mu sync.Mutex
-	var written []string
+	var written []jsModule
 	if c := eachFile(files, func(file string) (syscall.Errno, error) {
 		l, errno, err := readLexerFile(file, in.imp)
 		if err != nil {
@@ -601,13 +602,13 @@ func jsAll(in *inputs, out string) syscall.Errno {
 			return errnoOf(err), err
 		}
 		mu.Lock()
-		written = append(written, name)
+		written = append(written, jsModule{name, l.config})
 		mu.Unlock()
 		return 0, nil
 	}); c != 0 {
 		code = c
 	}
-	slices.Sort(written)
+	slices.SortFunc(written, func(a, b jsModule) int { return strings.Compare(a.name, b.name) })
 	if err := writeJSRuntime(out, written); err != nil {
 		report(errnoOf(err), "%v", err)
 		return errnoOf(err)
@@ -615,16 +616,43 @@ func jsAll(in *inputs, out string) syscall.Errno {
 	return code
 }
 
+// jsModule is a module written: its name and when its lexer is the one to use.
+type jsModule struct {
+	name   string
+	config config
+}
+
+// jsPageNames gives FILES of page.js, the module of each name and alias in
+// lower case. As in find, a name comes before an alias, and then the last file.
+func jsPageNames(written []jsModule) []byte {
+	files := map[string]string{}
+	for _, m := range written {
+		for _, a := range m.config.aliases {
+			files[strings.ToLower(a)] = m.name
+		}
+	}
+	for _, m := range written {
+		files[strings.ToLower(m.config.name)] = m.name
+	}
+	b, err := json.Marshal(files)
+	if err != nil {
+		panic(err)
+	}
+	return fmt.Appendf(nil, "const FILES = %s;\n", b)
+}
+
 // writeJSRuntime writes what the modules written need besides themselves.
-func writeJSRuntime(out string, written []string) error {
+func writeJSRuntime(out string, written []jsModule) error {
 	var all bytes.Buffer
 	all.WriteString("// " + header("the XML files") + "\n")
 	for _, m := range written {
-		fmt.Fprintf(&all, "import %s;\n", jsString("./"+m+".js"))
+		fmt.Fprintf(&all, "import %s;\n", jsString("./"+m.name+".js"))
 	}
 	all.WriteString("export { find, matchFilename, setResolver, NAMES, CLASSES, VERSION } from \"./reglex.js\";\n")
 	src, err := fs.ReadFile(jsFiles, "js/reglex.js")
-	return errors.Join(err,
+	page, err2 := fs.ReadFile(jsFiles, "js/page.js")
+	return errors.Join(err, err2,
+		os.WriteFile(filepath.Join(out, "page.js"), slices.Concat([]byte("// "+runtimeHeader("page.js")+"\n"), jsPageNames(written), page), 0o644),
 		os.WriteFile(filepath.Join(out, "reglex.js"), append([]byte("// "+runtimeHeader("reglex.js")+"\n"), src...), 0o644),
 		os.WriteFile(filepath.Join(out, "tables.js"), writeJSTables(), 0o644),
 		os.WriteFile(filepath.Join(out, "all.js"), all.Bytes(), 0o644))

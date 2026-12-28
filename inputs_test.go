@@ -84,7 +84,7 @@ func TestWriteAll(t *testing.T) {
 	}{
 		{"go", "go.xml c#.xml theme.xml", "LICENSE.reglex c_ go go_template theme.css"},
 		{"dump", "abnf.xml c#.xml theme.xml", "LICENSE.reglex abnf.rlx c#.rlx theme.css"},
-		{"js", "abnf.xml theme.xml", "LICENSE.reglex abnf.js all.js reglex.js tables.js theme.css"},
+		{"js", "abnf.xml theme.xml", "LICENSE.reglex abnf.js all.js page.js reglex.js tables.js theme.css"},
 		{"c", "theme.xml", "LICENSE.reglex theme.css"},
 		{"js", "theme.xml", "LICENSE.reglex theme.css"},
 	} {

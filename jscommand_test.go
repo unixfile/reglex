@@ -35,7 +35,7 @@ func TestJSCommand(t *testing.T) {
 	if code := jsAll(inputsOf(t, filepath.Join(chromaXML(t), "html.xml")), out); code != 0 {
 		t.Fatalf("errno %d", code)
 	}
-	want := []string{"all.js", "css.js", "html.js", "javascript.js", "reglex.js", "tables.js"}
+	want := []string{"all.js", "css.js", "html.js", "javascript.js", "page.js", "reglex.js", "tables.js"}
 	if got := names(t, out); !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
@@ -64,7 +64,7 @@ func TestJSNames(t *testing.T) {
 	if code := jsAll(inputsIn(t, dir), out); code != syscall.EEXIST {
 		t.Errorf("errno %d, want %d", code, syscall.EEXIST)
 	}
-	if got, want := names(t, out), []string{"all.js", "c_.js", "reglex.js", "tables.js"}; !slices.Equal(got, want) {
+	if got, want := names(t, out), []string{"all.js", "c_.js", "page.js", "reglex.js", "tables.js"}; !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
@@ -115,5 +115,106 @@ console.log(JSON.stringify([l.tokens(text), l.tokens(text, { nested: true }), Ar
 `)
 	if want := `[[[8000,"a\nb\nc"]],[[8000,"a\r\nb\rc"]],[8000,0,6]]`; strings.TrimSpace(got) != want {
 		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
+// fakePage is what page.js uses of a browser's document: elements that hold
+// texts and elements, with a class and data. Loading page.js colours it.
+const fakePage = `class El {
+	constructor(name, cls = "", ...kids) { Object.assign(this, { name, className: cls, kids: [], dataset: {}, parentElement: null }); this.append(...kids); this.ownerDocument = globalThis.document; }
+	append(...ks) { for (const k of ks) { if (k instanceof El && k.name === "#") { this.append(...k.kids); continue; } if (k instanceof El) k.parentElement = this; if (k !== "") this.kids.push(k); } }
+	replaceChildren(...ks) { this.kids = []; this.append(...ks); }
+	get childElementCount() { return this.kids.filter((k) => k instanceof El).length; }
+	get textContent() { return this.kids.map((k) => (k instanceof El ? k.textContent : k)).join(""); }
+	set textContent(t) { this.kids = [t]; }
+	get classList() { return { add: (c) => (this.className = (this.className + " " + c).trim()) }; }
+	get html() { return this.name + (this.className && "." + this.className) + "[" + this.kids.map((k) => k.html ?? JSON.stringify(k)).join("") + "]"; }
+}
+globalThis.document = { createElement: (n) => new El(n), createDocumentFragment: () => new El("#"), querySelectorAll: () => codes };
+const codes = [];
+const block = (cls, text, on = "") => { const c = new El("code", cls, ...[text].flat()); new El("pre", on, c); codes.push(c); return c; };
+`
+
+// TestJSPage checks page.js: which blocks it colours, that their text stays,
+// and that it loads the lexers a text names and no others.
+func TestJSPage(t *testing.T) {
+	x := chromaXML(t)
+	out := t.TempDir()
+	var files []string
+	for _, f := range []string{"json", "markdown", "css", "c++", "go"} {
+		files = append(files, filepath.Join(x, f+".xml"))
+	}
+	if code := jsAll(inputsOf(t, files...), out); code != 0 {
+		t.Fatalf("errno %d", code)
+	}
+	if err := os.WriteFile(filepath.Join(out, "package.json"), []byte(`{"type": "module"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := node(t, out, fakePage+`
+block("language-json", "[1, <b>]\n");
+block("", "{}", "x lang-JSON");
+block("language-nosuch", "a"); block("", "a"); block("language-constructor", "a");
+block("language-json", ["[", new El("b", "", "1"), "]"]);
+block("language-md", "~~~~\n# é😀\n\n~~~css\na{}\n~~~\n");
+block("language-md", "# A\n\n`+"```css\\na{}\\n```\\n\\n```nosuch\\nb\\n```"+`\n");
+block("language-c++", "int a;");
+const before = codes.map((c) => c.textContent);
+const { highlight } = await import("./page.js");
+await highlight();
+const once = codes.map((c) => c.html).join();
+await highlight();
+for (const c of codes.slice(0, 6)) console.log(c.parentElement.html);
+const { find } = await import("./reglex.js");
+console.log("text kept", codes.every((c, i) => c.textContent === before[i]), "once", once === codes.map((c) => c.html).join());
+console.log("css in markdown", codes[7].html.includes('span.nt["a"]'), "c++", codes[8].html.includes('span.kt["int"]'));
+console.log("css", find("css") !== null, "go", find("go") !== null);
+`)
+	want := `pre.chroma[code.language-json[span.p["["]span.mi["1"]span.p[","]" "span.err["<"]span.err["b"]span.err[">"]span.p["]"]"\n"]]
+pre.x lang-JSON chroma[code[span.p["{"]span.p["}"]]]
+pre[code.language-nosuch["a"]]
+pre[code["a"]]
+pre[code.language-constructor["a"]]
+pre[code.language-json["["b["1"]"]"]]
+text kept true once true
+css in markdown true c++ true
+css true go false
+`
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestJSPageNames checks that page.js finds the module of the lexer that find
+// gives, for every name and alias.
+func TestJSPageNames(t *testing.T) {
+	files, _ := filepath.Glob(filepath.Join("chroma", "lexers", "*.xml"))
+	if len(files) == 0 {
+		t.Fatal("no lexers")
+	}
+	imp := inputsOf(t, files...).imp
+	var written []jsModule
+	var js strings.Builder
+	js.WriteString("import { find, lexer } from \"./reglex.js\";\n")
+	for _, f := range files {
+		l, _, err := readLexerFile(f, imp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := jsModule{cName(baseName(f)), l.config}
+		written = append(written, m)
+		js.WriteString("lexer(" + jsConfig(baseName(f), l.config) + ", [], \"\").file = " + jsString(m.name) + ";\n")
+	}
+	out := t.TempDir()
+	if err := writeJSRuntime(out, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(out, "package.json"), []byte(`{"type": "module"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	js.Write(jsPageNames(written))
+	js.WriteString(`for (const [n, f] of Object.entries(FILES)) if (find(n)?.file !== f) console.log(n, f, find(n)?.file);
+console.log(Object.keys(FILES).length > 320);`)
+	if got := node(t, out, js.String()); got != "true\n" {
+		t.Errorf("page.js and find differ:\n%s", got)
 	}
 }

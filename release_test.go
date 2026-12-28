@@ -343,7 +343,7 @@ func TestReleaseNpm(t *testing.T) {
 	if err := os.Rename(filepath.Join(at, "node_modules/package"), pkg); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"LICENSE", "LICENSE.reglex", "README.md", "VERSION", "all.js", "json.js", "lexer.d.ts", "reglex.d.ts", "reglex.js", "tables.js"} {
+	for _, name := range []string{"LICENSE", "LICENSE.reglex", "README.md", "VERSION", "all.js", "json.js", "lexer.d.ts", "page.d.ts", "page.js", "reglex.d.ts", "reglex.js", "tables.js"} {
 		if _, err := os.Stat(filepath.Join(pkg, name)); err != nil {
 			t.Error(err)
 		}

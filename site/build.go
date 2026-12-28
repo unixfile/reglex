@@ -426,8 +426,8 @@ func writeLexers(reglex, tmp string, o options) ([]language, error) {
 			return nil, err
 		}
 		base := filepath.Base(f)
-		if base == "all.js" {
-			continue // the page loads one lexer at a time
+		if base == "all.js" || base == "page.js" {
+			continue // the page loads one lexer at a time, with a script of its own
 		}
 		if err := os.WriteFile(filepath.Join(o.out, "js", base), b, 0o644); err != nil {
 			return nil, err

@@ -9,11 +9,40 @@ reglex js --all OUT
 reglex js OUT typescript css
 ```
 
-It writes each lexer as `OUT/NAME.js`, where `NAME` is made a plain name, eg `c_.js` for `c#`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, and `all.js`, which imports every lexer written and exports `find`, `matchFilename`, `setResolver`, `NAMES`, `CLASSES` and `VERSION`, the version of reglex that wrote them. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
+It writes each lexer as `OUT/NAME.js`, where `NAME` is made a plain name, eg `c_.js` for `c#`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, `page.js`, [the script for a page](#a-page-with-code-blocks), and `all.js`, which imports every lexer written and exports `find`, `matchFilename`, `setResolver`, `NAMES`, `CLASSES` and `VERSION`, the version of reglex that wrote them. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
 
 The lexers that one calls by a fixed name are written with it, as for [the C](c.md).
 
 The files are ES modules and import each other by relative paths, so they need no build step. They hold no code made from the rules: a lexer is a string of numbers that the runtime reads at its first use. So they run where a page's security policy forbids `eval`.
+
+## A page with code blocks
+
+This writes some lexers and a theme:
+
+```sh
+reglex js out python html css markdown styles/github
+```
+
+With `out` on the server, two lines colour the code blocks of a page:
+
+```html
+<link rel="stylesheet" href="out/github.css">
+<script type="module" src="out/page.js"></script>
+
+<pre><code class="language-python">print("hello")</code></pre>
+```
+
+The script colours each `code` in a `pre` where the class of either is `language-NAME` or `lang-NAME`, the form that Markdown programs write. `NAME` is a name or an alias that chroma has for the language, in any case. The script loads only the lexers that the page needs. Those are also the languages that a text names itself, eg in the code blocks of Markdown. With `--all` in place of the names, the server has every language and a page still loads only its own.
+
+A block stays as it is where it has no such class, where the language is not among the lexers written, and where it holds elements already. The text of a block does not change. Each token becomes a `span` with chroma's class, and the `pre` gets the class `chroma`, which the themes use.
+
+For blocks that come later, `highlight(root)` colours those in an element, or in the whole page without one:
+
+```js
+import { highlight } from "./out/page.js";
+
+await highlight(document.querySelector("article"));
+```
 
 ## Calling
 

@@ -19,6 +19,10 @@
       "types": "./reglex.d.ts",
       "default": "./all.js"
     },
+    "./page": {
+      "types": "./page.d.ts",
+      "default": "./page.js"
+    },
     "./package.json": "./package.json",
     "./reglex": null,
     "./tables": null,
