@@ -12,6 +12,8 @@ const int32_t rx_nnames = 0;
 const rx_name rx_globs[] = {{NULL, NULL}};
 const int32_t rx_nglobs = 0;
 const int32_t rx_type_error = 0, rx_type_other = 1, rx_type_ignore = 2;
+const struct rx_class rx_classes[] = {{0, NULL}};
+const int32_t rx_nclasses = 0;
 const int32_t rx_word_ranges[] = {0};
 const int32_t rx_nword_ranges = 0;
 const int32_t rx_folds[] = {0};

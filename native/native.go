@@ -208,6 +208,48 @@ func (l *Lexer) Tokens(text string, nested bool, limit int, find Finder) ([]chro
 	return toks, slow, ""
 }
 
+// HTML lexes text, which may be bad UTF-8, from the root state and gives
+// it as HTML, with calls to other lexers given by find, and where chroma
+// would panic, the trouble.
+func (l *Lexer) HTML(text string, lines bool, find Finder) (string, string) {
+	h := cgo.NewHandle(&call{find: find})
+	defer h.Delete()
+	hp := (*cgo.Handle)(C.malloc(C.size_t(unsafe.Sizeof(h))))
+	defer C.free(unsafe.Pointer(hp))
+	*hp = h
+	var r C.rx_run
+	C.rx_go_setup(&r, unsafe.Pointer(hp), C.int64_t(math.MaxInt64))
+	defer C.rx_run_free(&r)
+	// The C has the text for the call alone, as the header allows.
+	ct := C.CBytes([]byte(text))
+	failed := C.rx_tokens_utf8(&r, l.p, (*C.char)(ct), C.size_t(len(text)))
+	C.free(ct)
+	if failed != 0 {
+		return "", C.GoString(r.trouble)
+	}
+	return htmlOf(&r, lines), ""
+}
+
+// HTMLOf gives tokens as HTML, by the C alone.
+func HTMLOf(toks []chroma.Token, lines bool) string {
+	var r C.rx_run
+	defer C.rx_run_free(&r)
+	types, lens, text := []C.int32_t{0}, []C.int32_t{0}, []rune{0}
+	for _, t := range toks {
+		rs := []rune(t.Value)
+		types, lens, text = append(types, C.int32_t(t.Type)), append(lens, C.int32_t(len(rs))), append(text, rs...)
+	}
+	C.rx_add_values(&r, &r.out, C.int32_t(len(toks)), unsafe.SliceData(types[1:]), unsafe.SliceData(lens[1:]), (*C.int32_t)(unsafe.SliceData(text[1:])))
+	return htmlOf(&r, lines)
+}
+
+func htmlOf(r *C.rx_run, lines bool) string {
+	var size C.size_t
+	s := C.rx_html(r, b2c(lines), &size)
+	defer C.free(unsafe.Pointer(s))
+	return C.GoStringN(s, C.int(size))
+}
+
 // Timer gives a function that lexes text as Tokens does, with the text
 // already in C, and gives the number of tokens without handing them to Go:
 // it times the lexing in C alone. free releases the text.

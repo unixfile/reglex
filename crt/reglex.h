@@ -396,6 +396,19 @@ typedef struct rx_run {
    another text. text may be NULL when n is 0. A number that is no code
    point is safe. */
 int rx_tokens(rx_run *r, const rx_lexer *l, const int32_t *text, int32_t n, int nested);
+/* rx_tokens_utf8 is rx_tokens for size bytes of UTF-8. Each byte of bad
+   UTF-8 counts as U+FFFD, and \r\n and \r as \n, which rx_tokens leaves
+   as they are. r keeps the text decoded, so text may go. Tokens still
+   count code points. */
+int rx_tokens_utf8(rx_run *r, const rx_lexer *l, const char *text, size_t size);
+
+/* rx_html gives the tokens of r as HTML in UTF-8, the same as chroma's
+   formatter gives with classes. With lines it is a pre element with the
+   class chroma, which holds an element for each line, else the tokens
+   alone. The string ends in a NUL, its length goes to *size unless size is
+   NULL, and the caller frees it. */
+char *rx_html(const rx_run *r, int lines, size_t *size);
+
 void rx_run_free(rx_run *r);
 
 /* rx_tok adds a token of type for the text from start to end of buf, and
@@ -463,8 +476,13 @@ extern const int32_t rx_nglobs;
    suffix of a backup such as .orig, and reads no file. */
 const rx_lexer *rx_match_filename(const char *filename);
 
-/* Tables reglex writes from Go's: token types, \w and case folds. */
+/* Tables reglex writes from Go's: token types and their classes, \w and case folds. */
 extern const int32_t rx_type_error, rx_type_other, rx_type_ignore;
+extern const struct rx_class {
+	int32_t type;
+	const char *name;
+} rx_classes[]; /* the CSS class of each token type that has its own, by type */
+extern const int32_t rx_nclasses;
 extern const int32_t rx_word_ranges[];
 extern const int32_t rx_nword_ranges;
 extern const int32_t rx_folds[]; /* triples: first, last, delta */

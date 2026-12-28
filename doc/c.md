@@ -31,19 +31,11 @@ cat >main.c <<'EOF'
 #include "reglex.h"
 
 int main(void) {
-	static int32_t text[1 << 20];
-	int32_t n = 0;
-	// Each character is one number. This decodes valid UTF-8.
-	for (int c; n < 1 << 20 && (c = getchar()) != EOF; text[n++] = c) {
-		int more = c < 0xC0 ? 0 : c < 0xE0 ? 1 : c < 0xF0 ? 2 : 3;
-		if (more)
-			c &= 0x3F >> more;
-		while (more--)
-			c = c << 6 | (getchar() & 0x3F);
-	}
+	static char text[1 << 20];
+	size_t size = fread(text, 1, sizeof text, stdin);
 
 	rx_run r = {0};
-	if (rx_tokens(&r, rx_find_lexer("json"), text, n, 0) != 0) {
+	if (rx_tokens_utf8(&r, rx_find_lexer("json"), text, size) != 0) {
 		fprintf(stderr, "%s\n", r.trouble);
 		return 1;
 	}
@@ -57,9 +49,19 @@ cc -std=c99 -O2 -Iout main.c out/*.c
 echo '{"a": 1}' | ./a.out
 ```
 
-A token is a type, chroma's `TokenType` number, and a span of a buffer. Buffer 0 is the text `rx_tokens` was given. The runtime adds a buffer for each text it makes: one with a newline added for a lexer that ensures one, the Other text it gives a delegate, and the tokens of a host's lexer. A text is an array of code points, `int32_t`, so a span counts characters.
+For HTML, `rx_html` takes the same `rx_run` in place of the loop. It gives a `<pre class="chroma">` with an element for each line. With 0 in place of 1 it gives the tokens alone:
 
-A caller with UTF-8 decodes it first, as above. The decoder there trusts its input, so a program that reads text from others needs one that checks. The text of a token `t` is `r.bufs[t.buf].text` from `t.start` to `t.end`.
+```c
+char *html = rx_html(&r, 1, NULL);
+puts(html);
+free(html);
+```
+
+The HTML is the same as chroma's formatter gives with classes, so [the themes](themes.md) fit it.
+
+A token is a type, chroma's `TokenType` number, and a span of a buffer. Buffer 0 is the text as `rx_tokens_utf8` decoded it. Each byte of bad UTF-8 is U+FFFD there, and `\r\n` and `\r` are `\n`, as in chroma. The runtime adds a buffer for each text it makes: one with a newline added for a lexer that ensures one, the Other text it gives a delegate, and the tokens of a host's lexer. A text is an array of code points, `int32_t`, so a span counts characters.
+
+A caller that has code points already gives them to `rx_tokens`, which leaves `\r` as it is. The text of a token `t` is `r.bufs[t.buf].text` from `t.start` to `t.end`.
 
 A call to a lexer goes through `rx_run.resolve`, which gives a lexer of the library or a host's lexer by a number of its own. Without a resolver, `rx_find_lexer` finds a lexer of the library by its name or an alias, as it is or else in lower case, as chroma's registry does. It does not go on to match file names, as the registry does last: `rx_match_filename` does that. The host lexes its texts through `rx_run.hostlex`, eg chroma's lexers written in Go.
 

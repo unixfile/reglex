@@ -39,7 +39,7 @@ step build go build -o reglex .
 step instructions go test -count=1 -skip '^(TestCross|TestRules|TestDepartures)$' .
 for cc in gcc clang; do
 	step "write C, $cc" write_c "$cc"
-	step "check C, $cc" env CC="$cc" REGLEX_LANGS="$langs" go test -tags c -count=1 -run '^TestSamples$' .
+	step "check C, $cc" env CC="$cc" REGLEX_LANGS="$langs" go test -tags c -count=1 -run '^(TestSamples|TestNativeHTML.*)$' .
 done
 step 'write JavaScript' ./reglex js --all jslexers
 step 'check JavaScript' go test -tags node -count=1 -run '^(TestSamples|TestJS.*)$' .

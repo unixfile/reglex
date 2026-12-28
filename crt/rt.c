@@ -528,6 +528,16 @@ static int utf8_len(uint32_t c) {
 	return 4;
 }
 
+/* put_utf8 writes c at p and gives its length. */
+static size_t put_utf8(char *p, uint32_t c) {
+	size_t n = (size_t)utf8_len(c);
+	static const uint32_t first[] = {0, 0, 0xC0, 0xE0, 0xF0};
+	for (size_t i = n; i-- > 1; c >>= 6)
+		p[i] = (char)(0x80 | (c & 0x3F));
+	p[0] = (char)(first[n] | c);
+	return n;
+}
+
 /* utf8 writes text as a NUL-terminated string of its own. */
 static char *utf8(const int32_t *t, int32_t n) {
 	size_t size = 1;
@@ -536,17 +546,8 @@ static char *utf8(const int32_t *t, int32_t n) {
 	char *s = malloc(size), *p = s;
 	if (!s)
 		abort();
-	for (int32_t i = 0; i < n; i++) {
-		uint32_t c = (uint32_t)t[i];
-		if (c < 0x80)
-			*p++ = (char)c;
-		else if (c < 0x800)
-			*p++ = (char)(0xC0 | c >> 6), *p++ = (char)(0x80 | (c & 0x3F));
-		else if (c < 0x10000)
-			*p++ = (char)(0xE0 | c >> 12), *p++ = (char)(0x80 | (c >> 6 & 0x3F)), *p++ = (char)(0x80 | (c & 0x3F));
-		else
-			*p++ = (char)(0xF0 | c >> 18), *p++ = (char)(0x80 | (c >> 12 & 0x3F)), *p++ = (char)(0x80 | (c >> 6 & 0x3F)), *p++ = (char)(0x80 | (c & 0x3F));
-	}
+	for (int32_t i = 0; i < n; i++)
+		p += put_utf8(p, (uint32_t)t[i]);
 	*p = 0;
 	return s;
 }
@@ -1178,6 +1179,172 @@ int rx_tokens(rx_run *r, const rx_lexer *l, const int32_t *text, int32_t n, int 
 	view v = {buf, 0, n};
 	tokens(r, l, v, nested, &r->out);
 	return r->trouble ? -1 : 0;
+}
+
+/* decode writes the n bytes of UTF-8 at s to t, and gives how many code
+   points, or RX_MAX_TEXT + 1 where there are more than RX_MAX_TEXT. As in
+   Go, each byte that starts no character is U+FFFD, and as in chroma, \r\n
+   and \r are \n. */
+static int32_t decode(const unsigned char *s, size_t n, int32_t *t) {
+	int32_t k = 0;
+	for (size_t i = 0; i < n && k <= RX_MAX_TEXT;) {
+		int32_t c = s[i++], least = 0;
+		size_t more = 0;
+		if (c >= 0x80) {
+			if (c >= 0xC2 && c < 0xE0)
+				more = 1, c &= 0x1F, least = 0x80;
+			else if (c >= 0xE0 && c < 0xF0)
+				more = 2, c &= 0x0F, least = 0x800;
+			else if (c >= 0xF0 && c < 0xF5)
+				more = 3, c &= 0x07, least = 0x10000;
+			size_t j = 0;
+			if (more <= n - i)
+				for (; j < more && (s[i + j] & 0xC0) == 0x80; j++)
+					c = c << 6 | (s[i + j] & 0x3F);
+			if (more == 0 || j < more || c < least || c > 0x10FFFF || (c >= 0xD800 && c < 0xE000))
+				c = 0xFFFD;
+			else
+				i += more;
+		} else if (c == '\r') {
+			c = '\n';
+			if (i < n && s[i] == '\n')
+				i++;
+		}
+		t[k++] = c;
+	}
+	return k;
+}
+
+int rx_tokens_utf8(rx_run *r, const rx_lexer *l, const char *text, size_t size) {
+	if (size / 4 > RX_MAX_TEXT || size >= SIZE_MAX / sizeof(int32_t)) {
+		r->trouble = "text too long";
+		return -1;
+	}
+	int32_t *t = malloc((size + 1) * sizeof *t);
+	if (!t)
+		abort();
+	int32_t n = decode((const unsigned char *)text, size, t), buf = r->nbufs;
+	int failed = rx_tokens(r, l, t, n, 0);
+	if (r->nbufs > buf)
+		r->bufs[buf].owned = 1;
+	else
+		free(t);
+	return failed;
+}
+
+/* class_of gives the class of type, its own or its nearest parent's, "" for
+   none. */
+static const char *class_of(int32_t type) {
+	for (;;) {
+		int32_t lo = 0, hi = rx_nclasses;
+		while (lo < hi) {
+			int32_t mid = lo + (hi - lo) / 2;
+			if (rx_classes[mid].type < type)
+				lo = mid + 1;
+			else
+				hi = mid;
+		}
+		if (lo < rx_nclasses && rx_classes[lo].type == type)
+			return rx_classes[lo].name;
+		if (type == 0)
+			return "";
+		type = type % 100 ? type / 100 * 100 : type % 1000 ? type / 1000 * 1000 : 0;
+	}
+}
+
+/* page is the HTML written so far. */
+typedef struct page {
+	char *s;
+	size_t n, cap;
+} page;
+
+/* room makes room for more bytes. */
+static void room(page *p, size_t more) {
+	if (p->cap - p->n >= more)
+		return;
+	if (p->cap > SIZE_MAX / 2 - more)
+		abort();
+	p->cap = 2 * p->cap + more;
+	p->s = realloc(p->s, p->cap);
+	if (!p->s)
+		abort();
+}
+
+static void put(page *p, const char *s) {
+	size_t n = strlen(s);
+	room(p, n);
+	memcpy(p->s + p->n, s, n);
+	p->n += n;
+}
+
+/* put_char writes c as HTML, at most 5 bytes, which there is room for. */
+static void put_char(page *p, int32_t c) {
+	char *s = p->s + p->n;
+	const char *e = c == '&' ? "&amp;" : c == '<' ? "&lt;" : c == '>' ? "&gt;" : c == '"' ? "&#34;" : c == '\'' ? "&#39;" : NULL;
+	if (e) {
+		size_t n = strlen(e);
+		memcpy(s, e, n);
+		p->n += n;
+	} else if (c >= 0 && c < 0x80) {
+		s[0] = (char)c;
+		p->n++;
+	} else {
+		if (c < 0 || c > 0x10FFFF || (c >= 0xD800 && c < 0xE000))
+			c = 0xFFFD;
+		p->n += put_utf8(s, (uint32_t)c);
+	}
+}
+
+char *rx_html(const rx_run *r, int lines, size_t *size) {
+	static const char line[] = "<span class=\"line\"><span class=\"cl\">", line_end[] = "</span></span>";
+	page p = {0};
+	/* What is open: a line, and an element for tokens of type. */
+	int in_line = 0, in_type = 0, tagged = 0;
+	int32_t type = 0;
+	room(&p, 256);
+	if (lines)
+		put(&p, "<pre class=\"chroma\"><code>");
+	for (int32_t i = 0; i < r->out.n; i++) {
+		const rx_token *k = &r->out.t[i];
+		const int32_t *t = r->bufs[k->buf].text;
+		for (int32_t at = k->start; at < k->end;) {
+			if (!in_type || type != k->type) {
+				if (in_type && tagged)
+					put(&p, "</span>");
+				if (lines && !in_line)
+					put(&p, line), in_line = 1;
+				const char *class = class_of(k->type);
+				type = k->type, in_type = 1, tagged = *class != 0;
+				if (tagged)
+					put(&p, "<span class=\""), put(&p, class), put(&p, "\">");
+			}
+			int32_t end = k->end - at > 256 ? at + 256 : k->end;
+			room(&p, 5 * (size_t)(end - at));
+			while (at < end && t[at] != '\n')
+				put_char(&p, t[at++]);
+			if (at == end)
+				continue;
+			/* chroma's formatter cuts a token at each line end. */
+			put_char(&p, t[at++]);
+			if (tagged)
+				put(&p, "</span>");
+			in_type = 0;
+			if (lines)
+				put(&p, line_end), in_line = 0;
+		}
+	}
+	if (in_type && tagged)
+		put(&p, "</span>");
+	if (lines) {
+		if (in_line)
+			put(&p, line_end);
+		put(&p, "</code></pre>");
+	}
+	room(&p, 1);
+	p.s[p.n] = 0;
+	if (size)
+		*size = p.n;
+	return p.s;
 }
 
 void rx_run_free(rx_run *r) {

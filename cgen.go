@@ -1530,6 +1530,11 @@ func writeCTables() []byte {
 	b.WriteString("/* " + header("Go's Unicode tables and the token types") + " */\n\n#include \"reglex.h\"\n\n")
 	fmt.Fprintf(&b, "const char rx_version[] = %q;\n", built().version)
 	fmt.Fprintf(&b, "const int32_t rx_type_error = %d, rx_type_other = %d, rx_type_ignore = %d;\n\n", int(chroma.Error), int(chroma.Other), int(chroma.Ignore))
+	b.WriteString("const struct rx_class rx_classes[] = {\n")
+	for _, t := range slices.Sorted(maps.Keys(chroma.StandardTypes)) {
+		fmt.Fprintf(&b, "\t{%d, %s},\n", int(t), cString(chroma.StandardTypes[t]))
+	}
+	fmt.Fprintf(&b, "};\nconst int32_t rx_nclasses = %d;\n\n", len(chroma.StandardTypes))
 	var word []rune
 	in := false
 	for r := rune(0); r <= unicode.MaxRune; r++ {

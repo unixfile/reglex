@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `reglex js` writes `page.js`, a script that colours the code blocks of a web page and loads only the lexers they need
+- `rx_tokens_utf8` in C lexes a text in UTF-8, and `rx_html` writes its tokens as highlighted HTML, the same as chroma's formatter gives with classes
 - The homepage shows its version at the top, with a link to the release
 - The runtimes name their version in the first line, and a program can ask for it: `VERSION` in JavaScript, `rx_version` in C and `rt.Version()` in Go
 - The downloads of one language and of the themes have the version in their names, eg `json-v0.3.0-c.tar.gz`
