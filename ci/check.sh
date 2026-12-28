@@ -1,7 +1,8 @@
 #!/bin/sh
 # check.sh: the pipeline's checks, minutes long: the lexers as instructions
 # and as JavaScript, and those of 25 languages as C built by gcc and by
-# clang, compared with chroma on chroma's samples, and the Python package.
+# clang, compared with chroma on chroma's samples, and the Python and
+# Ruby packages.
 # bench/check.sh runs every check.
 set -eu
 cd -- "${0%/*}/.."
@@ -43,5 +44,5 @@ for cc in gcc clang; do
 done
 step 'write JavaScript' ./reglex js --all jslexers
 step 'check JavaScript' go test -tags node -count=1 -run '^(TestSamples|TestJS.*)$' .
-step 'check Python' go test -tags python -count=1 -run '^TestPython$' .
+step 'check packages' go test -tags packages -count=1 -run '^TestPackages$' .
 step 'check the page' go test -count=1 ./site

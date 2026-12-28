@@ -33,6 +33,8 @@ of the files it wrote. An ARTIFACT is:
   python   reglex-VERSION-py3-none-*.whl: every lexer as a Python package, for
            Linux on amd64 and arm64 and for Windows on amd64; python/wheel.py
            has the compilers it takes
+  ruby     reglex-VERSION-*-linux-gnu.gem: the Python packages for Linux as
+           Ruby gems; it brings python along
   site     site/, the page that offers all of these, and each lexer alone;
            it brings the others along
 
@@ -162,6 +164,21 @@ pack_python() {
 	done
 }
 
+# pack_ruby SOURCE: make Ruby gems of the Python packages for Linux that this
+# run wrote.
+pack_ruby() {
+	local source="$1" wheel='' file=''
+	# shellcheck disable=SC2013 # a name has no blanks, and the loop adds lines
+	for wheel in $(grep 'linux.*\.whl$' "$tmp/names"); do
+		file=$("$source/ruby/gem.rb" "release/$wheel" release) ||
+			error 5 "the gem from $wheel does not build"
+		file=release/${file##*/}
+		[ "$(wc -c <"$file")" -le "$max_bytes" ] || error 27 "$file is over the size limit"
+		printf '%s\n' "$file"
+		printf '%s\n' "${file##*/}" >>"$tmp/names"
+	done
+}
+
 # write_site SOURCE: write the page into release/site, with the archives
 # there.
 write_site() {
@@ -202,9 +219,9 @@ main() {
 		shift
 	done
 	for artifact in "$@"; do
-		case " $platforms c js npm python site " in
+		case " $platforms c js npm python ruby site " in
 		*" $artifact "*) ;;
-		*) usage_error "not one of $platforms c js npm python site: $artifact" ;;
+		*) usage_error "not one of $platforms c js npm python ruby site: $artifact" ;;
 		esac
 	done
 	for cmd in go git tar gzip xz sha256sum; do
@@ -237,6 +254,7 @@ main() {
 	trap 'exit 130' INT
 	trap 'exit 143' TERM
 	tmp=$(mktemp -d)
+	: >"$tmp/names"
 	mkdir -p release
 	# A clone holds no untracked file that go build would take in.
 	source=$tmp/source
@@ -251,14 +269,18 @@ main() {
 	esac
 	if [ "$all" = yes ]; then
 		# shellcheck disable=SC2086 # the list is split into words
-		set -- $platforms c js npm python site
+		set -- $platforms c js npm python ruby site
 	fi
 	for artifact in "$@"; do
 		case $artifact in
 		site) write_site "$source" ;;
 		*/*) pack_command "$artifact" "$source" "$version" "$flags" ;;
 		npm) pack_npm "$source" "$version" ;;
-		python) pack_python "$source" ;;
+		python) grep -q '\.whl$' "$tmp/names" || pack_python "$source" ;;
+		ruby)
+			grep -q '\.whl$' "$tmp/names" || pack_python "$source"
+			pack_ruby "$source"
+			;;
 		*) pack_lexers "$artifact" "$version" ;;
 		esac
 	done
