@@ -1024,16 +1024,22 @@ export class Lexer {
 		if (room === null || room.length < text.length) room = new Uint16Array(Math.max(2 * text.length, 1024));
 		if (out === null) out = new Spans();
 		out.n = 0;
-		const src = options ? encode(text) : encode(text, room), t = lineEnds(src);
-		this.all(new Job(options), t, 0, false, out);
+		const src = options ? encode(text) : encode(text, room);
+		// An engine searches a string faster than an array.
+		const t = text.indexOf("\r") < 0 ? src : lineEnds(src);
+		const job = new Job(options);
+		this.all(job, t, 0, false, out);
 		const a = out.a;
-		let n = 0;
-		for (let i = 0; i < out.n; i += 3) {
-			if (a[i + 1] >= MADE) continue;
-			a[n] = a[i];
-			a[n + 1] = a[i + 1];
-			a[n + 2] = a[i + 2];
-			n += 3;
+		let n = out.n;
+		if (job.size > 0) {
+			n = 0;
+			for (let i = 0; i < out.n; i += 3) {
+				if (a[i + 1] >= MADE) continue;
+				a[n] = a[i];
+				a[n + 1] = a[i + 1];
+				a[n + 2] = a[i + 2];
+				n += 3;
+			}
 		}
 		if (t !== src) {
 			// Back to positions in the text with its own line ends. A token

@@ -657,6 +657,20 @@ The engine's `indexOf` for the jump took the same time as a plain loop on Markdo
 
 One test in place of two in the loop over the automaton, and cells with a sign, gained nothing.
 
+## The JavaScript around the automaton, 2026-12-28
+
+In a profile of TOML, JSON and XML, 9 to 11% of the time was in `spans` itself and 2 to 4% in the search for carriage returns:
+
+- `spans` went over all spans to leave out those of texts that a lexer made, though most texts have none. It now does so only when there is one
+- The search for a carriage return went over the array of characters. It now goes over the string, which the engine searches faster
+
+These figures are trials, timed as in [the section on the JavaScript](#the-javascript-2026-12-27), over 8b53ce4: a median 0.929 of the cycles on the 25 languages, all between 0.862 for C and 0.970 for Docker, at a median spread of 1.9%. C and Docker move by more than that between runs: a run before gave them 1.008 and 0.863.
+
+### Tried and not kept
+
+- The loop over the automaton kept its row while a character led back to the same state, so that a step need not wait for the load before it. Six languages took a median 1.039
+- A table for each state of the rules that give one plain token took 0.995 on the same six, from 0.964 for Python to 1.025 for Markdown
+
 ## The loop over rows, 2026-12-28
 
 CSS was the language with the largest gap between the C and the Go: 22.0 cycles a byte against 14.9 with spans in a used list. Two of its automata have 1,592 and 1,677 states, over the C's cap of 1,250, so they run from rows, where Go has them as code.
