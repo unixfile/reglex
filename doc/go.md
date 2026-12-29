@@ -1,6 +1,6 @@
 # Lexers as Go
 
-The module [reglex-go](https://github.com/unixfile/reglex-go) has a package for each language. This program colours JSON from stdin:
+The module [reglex-go](https://github.com/unixfile/reglex-go) has a package for each language. This program prints the type and the text of each token:
 
 ```sh
 mkdir hl && cd hl
@@ -10,35 +10,48 @@ cat >main.go <<'EOF'
 package main
 
 import (
-	"io"
-	"os"
+	"fmt"
 
+	"github.com/unixfile/reglex-go/json"
+)
+
+func main() {
+	tokens, err := json.Lexer.Tokenise(`{"tea": 2.5, "cake": null}`)
+	if err != nil {
+		panic(err)
+	}
+	for t := range tokens {
+		fmt.Println(t.Type, t.Value)
+	}
+}
+EOF
+
+go mod tidy
+go run .
+```
+
+A package has the name of its directory, except that Go's is `golexer`, since `go` is a keyword. A plain name stands in for one that Go does not allow, eg `c_` for `c#`.
+
+`json.Lexer` is an `rt.Lexer`. `rt` is reglex's runtime package, `github.com/unixfile/reglex/rt`: chroma's loop of states, its delegation and emitters, and the state a matcher works in. `rt.Version()` gives its version, as Go recorded it in the program.
+
+## With chroma's formatters
+
+An `rt.Lexer` is a `chroma.Lexer` too, so a program that uses chroma keeps its styles and formatters, and only the lexer changes:
+
+```go
+import (
 	"github.com/alecthomas/chroma/v3/formatters"
 	"github.com/alecthomas/chroma/v3/styles"
 
 	"github.com/unixfile/reglex-go/json"
 )
 
-func main() {
-	text, err := io.ReadAll(os.Stdin)
-	if err != nil {
-		panic(err)
-	}
-	tokens, err := json.Lexer.Tokenise(string(text))
-	if err != nil {
-		panic(err)
-	}
-	formatters.Get("terminal256").Format(os.Stdout, styles.Get("monokai"), tokens)
+tokens, err := json.Lexer.Tokenise(text)
+if err != nil {
+	return err
 }
-EOF
-
-go mod tidy
-echo '{"a": 1}' | go run .
+return formatters.Get("terminal256").Format(os.Stdout, styles.Get("monokai"), tokens)
 ```
-
-A package has the name of its directory, except that Go's is `golexer`, since `go` is a keyword. A plain name stands in for one that Go does not allow, eg `c_` for `c#`.
-
-`json.Lexer` is an `rt.Lexer`, and that is a `chroma.Lexer`, so it takes chroma's options, styles and formatters. `rt` is reglex's runtime package, `github.com/unixfile/reglex/rt`: chroma's loop of states, its delegation and emitters, and the state a matcher works in. `rt.Version()` gives its version, as Go recorded it in the program.
 
 ## Lexers of your own
 
@@ -189,7 +202,7 @@ These are programs that print the tokens of an argument, built on 2026-12-29 wit
 | reglex, Python | 6,742,176 |
 | chroma v3.1.1, all its languages | 6,275,232 |
 
-The first language brings the runtime and a part of chroma with it. To check a figure, import the language in place of JSON in the program at the top of this page, and loop over `tokens` with `fmt.Println` in place of the formatter.
+The first language brings the runtime and a part of chroma with it. To check a figure, import the language in place of JSON in the program at the top of this page.
 
 All 320 lexers are 13.8 million lines of Go, 307 MB, on 2026-12-29. JSON alone is 6,106 lines. A program holds little of its lexers in memory, since the kernel reads in only the pages it touches; [speed.md](speed.md) has the figures.
 

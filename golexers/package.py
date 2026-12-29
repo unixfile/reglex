@@ -29,18 +29,23 @@ Syntax highlighting lexers for {count} languages, compiled to Go code. They give
 ## One language
 
 ```go
-import (
-	"github.com/alecthomas/chroma/v3/formatters"
-	"github.com/alecthomas/chroma/v3/styles"
+import "{module}/json"
 
-	"{module}/json"
-)
-
-tokens, err := json.Lexer.Tokenise(text) // json.Lexer is a chroma.Lexer
+tokens, err := json.Lexer.Tokenise(text)
 if err != nil {{
 	return err
 }}
-return formatters.Get("terminal256").Format(os.Stdout, styles.Get("monokai"), tokens)
+for t := range tokens {{
+	fmt.Println(t.Type, t.Value)
+}}
+```
+
+`json.Lexer` is a `chroma.Lexer` too, so chroma's styles and formatters take its tokens. For HTML without chroma's formatter, `rt/html` of [reglex](https://github.com/unixfile/reglex) is faster:
+
+```go
+import "github.com/unixfile/reglex/rt/html"
+
+page := html.Append(nil, json.Lexer, text)
 ```
 
 A package has the name of its directory, except Go's own, which is `golexer`, since `go` is a keyword.
