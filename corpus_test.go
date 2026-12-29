@@ -165,6 +165,40 @@ func envCount(t testing.TB, name string, def int) int {
 	return n
 }
 
+// TestWriteTexts writes texts of each language into REGLEX_TEXTS/LANGUAGE, at
+// least REGLEX_TEXTS_BYTES of each where the corpus has as much. gcc records a
+// profile on them for ludicrous/package.py.
+func TestWriteTexts(t *testing.T) {
+	out, dir := os.Getenv("REGLEX_TEXTS"), os.Getenv("REGLEX_CORPUS")
+	if out == "" || dir == "" {
+		t.Skip("REGLEX_TEXTS or REGLEX_CORPUS names no directory")
+	}
+	least := envCount(t, "REGLEX_TEXTS_BYTES", 2_500_000)
+	pairs, _ := load()
+	files, _ := corpusFiles(t, dir, pairs)
+	for _, p := range pairs {
+		size, seen := 0, 0
+		texts, _ := corpusTexts(t, dir, files[p], func(s []sample) bool {
+			for ; seen < len(s); seen++ {
+				size += len(s[seen].text)
+			}
+			return size >= least
+		})
+		if len(texts) == 0 {
+			continue
+		}
+		to := filepath.Join(out, p.file)
+		if err := os.MkdirAll(to, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for i, x := range texts {
+			if err := os.WriteFile(filepath.Join(to, fmt.Sprintf("%05d", i)), []byte(x.text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
 // TestCorpus compares each language with chroma on files of real
 // projects, which testdata/corpus/fetch.sh fetches into the directory
 // REGLEX_CORPUS names. It takes at most REGLEX_CORPUS_FILES files of a

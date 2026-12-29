@@ -22,6 +22,7 @@ func TestBenchUsageIsDocopt(t *testing.T) {
 		"all.sh":        "corpus out\n--rev=HEAD --wait=60 --all-langs -- corpus out\n-h\n-V\n",
 		"compare.sh":    "old new corpus out\n--rounds 1 --lang=C --collector-off old new corpus out\n-h\n-V\n",
 		"check.sh":      "corpus out\n--rev=HEAD -- corpus out\n--resume corpus out\n-h\n-V\n",
+		"kernel.sh":     "work out\n--check --source=llvm -- work out\n--rounds 1 --module=a --reglex=b work out\n-h\n-V\n",
 		"table.py":      "\n--against=old\n-h\n-V\n",
 		"../release.sh": "\n-f\n--force linux/amd64 linux/arm64\n-h\n-V\n",
 		"../deploy.sh":  "\n-n\n--dry-run --force --release=v0.1.0\n-h\n-V\n",
@@ -71,6 +72,10 @@ func TestBenchArguments(t *testing.T) {
 		{"check.sh --rev", 22, "missing value: --rev"},
 		{"check.sh c " + t.TempDir(), 17, "exists"},
 		{"check.sh --resume c " + t.TempDir(), 2, "no stopped run"},
+		{"kernel.sh w", 22, "want WORK and OUT"},
+		{"kernel.sh --rounds=0 w " + out, 22, "not a number of rounds: 0"},
+		{"kernel.sh --source=bsd w " + out, 22, "not linux, llvm or go: bsd"},
+		{"kernel.sh w " + t.TempDir(), 17, "exists"},
 		{"all.sh c", 22, "want CORPUS and OUT"},
 		{"all.sh c " + t.TempDir(), 17, "exists"},
 	} {

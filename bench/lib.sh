@@ -91,7 +91,7 @@ begin() {
 
 # module TREE PATH: print the version of a module in TREE's go.mod.
 module() {
-	awk -v m="$2" '$1 == m { print $2 }' "$1/go.mod"
+	awk -v m="$2" '$1 == "require" { sub(/^require /, "") } $1 == m { print $2 }' "$1/go.mod"
 }
 
 # require_stopped OUT: fail unless OUT holds a run that stopped after its

@@ -176,6 +176,7 @@ To judge them:
 
 - [doc/checks.md](doc/checks.md): how the tokens are compared with chroma's, and the result
 - [doc/bench.md](doc/bench.md): chroma, the Go and the C timed on 1 MB of files per language
+- [doc/ludicrous.md](doc/ludicrous.md): the lexers as machine code in a Go module, how they are made and compared, and the Linux kernel as HTML
 - [doc/departures.md](doc/departures.md): where reglex departs from chroma, and why
 
 To work on reglex, for which the [Makefile](Makefile) has the common tasks:
