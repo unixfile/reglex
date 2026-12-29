@@ -1,6 +1,7 @@
 # Builds the files of a release in the image of ci/Dockerfile and keeps them
-# with the run, when a version is tagged or when started by hand. It publishes
-# nothing: its SHA256SUMS shows that the published files come from the tag.
+# with the run, when a version is tagged or when started by hand. Its
+# SHA256SUMS shows that the published files come from the tag. For a tag it
+# then puts the npm packages on npm.
 name: Release
 
 on:
@@ -40,3 +41,43 @@ jobs:
           name: release
           path: release/
           retention-days: 7
+
+  # npm takes the packages from this workflow without a password or a token:
+  # each package on npmjs.com names this repository and this file as its
+  # trusted publisher. A package that npm does not have yet is left out, since
+  # its first version needs a person.
+  npm:
+    needs: release
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+
+      - name: Publish
+        run: |
+          (cd release && sha256sum --quiet --check SHA256SUMS)
+          for kind in npm:reglex wasm-npm:reglex-wasm; do
+            file=release/reglex-$GITHUB_REF_NAME-${kind%%:*}.tgz
+            name=${kind#*:}
+            status=$(curl -s -o package.json -w '%{http_code}' "https://registry.npmjs.org/$name")
+            case $status in
+            200) ;;
+            404) echo "::warning::npm has no $name: publish its first version by hand"; continue ;;
+            *) echo "::error::npm answers $status for $name"; exit 1 ;;
+            esac
+            if jq -e --arg v "${GITHUB_REF_NAME#v}" '.versions[$v]' package.json >/dev/null; then
+              echo "$name has $GITHUB_REF_NAME"
+              continue
+            fi
+            npm publish --access=public "./$file"
+          done

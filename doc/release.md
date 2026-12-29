@@ -34,7 +34,7 @@ podman build --target release --output release -f ci/Dockerfile .
 
 Two builds of one commit give the same `SHA256SUMS`. `--build-arg FORCE=1` passes `--force` on.
 
-`.github/workflows/release.yml` runs this build on GitHub when a version is tagged, or when started by hand, and keeps the files with the run for a week. It makes no release. Its `SHA256SUMS` should be that of the published files, which are built in the same image. As of 2026-12-29 it has not run, neither there nor under `act`: on 2026-12-26 the socket of podman 4.3.1 on Debian 12 started none of the containers that `act` asked for.
+`.github/workflows/release.yml` runs this build on GitHub when a version is tagged, or when started by hand, and keeps the files with the run for a week. It makes no GitHub release. Its `SHA256SUMS` should be that of the published files, which are built in the same image. As of 2026-12-29 it has not run, neither there nor under `act`: on 2026-12-26 the socket of podman 4.3.1 on Debian 12 started none of the containers that `act` asked for.
 
 ## The archives
 
@@ -57,7 +57,7 @@ Writing C, JavaScript or CSS needs neither Go nor chroma, since the command hold
 
 The archives of the lexers unpack to `reglex-c` and `reglex-js`. Each holds what `reglex c --all` or `reglex js --all` writes, with `LICENSE.reglex`, and `VERSION`. [c.md](c.md) and [js.md](js.md) have their use.
 
-The npm package holds what `reglex js --all` writes, with the files of [npm/](../npm): `package.json`, a README and types for TypeScript. `import json from "reglex/json"` takes one language. Its version is the tag without the `v`, and a commit without a tag gets `0.0.0-gCOMMIT`. Once the tag is public, this publishes it, and npm asks for a login and a second factor:
+The npm package holds what `reglex js --all` writes, with the files of [npm/](../npm): `package.json`, a README and types for TypeScript. `import json from "reglex/json"` takes one language. Its version is the tag without the `v`, and a commit without a tag gets `0.0.0-gCOMMIT`. For a tag, the workflow publishes it on npm, and `reglex-wasm` too. npm lets it do so without a token, since the settings of each package on npmjs.com name this repository and `release.yml` as the [trusted publisher](https://docs.npmjs.com/trusted-publishers). The first version of a package takes a person, and so does a version that the workflow failed to publish. npm then asks for a login and a second factor:
 
 ```sh
 npm publish --access=public ./release/reglex-VERSION-npm.tgz
