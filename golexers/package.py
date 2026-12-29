@@ -103,7 +103,7 @@ If you need every language, a small program and quick builds more than speed, ch
 - With a later chroma the lexers here stay those of {chroma}. A language that chroma has added since comes from chroma itself, if you use the root package
 - Haxe, HTTP, Raku and Plan 9 rc are always chroma's own in the root package
 
-Two things differ from chroma's tokens: empty ones are left out, and a run of one-character tokens of one type comes as one.
+Two things differ from chroma's tokens: empty ones are left out, and some runs of one-character tokens of one type come as one.
 
 ## Changes
 

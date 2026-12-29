@@ -6,13 +6,13 @@ The lexers are those of [chroma](https://github.com/alecthomas/chroma), a highli
 
 Take the lexers you need ready-made from [the downloads](https://reglex.frans.sh/downloads.html), as JavaScript or C, or [as a Go module](https://github.com/unixfile/reglex-go). The command `reglex` writes them too, and makes the Python package and the Ruby gem.
 
-[reglex.frans.sh](https://reglex.frans.sh/) has a demo of each language and theme.
+[reglex.frans.sh](https://reglex.frans.sh/) has a demo of each language and nearly every theme.
 
 The rules for each language come from chroma, which eg the site generator Hugo, the Git forge Gitea and GitHub's command `gh` use. chroma keeps most of its lexers as XML files, many of them converted from the Python highlighter [Pygments](https://pygments.org). The rules are built on regular expressions, which chroma runs through a regex engine whenever it lexes a text. reglex reads the same files once and turns each into code that runs without one.
 
 The generated lexers do far less work for the same tokens. Over 25 common languages the Go takes a median 29 times fewer CPU cycles than chroma v3.1.1 and the C 170, without UTF-8 decoding, as [doc/bench.md](doc/bench.md) shows. The price is size, since each pattern becomes code, so take only the languages you need; [doc/go.md](doc/go.md#size-and-build-time) has figures.
 
-The tokens are chroma's, except that empty ones are left out and a run of one-character tokens of one type comes as one. All 320 XML files translate, and no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. Haxe, HTTP and Raku are missing, since chroma writes those lexers in Go, not XML. [doc/departures.md](doc/departures.md) lists every difference from chroma.
+The tokens are chroma's, except that empty ones are left out and some runs of one-character tokens of one type come as one. All 320 XML files translate, and no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. Haxe, HTTP and Raku are missing, since chroma writes those lexers in Go, not XML. [doc/departures.md](doc/departures.md) lists every difference from chroma.
 
 ## Install
 
@@ -57,7 +57,7 @@ reglex go lexers json
 
 Some lexers call others, eg HTML those of CSS and JavaScript, and Go that of Go Template. The packages of reglex-go bring those along. For packages that the command wrote, import them as well, or their part of the text comes out plain.
 
-[reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) has the lexers as ready machine code, for Linux on amd64. They are the fastest, and nothing has to be compiled.
+[reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) has the lexers as ready machine code, for Linux on amd64, so no lexer has to be compiled.
 
 [doc/go.md](doc/go.md) has a program, more on lexers that call others, a faster call that gives positions instead of strings, and one that writes highlighted HTML.
 

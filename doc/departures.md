@@ -25,7 +25,7 @@ The two lexers of Plan 9 rc differ. On chroma's sample of 1,179 characters they 
 
 ## Tokens
 
-reglex leaves out empty tokens, and gives a run of one-character tokens of one type as one token. The text and the type of each character are chroma's.
+reglex leaves out empty tokens, and gives some runs of one-character tokens of one type as one token, as [speed.md](speed.md#runs-of-one-character) describes. The text and the type of each character are chroma's.
 
 chroma's `lexers.Get` finds a lexer by name or alias and then tries the name as a file name. The C and the JavaScript keep the two apart: `rx_find_lexer` and `find` take a name or an alias, `rx_match_filename` and `matchFilename` a file name. None of the lexers guesses a language from the text, as `lexers.Analyse` does: `AnalyseText` of a generated Go lexer gives 0, unless `SetAnalyser` gave it a function. A file name of a missing language gives no lexer, or that of another language with the same pattern.
 
