@@ -52,7 +52,7 @@ A language brings those it always calls, eg HTML brings CSS and JavaScript. Impo
 The root package has the functions of chroma's package `lexers`, so only the import changes:
 
 ```go
-import "{module}" // was "github.com/alecthomas/chroma/v3/lexers"
+import lexers "{module}" // was "github.com/alecthomas/chroma/v3/lexers"
 
 lexer := lexers.Get("go")
 ```

@@ -1,15 +1,10 @@
 # Lexers as Go
 
-The module [reglex-go](https://github.com/unixfile/reglex-go) has every lexer as this page describes them, ready to import. The command writes them into a module of your own.
-
-`reglex go OUT NAME...` writes each lexer as a Go package, `OUT/NAME/lexer.go`, where `NAME` is made a plain name, eg `c_` for `c#`. The package has the name of its directory, except that Go's is `golexer`, since `go` is a keyword. Its variable `Lexer` is an `rt.Lexer`, eg `json.Lexer`. The package also registers it under the lexer's name, and `rt.Registered("JSON")` gives it back. `rt` is this module's runtime package: chroma's loop of states, its delegation and emitters, and the state a matcher works in. `rt.Version()` gives its version, as Go recorded it in the program. An `rt.Lexer` is a `chroma.Lexer`, so it takes chroma's options, styles and formatters. `LICENSE.reglex` in `OUT` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
-
-This makes a module with a program that colours JSON from stdin:
+The module [reglex-go](https://github.com/unixfile/reglex-go) has a package for each language. This program colours JSON from stdin:
 
 ```sh
 mkdir hl && cd hl
-go mod init example.com/hl
-reglex go lexers json
+go mod init hl
 
 cat >main.go <<'EOF'
 package main
@@ -21,7 +16,7 @@ import (
 	"github.com/alecthomas/chroma/v3/formatters"
 	"github.com/alecthomas/chroma/v3/styles"
 
-	"example.com/hl/lexers/json"
+	"github.com/unixfile/reglex-go/json"
 )
 
 func main() {
@@ -41,9 +36,23 @@ go mod tidy
 echo '{"a": 1}' | go run .
 ```
 
+A package has the name of its directory, except that Go's is `golexer`, since `go` is a keyword. A plain name stands in for one that Go does not allow, eg `c_` for `c#`.
+
+`json.Lexer` is an `rt.Lexer`, and that is a `chroma.Lexer`, so it takes chroma's options, styles and formatters. `rt` is reglex's runtime package, `github.com/unixfile/reglex/rt`: chroma's loop of states, its delegation and emitters, and the state a matcher works in. `rt.Version()` gives its version, as Go recorded it in the program.
+
+## Lexers of your own
+
+The command writes the same packages into a module of yours, eg from an XML file with rules of your own:
+
+```sh
+reglex go lexers json mine.xml
+```
+
+That gives `lexers/json/lexer.go` and `lexers/mine/lexer.go`. In a module named `hl`, import them as `hl/lexers/json` and `hl/lexers/mine`, and use `json.Lexer` and `mine.Lexer` as above. `lexers/LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
+
 ## Calling
 
-`Tokenise` gives chroma's tokens one after another, as chroma's own lexers do. `l.Tokens(&rt.Run{}, text, false)` gives them as one list.
+Here `l` is a lexer, eg `json.Lexer`. Its `Tokenise` gives chroma's tokens one after another, as chroma's own lexers do. `l.Tokens(&rt.Run{}, text, false)` gives them as one list.
 
 A chroma token holds its text as a string, so the garbage collector follows a pointer for every token of a list. `Spans` gives the same tokens without strings:
 
@@ -113,17 +122,20 @@ out = w.Append(out[:0], l, text)
 
 ## More than one lexer
 
-Each lexer has a package of its own, since the generated files share names such as `_r0`. Some lexers call others, eg HTML those of CSS and JavaScript, and Go that of Go Template for a raw string. `reglex go` writes the lexers called by a fixed name too, but Go does not import them by itself. Import them beside the one you use:
+Some lexers call others, eg HTML those of CSS and JavaScript, and Go that of Go Template for a raw string. In reglex-go a package brings those that it always calls.
+
+A name can also come from the text, eg that of a code block in Markdown. Import the languages such texts need, with `_` where the program does not use them itself:
 
 ```go
 import (
-	_ "example.com/hl/lexers/css"
-	"example.com/hl/lexers/html"
-	_ "example.com/hl/lexers/javascript"
+	"github.com/unixfile/reglex-go/markdown"
+	_ "github.com/unixfile/reglex-go/python"
 )
 ```
 
-A lexer finds those it calls among the lexers imported, by the names, aliases and file names that chroma's registry goes by. A name that comes from the text, eg of a code block in Markdown, is looked up the same way, so import the languages such texts need. The text for a lexer that is not imported comes out plain: as `Text`, or as `LiteralString` for a raw string of Go.
+A lexer finds those it calls among the lexers imported, by the names, aliases and file names that chroma's registry goes by. The text for a lexer that is not imported comes out plain: as `Text`, or as `LiteralString` for a raw string of Go. `rt.Registered("JSON")` gives an imported lexer by its name.
+
+In packages that the command wrote, no lexer imports another. The command writes those called by a fixed name too, eg `css` and `javascript` for `html`. Import them with `_` beside it.
 
 ### chroma's lexers for the rest
 
@@ -177,7 +189,7 @@ These are programs that print the tokens of an argument, built on 2026-12-29 wit
 | reglex, Python | 6,742,176 |
 | chroma v3.1.1, all its languages | 6,275,232 |
 
-The first language brings the runtime and a part of chroma with it. To check a figure, write the lexer with `reglex go lexers NAME`, import it in place of JSON's in the program at the top of this page, and loop over `tokens` with `fmt.Println` in place of the formatter.
+The first language brings the runtime and a part of chroma with it. To check a figure, import the language in place of JSON in the program at the top of this page, and loop over `tokens` with `fmt.Println` in place of the formatter.
 
 All 320 lexers are 13.8 million lines of Go, 307 MB, on 2026-12-29. JSON alone is 6,106 lines. A program holds little of its lexers in memory, since the kernel reads in only the pages it touches; [speed.md](speed.md) has the figures.
 

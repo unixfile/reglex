@@ -80,6 +80,14 @@ npm has every language as one package, and a program takes those it imports:
 npm install reglex
 ```
 
+```js
+import json from "reglex/json";
+import { NAMES } from "reglex";
+
+for (const [type, value] of json.tokens('{"a": 1}'))
+	console.log(NAMES[type], value);
+```
+
 [npm/README.md](npm/README.md) has its use. The command writes the same modules without npm. This prints the type and the text of each token, with Node:
 
 ```sh

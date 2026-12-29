@@ -1,8 +1,24 @@
 # Lexers as JavaScript
 
-`reglex js` writes lexers as JavaScript modules, for a browser, Node or another engine. A page can colour code with them without a server and without Go.
+The lexers are JavaScript modules, for a browser, Node or another engine. The npm package has every language:
 
-## Writing
+```sh
+npm install reglex
+```
+
+```js
+import json from "reglex/json";
+import { NAMES } from "reglex";
+
+for (const [type, value] of json.tokens('{"a": 1}'))
+	console.log(NAMES[type], JSON.stringify(value));
+```
+
+[npm/README.md](../npm/README.md) has more on the package. [The downloads](https://reglex.frans.sh/downloads.html) have the same modules without npm, one language at a time or all.
+
+## Writing them yourself
+
+The command writes the modules too, eg only those you need, or some from rules of your own:
 
 ```sh
 reglex js --all OUT
@@ -12,8 +28,6 @@ reglex js OUT typescript css
 It writes each lexer as `OUT/NAME.js`, where `NAME` is made a plain name, eg `c_.js` for `c#`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, `page.js`, [the script for a page](#a-page-with-code-blocks), and `all.js`, which imports every lexer written and exports `find`, `matchFilename`, `setResolver`, `NAMES`, `CLASSES` and `VERSION`, the version of reglex that wrote them. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
 
 The lexers that one calls by a fixed name are written with it, as for [the C](c.md).
-
-The [npm package](../npm/README.md) `reglex` holds the same modules, with types for TypeScript.
 
 The files are ES modules and import each other by relative paths, so they need no build step. They hold no code made from the rules: a lexer is a string of numbers that the runtime reads at its first use. So they run where a page's security policy forbids `eval`.
 
@@ -48,11 +62,11 @@ await highlight(document.querySelector("article"));
 
 ## Calling
 
-With HTML written to `out`, this colours an element's text through the browser's custom highlights, which leave the page's elements as they are:
+This colours an element's text through the browser's custom highlights, which leave the page's elements as they are:
 
 ```js
-import html from "./out/html.js";
-import { CLASSES } from "./out/reglex.js";
+import html from "reglex/html";
+import { CLASSES } from "reglex";
 
 const node = document.querySelector("code").firstChild;
 const spans = html.spans(node.data);
@@ -66,6 +80,8 @@ for (let i = 0; i < spans.length; i += 3) {
 	CSS.highlights.get(name).add(range);
 }
 ```
+
+In files that the command wrote to `out`, or in a download, `reglex/html` is `./out/html.js` and `reglex` is `./out/reglex.js`.
 
 A module's default export is its lexer. It has two methods:
 

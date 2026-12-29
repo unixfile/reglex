@@ -4,6 +4,10 @@
 
 The C is checked on Linux with gcc and Clang. Apple's systems are not a target: nothing here has run on macOS or iOS, since the project has no Mac.
 
+## Ready-made
+
+[The downloads](https://reglex.frans.sh/downloads.html) have every lexer as C, each alone with those it calls or all at once. They are what the command below writes.
+
 ## Writing
 
 ```sh
