@@ -9,7 +9,7 @@ The lexers are those of chroma v3.1.1.
 - `reglex python` and `reglex ruby` write a Python package and a Ruby gem with the lexers you name, which `uv` and `gem` compile
 - A Python package, `python/`, writes highlighted HTML with every lexer and theme, for Linux and Windows
 - A Ruby gem, `ruby/`, does the same for Linux
-- An npm package, `wasm/`, has every lexer as WebAssembly, which is faster than the JavaScript
+- `reglex-VERSION-wasm-npm.tgz` in the release, from `wasm/`, has every lexer as WebAssembly, which is faster than the JavaScript. It is not on npm
 - `rx_tokens_utf8` in C lexes a text in UTF-8, and `rx_html` writes its tokens as highlighted HTML, the same as chroma's formatter gives with classes
 - CSS in C takes 3% fewer cycles, and HTML 2%
 - The JavaScript lexers take 7% fewer CPU cycles

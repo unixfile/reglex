@@ -2,8 +2,10 @@
 
 The lexers of [chroma](https://github.com/alecthomas/chroma) for 320 languages, as WebAssembly. They give the same tokens as chroma, in a browser or in Node from 20.16, with no dependencies.
 
+The package is not on npm. Take `reglex-VERSION-wasm-npm.tgz` from [a release](https://github.com/unixfile/reglex/releases), from v0.3.0 on:
+
 ```sh
-npm install reglex-wasm
+npm install ./reglex-VERSION-wasm-npm.tgz
 ```
 
 Each language is a module of its own, which loads when a text first needs it:

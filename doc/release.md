@@ -57,7 +57,7 @@ Writing C, JavaScript or CSS needs neither Go nor chroma, since the command hold
 
 The archives of the lexers unpack to `reglex-c` and `reglex-js`. Each holds what `reglex c --all` or `reglex js --all` writes, with `LICENSE.reglex`, and `VERSION`. [c.md](c.md) and [js.md](js.md) have their use.
 
-The npm package holds what `reglex js --all` writes, with the files of [npm/](../npm): `package.json`, a README and types for TypeScript. `import json from "reglex/json"` takes one language. Its version is the tag without the `v`, and a commit without a tag gets `0.0.0-gCOMMIT`. For a tag, the workflow publishes it on npm, and `reglex-wasm` too. npm lets it do so without a token, since the settings of each package on npmjs.com name this repository and `release.yml` as the [trusted publisher](https://docs.npmjs.com/trusted-publishers). The first version of a package takes a person, and so does a version that the workflow failed to publish. npm then asks for a login and a second factor:
+The npm package holds what `reglex js --all` writes, with the files of [npm/](../npm): `package.json`, a README and types for TypeScript. `import json from "reglex/json"` takes one language. Its version is the tag without the `v`, and a commit without a tag gets `0.0.0-gCOMMIT`. For a tag, the workflow publishes it on npm. npm lets it do so without a token, since the settings of the package on npmjs.com name this repository and `release.yml` as the [trusted publisher](https://docs.npmjs.com/trusted-publishers). The first version of a package takes a person, and so does a version that the workflow failed to publish. npm then asks for a login and a second factor:
 
 ```sh
 npm publish --access=public ./release/reglex-VERSION-npm.tgz
@@ -65,7 +65,7 @@ npm publish --access=public ./release/reglex-VERSION-npm.tgz
 
 The Python packages come from [python/wheel.py](../python/wheel.py), which compiles what `reglex python --all` writes. The gems hold the same library.
 
-The package `reglex-wasm` comes from [wasm/](../wasm) in the same way, and [c.md](c.md) says how its modules are built. It is 18.5 MB, and takes 6 minutes on 48 threads of a Xeon E5-2650 v4.
+The package `reglex-wasm` comes from [wasm/](../wasm) in the same way. It is not on npm, only among the files of a release, and [c.md](c.md) says how its modules are built. It is 18.5 MB, and takes 6 minutes on 48 threads of a Xeon E5-2650 v4.
 
 ## The Go modules
 
