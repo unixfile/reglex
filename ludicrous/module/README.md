@@ -8,10 +8,10 @@ There is nothing to compile: no C compiler, no cgo and no slow first build. `go 
 
 ## Use
 
-The root package has the functions of chroma's package `lexers`, so only the import changes:
+The root package has every language, with the functions of chroma's package `lexers`:
 
 ```go
-import lexers "github.com/unixfile/reglex-ludicrous" // was "github.com/alecthomas/chroma/v3/lexers"
+import lexers "github.com/unixfile/reglex-ludicrous"
 
 lexer := lexers.Get("go")
 ```

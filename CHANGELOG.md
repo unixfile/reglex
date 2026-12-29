@@ -5,7 +5,7 @@
 The lexers are those of chroma v3.1.1.
 
 - `reglex js` writes `page.js`, a script that colours the code blocks of a web page and loads only the lexers they need
-- A generated Go package has the name of its language and exports its lexer, eg `json.Lexer`. Before, every package was named `lexer` and was imported as `_`, which still works
+- A generated Go package has the name of its language and exports its lexer, eg `json.Lexer`
 - `reglex python` and `reglex ruby` write a Python package and a Ruby gem with the lexers you name, which `uv` and `gem` compile
 - A Python package, `python/`, writes highlighted HTML with every lexer and theme, for Linux and Windows
 - A Ruby gem, `ruby/`, does the same for Linux

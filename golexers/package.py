@@ -54,10 +54,10 @@ A language brings those it always calls, eg HTML brings CSS and JavaScript. Impo
 
 ## Every language
 
-The root package has the functions of chroma's package `lexers`, so only the import changes:
+The root package has every language, with the functions of chroma's package `lexers`:
 
 ```go
-import lexers "{module}" // was "github.com/alecthomas/chroma/v3/lexers"
+import lexers "{module}"
 
 lexer := lexers.Get("go")
 ```
@@ -110,8 +110,7 @@ Two things differ from chroma's tokens: empty ones are left out, and a run of on
 [reglex](https://github.com/unixfile/reglex) writes every file here. Send changes there.
 """
 DOC = """// Package lexers has the functions of chroma's package lexers and gives
-// lexers compiled to Go code, with the tokens of chroma {chroma}. Import it in
-// the place of github.com/alecthomas/chroma/v3/lexers:
+// lexers compiled to Go code, with the tokens of chroma {chroma}:
 //
 //	lexer := lexers.Get("go")
 //
