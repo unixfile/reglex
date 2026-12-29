@@ -278,7 +278,7 @@ With the tags `gen` and `c`, `BenchmarkFiles` times the C lexers beside chroma a
 
 At reglex eb02379 the C lexers lack the speed work the Go lexers got after e041898. On a Core Ultra 5 125H, pinned to its 8 performance threads, as medians of five runs on `testdata/bench`, `c` took a median 2.34 times the generated Go's time, from 1.18 for HTML to 8.25 for Markdown, and `c-cgo` 3.25 times. Markdown, CSS and Ruby took the longest, at 7.7 to 8.3 times.
 
-```
+```sh
 REGLEX_GO=$PWD/lexers go test -count=1 -run TestWriteGo .
 REGLEX_C=$PWD/clexers go test -count=1 -run '^TestWriteC$' -timeout 1800s .
 REGLEX_BENCH=testdata/bench go test -tags 'gen c' -run '^$' -bench Files .

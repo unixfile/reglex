@@ -93,7 +93,7 @@ A number in the text that is no code point, eg -1, is safe. Memory that runs out
 
 For a program that ships, gcc's profile feedback takes 0.942. gcc builds the program once with counters, the program lexes typical files, and gcc builds it again with what it counted. With `main.c` a program that lexes the files it is given:
 
-```
+```sh
 gcc -std=c99 -O2 -fprofile-generate -IOUT -c main.c OUT/*.c
 gcc -fprofile-generate *.o -o train
 ./train FILES

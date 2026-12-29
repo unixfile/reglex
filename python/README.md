@@ -2,8 +2,10 @@
 
 Syntax highlighting for 320 languages in one call, compiled to C. The lexers are those of [chroma](https://github.com/alecthomas/chroma), and the output is HTML with the CSS classes of Pygments and chroma.
 
+The package is not on PyPI. Take the one for your system from [a release](https://github.com/unixfile/reglex/releases), from v0.3.0 on, and add it to a project of `uv`:
+
 ```sh
-uv add reglex
+uv add ./reglex-*.whl
 ```
 
 ```python
@@ -21,6 +23,6 @@ print(reglex.css("github"))
 
 A language that reglex lacks raises `LookupError`. Other threads run during a call.
 
-There are packages for Linux with glibc on x86-64 and arm64, and for Windows on x86-64. They need Python 3.9 or later and nothing else.
+The packages are for Linux with glibc on x86-64 and arm64, and for Windows on x86-64. They need Python 3.9 or later and nothing else.
 
 [reglex.frans.sh](https://reglex.frans.sh) has a demo of each language and theme.

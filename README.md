@@ -95,11 +95,12 @@ reglex js out json
 
 cat >main.mjs <<'EOF'
 import json from "./out/json.js";
+import { NAMES } from "./out/reglex.js";
 
 const text = '{"a": 1}';
 const spans = json.spans(text);
 for (let i = 0; i < spans.length; i += 3)
-	console.log(spans[i], text.slice(spans[i + 1], spans[i + 2]));
+	console.log(NAMES[spans[i]], text.slice(spans[i + 1], spans[i + 2]));
 EOF
 
 node main.mjs

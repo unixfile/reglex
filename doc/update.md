@@ -2,7 +2,7 @@
 
 `update-chroma.sh` takes reglex to a chroma release and reports what changed:
 
-```
+```sh
 ./update-chroma.sh            # the latest stable release
 ./update-chroma.sh v3.1.1     # a named one, also an older one
 ```
@@ -22,7 +22,7 @@ After it passes, commit `go.mod`, `go.sum` and `chroma/`. After it fails, `git r
 
 chroma decides which files of the corpus belong to a language, so a new release can change the files a run takes. Write their sums again, with the corpus in `DIR`, and commit them too:
 
-```
+```sh
 REGLEX_CORPUS=DIR REGLEX_CORPUS_SUMS=$PWD/testdata/corpus/SUMS go test -count=1 -run '^TestCorpusSums$' .
 ```
 

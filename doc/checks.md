@@ -6,7 +6,7 @@ reglex's one test of correctness is that its tokens are chroma's. The tests comp
 
 [bench/check.sh](../bench/check.sh) runs every check on a commit, from a clone of the repository: on the instructions, the generated Go, the C and the JavaScript, with chroma's samples, with files of real projects and with texts made from the automata. It needs Go, git, node, a C compiler and 7.5 GB for the files, which it fetches into `CORPUS`.
 
-```
+```sh
 bench/check.sh CORPUS OUT
 bench/table.py < OUT/record.txt
 bench/table.py --against=bench/results/checks.txt < OUT/record.txt
@@ -18,7 +18,7 @@ A run that you stop keeps its build and the tests that passed: the same command 
 
 [bench/all.sh](../bench/all.sh) runs these checks and then the timing of [bench.md](bench.md) with nobody there:
 
-```
+```sh
 bench/all.sh CORPUS OUT
 ```
 
@@ -28,7 +28,7 @@ It waits while the machine is too busy to time, for at most three hours. The sam
 
 The checks also run by hand. This checks the instructions, run by a small virtual machine:
 
-```
+```sh
 go test -count=1 -v -timeout 1800s .
 ```
 
@@ -61,7 +61,7 @@ One more test parses the help of the commands with docopt-ng, the maintained Pyt
 
 The workflow `.github/workflows/check.yml` runs it in the image of `ci/Dockerfile`, when started by hand. Any machine with docker runs the same:
 
-```
+```sh
 docker build --progress=plain --target test -f ci/Dockerfile .
 ```
 
@@ -137,7 +137,7 @@ In a trial of 2026-12-18, a full run with 8 jobs at a time on an i7-10510U, chro
 
 `TestCorpus` compares each language with chroma on files of 44 published projects, which `testdata/corpus/SOURCES` lists with their commits. Two of them, GitHub's linguist and Pygments, hold samples sorted by language, so they reach languages the others lack. The files stay out of git; the script fetches them, and run again it goes on where it stopped.
 
-```
+```sh
 testdata/corpus/fetch.sh DIR
 REGLEX_CORPUS=DIR go test -count=1 -v -timeout 7200s -run '^TestCorpus$' .
 ```

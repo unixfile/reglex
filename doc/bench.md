@@ -122,7 +122,7 @@ The wall time does not fall with the collector off: the generated Go takes 7.16 
 
 [bench/run.sh](../bench/run.sh) does it all from a clone of the repository: it fetches the 44 projects into `CORPUS`, 7.5 GB, builds the lexers and times them. It needs Go, git and a C compiler, and a machine at rest, since it refuses to time when more than 1% of the CPU time is busy.
 
-```
+```sh
 bench/run.sh --collector-off CORPUS OUT
 bench/table.py < OUT/record.txt
 bench/table.py --against=bench/results/bench.txt < OUT/record.txt
@@ -138,7 +138,7 @@ The cycles and branch misses come from the CPU's counters through Linux's `perf_
 
 ## Comparing two commits
 
-```
+```sh
 bench/compare.sh OLD NEW CORPUS OUT
 ```
 
@@ -148,7 +148,7 @@ This times both commits in turns and prints the cycles and the wall time of `NEW
 
 Two smaller benchmarks need no download. The first times the instructions against chroma on chroma's samples. The second times a directory of files, one per language, eg `testdata/bench`: 25 files from published projects, listed with their commits and licences in `testdata/bench/SOURCES`. With the tags `gen` and `c`, and the lexers written as [checks.md](checks.md) and [c.md](c.md) show, it times the generated Go and the C too.
 
-```
+```sh
 go test -run '^$' -bench Samples .
 REGLEX_BENCH=testdata/bench go test -run '^$' -bench Files .
 ```

@@ -2,8 +2,10 @@
 
 Syntax highlighting for 320 languages in one call, compiled to C. The lexers are those of [chroma](https://github.com/alecthomas/chroma), and the output is HTML with the CSS classes of chroma, Pygments and Rouge.
 
+The gem is not on RubyGems. Take the one for your system from [a release](https://github.com/unixfile/reglex/releases), from v0.3.0 on:
+
 ```sh
-gem install reglex
+gem install ./reglex-*.gem
 ```
 
 ```ruby
@@ -21,6 +23,6 @@ puts Reglex.css("github")
 
 A language that reglex lacks raises `Reglex::NotFound`. The tokens are chroma's, so they differ in places from Rouge's.
 
-There are gems for Linux with glibc on x86-64 and arm64. They need Ruby 3.0 or later.
+The gems are for Linux with glibc on x86-64 and arm64. They need Ruby 3.0 or later.
 
 [reglex.frans.sh](https://reglex.frans.sh) has a demo of each language and theme.

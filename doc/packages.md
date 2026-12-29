@@ -4,6 +4,8 @@
 
 ## Python
 
+In a project of `uv`, eg one that `uv init` made:
+
 ```sh
 reglex python out json python
 uv add ./out
