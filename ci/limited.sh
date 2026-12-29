@@ -13,11 +13,12 @@
 #                  By default half of the memory that is available.
 #   -h --help      Show this screen.
 #
-# go gets -p with as many compilers as fit, at 3.6 GB for the largest lexer.
+# go gets -p with as many compilers as fit, at 2.6 GB for the largest lexer.
+# GOMEMLIMIT=1GiB keeps each at that; without it the largest takes 3.6 GB.
 # A command that takes more than SIZE all the same is killed. It takes systemd.
 set -eu
 
-each=3600000000 # bytes
+each=2600000000 # bytes, with GOMEMLIMIT=1GiB
 
 usage() {
 	sed -n '2,/^set -eu/{/^set/d;s/^# \{0,1\}//p;}' "$0"
@@ -66,7 +67,7 @@ main() {
 	[ "$jobs" -le "$cpus" ] || jobs=$cpus
 	command -v systemd-run >/dev/null || error 2 'systemd-run: not found'
 	printf 'limit %s MB, %s Go compilers at once\n' "$((bytes / 1000000))" "$jobs" >&2
-	GOFLAGS="${GOFLAGS:+$GOFLAGS }-p=$jobs" exec systemd-run --user --scope --quiet \
+	GOMEMLIMIT=1GiB GOFLAGS="${GOFLAGS:+$GOFLAGS }-p=$jobs" exec systemd-run --user --scope --quiet \
 		-p "MemoryMax=$bytes" -p MemorySwapMax=0 -- "$@"
 }
 
