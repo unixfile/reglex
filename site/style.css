@@ -98,6 +98,7 @@ table { border-collapse: collapse; font-size: 0.8em; text-align: left; hyphens: 
 th, td { border-bottom: 1px solid var(--rule); padding: 0.2em 1.6em 0.2em 0; vertical-align: baseline; }
 th { font-weight: normal; }
 small { font-size: 0.85em; color: var(--soft); }
+sup { line-height: 0; }
 
 footer { margin-top: 3em; border-top: 1px solid var(--rule); font-size: 0.7em; color: var(--soft); }
 
