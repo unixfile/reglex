@@ -49,6 +49,8 @@ tokens, err := json.Lexer.Tokenise(`{"tea": 2.5}`)
 
 `Lexer` is a `chroma.Lexer`, so chroma's styles and formatters take it.
 
+For every language at once on a Linux server with an amd64 processor, take [reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) instead. It has the lexers as ready machine code, so a program with all of them builds in seconds. It has the functions of chroma's package `lexers`, so a program that uses chroma changes one import, to `github.com/unixfile/reglex-ludicrous`. The program becomes 152 MB.
+
 The command writes the same packages into a module of yours, eg for rules of your own:
 
 ```sh
@@ -56,8 +58,6 @@ reglex go lexers json
 ```
 
 Some lexers call others, eg HTML those of CSS and JavaScript, and Go that of Go Template. The packages of reglex-go bring those along. For packages that the command wrote, import them as well, or their part of the text comes out plain.
-
-[reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) has the lexers as ready machine code, for Linux on amd64, so no lexer has to be compiled.
 
 [doc/go.md](doc/go.md) has a program, more on lexers that call others, a faster call that gives positions instead of strings, and one that writes highlighted HTML.
 

@@ -78,6 +78,7 @@
 	<pre class="plate code" data-lang="go" data-name="main.go">{{.Snippets.main_go}}</pre>
 	<pre class="plate shell">{{range .Lines "go_sh"}}<kbd>{{.}}</kbd>{{"\n"}}{{end}}</pre>
 	<p><a href="{{.URL}}/blob/master/doc/go.md">More on the Go</a>. Each lexer is a <code>chroma.Lexer</code> too, so it fits where chroma does. For rules of your own, <a href="downloads.html">the command</a> writes the same Go.</p>
+	<p>For every language at once on a Linux server with an amd64 processor, take <a href="https://github.com/unixfile/reglex-ludicrous">reglex-ludicrous</a> instead. It has the lexers as ready machine code, so a program with all of them builds in seconds. It has the functions of chroma’s package <code>lexers</code>, so a program that uses chroma changes one import, to <code>github.com/unixfile/reglex-ludicrous</code>. The program becomes 152 MB.</p>
 
 	<h3>JavaScript</h3>
 	<p>Get <a href="dl/json-{{.Version}}-js.tar.gz" download>json-{{.Version}}-js.tar.gz</a>, or <a href="downloads.html#languages">another language</a>. The files are plain modules, for a browser or for Node, with no build step. With npm, <code>npm install reglex</code> brings every language, and <code>import json from "reglex/json"</code> takes one.</p>
