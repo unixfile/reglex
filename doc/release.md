@@ -67,6 +67,16 @@ The Python packages come from [python/wheel.py](../python/wheel.py), which compi
 
 The package `reglex-wasm` comes from [wasm/](../wasm) in the same way, and [c.md](c.md) says how its modules are built. It is 18.5 MB, and takes 6 minutes on 48 threads of a Xeon E5-2650 v4.
 
+## The Go modules
+
+Two Go modules hold finished lexers, each in a git repository of its own with one commit and one tag for a version. Both need `rt` of the same version, so reglex's tag must be public before `go mod tidy` can write their `go.sum`.
+
+`./release.sh go` writes `reglex-go`, every lexer as Go code, into `release/reglex-go`. The other files of a release do not include it.
+
+`reglex-ludicrous`, every lexer as machine code, takes gcc over an hour. [ludicrous.md](ludicrous.md) has the commands.
+
+`VERSION` in each names the commit of reglex it was made from. For a commit without a tag their `go.mod` points at this directory instead.
+
 ## Before a version
 
 [bench/all.sh](../bench/all.sh) checks and times the commit before it is tagged. It takes some two hours, so it runs before a release and not on each commit. [checks.md](checks.md) describes it.

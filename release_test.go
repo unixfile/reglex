@@ -230,6 +230,35 @@ func heredoc(t *testing.T, doc, name string) []byte {
 	return []byte(text + "\n")
 }
 
+// TestReleaseGo writes the module reglex-go of a few lexers, and leaves the
+// sums of the other files alone.
+func TestReleaseGo(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 is not installed")
+	}
+	dir := releaseRepo(t)
+	fewLexers(t, dir)
+	if got, want := run(t, dir, "./release.sh", "go"), "release/reglex-go\n"; got != want {
+		t.Fatalf("release.sh wrote %q, want %q", got, want)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "release/SHA256SUMS")); err == nil {
+		t.Error("release.sh go wrote SHA256SUMS")
+	}
+	at := filepath.Join(dir, "release/reglex-go")
+	version := strings.TrimSpace(run(t, dir, "git", "describe", "--tags", "--always"))
+	if b, err := os.ReadFile(filepath.Join(at, "VERSION")); err != nil || string(b) != releaseVersion(t, dir, version) {
+		t.Errorf("VERSION, %v, is\n%s", err, b)
+	}
+	for _, name := range []string{"LICENSE", "README.md", "doc.go", "json/lexer.go", "html/calls.go"} {
+		if _, err := os.Stat(filepath.Join(at, name)); err != nil {
+			t.Error(err)
+		}
+	}
+	if b, err := os.ReadFile(filepath.Join(at, "go.mod")); err != nil || !strings.Contains(string(b), "reglex => "+dir) {
+		t.Errorf("go.mod of a commit without a tag does not point at the directory: %v\n%s", err, b)
+	}
+}
+
 // TestReleaseLexers unpacks the archives of the lexers as C and as
 // JavaScript and runs the docs' example with each.
 func TestReleaseLexers(t *testing.T) {

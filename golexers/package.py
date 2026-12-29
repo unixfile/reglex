@@ -188,6 +188,9 @@ def main():
     go = re.search(r"^go (\S+)", (HERE.parent / "go.mod").read_text(), re.M)[1]
     about = {"chroma": chroma, "module": MODULE, "count": len(sources)}
     (out / "README.md").write_text(README.format(**about))
+    # Go's documentation site knows a license by the name of its file.
+    (out / "LICENSE.reglex").rename(out / "LICENSE")
+    (out / "VERSION").write_text(subprocess.run([reglex, "-V"], check=True, capture_output=True, text=True).stdout)
     (out / "doc.go").write_text(MARK + DOC.format(**about))
     mod = f"module {MODULE}\n\ngo {go}\n\nrequire (\n\tgithub.com/alecthomas/chroma/v3 {chroma}\n\tgithub.com/unixfile/reglex {version}\n)\n"
     if local:

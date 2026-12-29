@@ -38,6 +38,9 @@ of the files it wrote. An ARTIFACT is:
            has the compilers it takes
   ruby     reglex-VERSION-*-linux-gnu.gem: the Python packages for Linux as
            Ruby gems; it brings python along
+  go       reglex-go/, the Go module with every lexer finished, for its own
+           repository; it is not among the files built by default, and
+           SHA256SUMS leaves it out
   site     site/, the page that offers all of these, and each lexer alone;
            it brings the others along
 
@@ -164,6 +167,20 @@ pack_npm() {
 	archive "$stage" "reglex-$version-npm.tgz"
 }
 
+# write_go SOURCE VERSION: write the Go module reglex-go, which needs reglex at
+# VERSION, or in this directory if that is no tag.
+write_go() {
+	local source="$1" version="$2" root="$PWD" local_dir=yes
+	! git describe --tags --exact-match >/dev/null 2>&1 || local_dir=
+	rm -rf -- release/reglex-go.part
+	"$source/golexers/package.py" ${local_dir:+"--reglex-dir=$root"} "$tmp/reglex" release/reglex-go.part \
+		"$([ -n "$local_dir" ] && echo v0.0.0 || echo "$version")" ||
+		error 5 'the module reglex-go does not build'
+	rm -rf -- release/reglex-go
+	mv -- release/reglex-go.part release/reglex-go
+	echo release/reglex-go
+}
+
 # pack_wasm SOURCE VERSION: write every lexer as WebAssembly as an npm package.
 pack_wasm() {
 	local source="$1" version="$2" stage="$tmp/wasm/package"
@@ -242,9 +259,9 @@ main() {
 		shift
 	done
 	for artifact in "$@"; do
-		case " $platforms c js npm wasm python ruby site " in
+		case " $platforms c js npm wasm python ruby go site " in
 		*" $artifact "*) ;;
-		*) usage_error "not one of $platforms c js npm wasm python ruby site: $artifact" ;;
+		*) usage_error "not one of $platforms c js npm wasm python ruby go site: $artifact" ;;
 		esac
 	done
 	for cmd in go git tar gzip xz sha256sum; do
@@ -300,6 +317,7 @@ main() {
 	for artifact in "$@"; do
 		case $artifact in
 		site) write_site "$source" ;;
+		go) write_go "$source" "$version" ;;
 		*/*) pack_command "$artifact" "$source" "$version" "$flags" ;;
 		npm) pack_npm "$source" "$version" ;;
 		wasm) pack_wasm "$source" "$version" ;;
@@ -311,6 +329,7 @@ main() {
 		*) pack_lexers "$artifact" "$version" ;;
 		esac
 	done
+	[ -s "$tmp/names" ] || return 0
 	# shellcheck disable=SC2046 # a name has no blanks
 	(cd release && sha256sum -- $(LC_ALL=C sort -u "$tmp/names") >SHA256SUMS.part &&
 		mv -- SHA256SUMS.part SHA256SUMS)
