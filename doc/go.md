@@ -32,26 +32,7 @@ go run .
 
 A package has the name of its directory, except that Go's is `golexer`, since `go` is a keyword. A plain name stands in for one that Go does not allow, eg `c_` for `c#`.
 
-`json.Lexer` is an `rt.Lexer`. `rt` is reglex's runtime package, `github.com/unixfile/reglex/rt`: chroma's loop of states, its delegation and emitters, and the state a matcher works in. `rt.Version()` gives its version, as Go recorded it in the program.
-
-## With chroma's formatters
-
-An `rt.Lexer` is a `chroma.Lexer` too, so a program that uses chroma keeps its styles and formatters, and only the lexer changes:
-
-```go
-import (
-	"github.com/alecthomas/chroma/v3/formatters"
-	"github.com/alecthomas/chroma/v3/styles"
-
-	"github.com/unixfile/reglex-go/json"
-)
-
-tokens, err := json.Lexer.Tokenise(text)
-if err != nil {
-	return err
-}
-return formatters.Get("terminal256").Format(os.Stdout, styles.Get("monokai"), tokens)
-```
+`json.Lexer` is an `rt.Lexer`. A program that uses chroma can take it as a `chroma.Lexer` and keep its styles and formatters. `rt` is reglex's runtime package, `github.com/unixfile/reglex/rt`: chroma's loop of states, its delegation and emitters, and the state a matcher works in. `rt.Version()` gives its version, as Go recorded it in the program.
 
 ## Lexers of your own
 
@@ -105,15 +86,10 @@ page = html.Append(page[:0], l, text)
 
 The HTML is that of chroma's formatter with `WithClasses(true)`, byte for byte, with neighbouring tokens of one type merged: a `pre` with the class `chroma`, an element for each line and one for each token. The style sheets of [themes.md](themes.md) fit it. `AppendInline` leaves out the `pre` and the elements of the lines, as chroma does with `PreventSurroundingPre(true)`. `AppendSpans` and `AppendSpansInline` do the same for spans that the program already has.
 
-`html.New` gives a writer for any other form that chroma's formatter has, eg with the colours in the elements themselves. It learns the form from the formatter once, so keep the writer. Many goroutines may use one:
+`html.New` gives a writer for any other form that chroma's formatter has, eg with the colours in the elements themselves. It learns the form from the formatter once, so keep the writer. Many goroutines may use one. `formatter` is one from chroma's package `formatters/html`, and `style` one of its `styles`:
 
 ```go
-import (
-	chromahtml "github.com/alecthomas/chroma/v3/formatters/html"
-	"github.com/alecthomas/chroma/v3/styles"
-)
-
-w, err := html.New(chromahtml.New(), styles.Get("monokai"))
+w, err := html.New(formatter, style)
 page = w.Append(page[:0], l, text)
 ```
 
@@ -121,15 +97,12 @@ All lines must be written alike. For line numbers, highlighted lines or prompts,
 
 ## Terminal
 
-The package `rt/tty` does the same for chroma's formatters `terminal`, `terminal16`, `terminal256` and `terminal16m`:
+The package `rt/tty` does the same for chroma's formatters `terminal`, `terminal16`, `terminal256` and `terminal16m`. `formatter` is one of these, eg `formatters.TTY256`, and `style` is one of chroma's `styles`:
 
 ```go
-import (
-	"github.com/alecthomas/chroma/v3/formatters"
-	"github.com/unixfile/reglex/rt/tty"
-)
+import "github.com/unixfile/reglex/rt/tty"
 
-w, err := tty.New(formatters.TTY256, styles.Get("monokai"))
+w, err := tty.New(formatter, style)
 out = w.Append(out[:0], l, text)
 ```
 
