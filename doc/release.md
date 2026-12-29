@@ -14,11 +14,13 @@ reglex-VERSION-c.tar.xz        all 320 lexers as C, with the runtime
 reglex-VERSION-js.tar.gz       all 320 lexers as JavaScript, with the runtime
 reglex-VERSION-npm.tgz         the JavaScript again, as an npm package with types
 reglex-VERSION-wasm-npm.tgz    the C again, built as WebAssembly, as the npm package reglex-wasm
-reglex-VERSION-py3-none-*.whl  the C again, built as Python packages for Linux on amd64 and arm64 and Windows on amd64
-reglex-VERSION-*-linux-gnu.gem  the Python packages for Linux as Ruby gems
+reglex-NUMBER-py3-none-*.whl   the C again, built as Python packages for Linux on amd64 and arm64 and Windows on amd64
+reglex-NUMBER-*-linux-gnu.gem  the Python packages for Linux as Ruby gems
 site/                          the page that offers all of these, and each lexer alone
 SHA256SUMS                     the sums of the files this run wrote
 ```
+
+`VERSION` is the tag, eg `v0.3.0`, and `NUMBER` the same without its `v`, as Python and Ruby have it.
 
 Name what to build to leave out the rest, eg `./release.sh linux/arm64 js`. `./release.sh -h` has the options. `site` brings the others along. The C takes three minutes on eight threads, most of it for `xz`, and the page six. [site.md](site.md) describes the page, and how `deploy.sh` puts it on the web.
 

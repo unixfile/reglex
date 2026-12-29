@@ -34,10 +34,10 @@ of the files it wrote. An ARTIFACT is:
   wasm     reglex-VERSION-wasm-npm.tgz: every lexer as WebAssembly, as the npm
            package reglex-wasm; wasm/package.py has the compiler it takes,
            and wasm-opt of Binaryen makes it smaller
-  python   reglex-VERSION-py3-none-*.whl: every lexer as a Python package, for
+  python   reglex-NUMBER-py3-none-*.whl: every lexer as a Python package, for
            Linux on amd64 and arm64 and for Windows on amd64; python/wheel.py
            has the compilers it takes
-  ruby     reglex-VERSION-*-linux-gnu.gem: the Python packages for Linux as
+  ruby     reglex-NUMBER-*-linux-gnu.gem: the Python packages for Linux as
            Ruby gems; it brings python along
   go       reglex-go/, the Go module with every lexer finished, for its own
            repository; it is not among the files built by default, and
@@ -45,7 +45,8 @@ of the files it wrote. An ARTIFACT is:
   site     site/, the page that offers all of these, and each lexer alone;
            it brings the others along
 
-Each archive holds a file VERSION, which names the commit it was built from.
+NUMBER is VERSION without its v. Each archive holds a file VERSION, which
+names the commit it was built from.
 release.sh refuses a tree with uncommitted changes, a commit that origin
 lacks and a file over 25 MiB.
 
