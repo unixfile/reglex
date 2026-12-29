@@ -76,19 +76,19 @@
 	<h3>Go</h3>
 	<p>The module <a href="https://github.com/unixfile/reglex-go">reglex-go</a> has a package for each language. It needs Go 1.26 or later. With this program in a new directory:</p>
 	<pre class="plate code" data-lang="go" data-name="main.go">{{.Snippets.main_go}}</pre>
-	<pre class="plate code shell" data-lang="bash">{{.Snippets.go_sh}}</pre>
+	<pre class="plate shell">{{range .Lines "go_sh"}}<kbd>{{.}}</kbd>{{"\n"}}{{end}}</pre>
 	<p><a href="{{.URL}}/blob/master/doc/go.md">More on the Go</a>. Each lexer is a <code>chroma.Lexer</code> too, so it fits where chroma does. For rules of your own, <a href="downloads.html">the command</a> writes the same Go.</p>
 
 	<h3>JavaScript</h3>
 	<p>Get <a href="dl/json-{{.Version}}-js.tar.gz" download>json-{{.Version}}-js.tar.gz</a>, or <a href="downloads.html#languages">another language</a>. The files are plain modules, for a browser or for Node, with no build step. With npm, <code>npm install reglex</code> brings every language, and <code>import json from "reglex/json"</code> takes one.</p>
 	<pre class="plate code" data-lang="javascript" data-name="main.mjs">{{.Snippets.main_mjs}}</pre>
-	<pre class="plate code shell" data-lang="bash">{{.Snippets.js_sh}}</pre>
+	<pre class="plate shell">{{range .Lines "js_sh"}}<kbd>{{.}}</kbd>{{"\n"}}{{end}}</pre>
 	<p><a href="{{.URL}}/blob/master/doc/js.md">More on the JavaScript</a>, with an example that colours an element of a page.</p>
 
 	<h3>C</h3>
 	<p>Get <a href="dl/json-{{.Version}}-c.tar.gz" download>json-{{.Version}}-c.tar.gz</a>. It needs a C99 compiler and nothing else, and any language that can call C can use it.</p>
 	<pre class="plate code" data-lang="c" data-name="main.c">{{.Snippets.main_c}}</pre>
-	<pre class="plate code shell" data-lang="bash">{{.Snippets.c_sh}}</pre>
+	<pre class="plate shell">{{range .Lines "c_sh"}}<kbd>{{.}}</kbd>{{"\n"}}{{end}}</pre>
 	<p><a href="{{.URL}}/blob/master/doc/c.md">More on the C</a>, eg how to build it as WebAssembly.</p>
 </section>
 

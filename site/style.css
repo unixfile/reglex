@@ -46,7 +46,7 @@ h2 { font-size: 1.1em; margin-top: 1.8em; }
 h3 { font-size: 1em; font-weight: normal; font-style: italic; }
 :is(h1, h2, h3) + * { margin-top: 0.1em; }
 
-code, pre, textarea, nav, .bar, figcaption, .find, .index { font-family: var(--mono); font-variant-ligatures: none; text-align: left; hyphens: none; }
+code, kbd, pre, textarea, nav, .bar, figcaption, .find, .index { font-family: var(--mono); font-variant-ligatures: none; text-align: left; hyphens: none; }
 code { font-size: 0.85em; }
 nav, .bar, figcaption, .find, .index { font-size: max(0.52em, 14px); line-height: 1.4; }
 nav { display: flex; flex-wrap: wrap; gap: 0 1.6em; margin-bottom: 2.4em; }
@@ -63,8 +63,12 @@ button { cursor: pointer; }
 
 /* 99 columns of code fit the page, where the screen is wide enough. In
    font-size, ch is the parent's, and a cell of Iosevka is half an em. */
-.code { background: var(--back); color: var(--on); font-size: max(calc(58ch / 52), 14px); line-height: 1.35; tab-size: 4; scrollbar-color: color-mix(in srgb, var(--on) 40%, transparent) transparent; scrollbar-width: thin; }
+.code, .shell { font-size: max(calc(58ch / 52), 14px); line-height: 1.35; }
+.code { background: var(--back); color: var(--on); tab-size: 4; scrollbar-color: color-mix(in srgb, var(--on) 40%, transparent) transparent; scrollbar-width: thin; }
 .plate { margin: 0.6em 0; padding: 0.4em 1em; overflow: auto; }
+/* Commands have a prompt, which is not copied, and no colours. */
+.shell kbd { font: inherit; }
+.shell kbd::before { content: "$ "; color: var(--soft); }
 figure { margin: 1.4em 0 0; }
 /* The text is typed into a textarea without colour, over the same text in
    a pre, whose highlights show. */

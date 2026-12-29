@@ -384,6 +384,11 @@ func (p *page) readSnippets(dir string) error {
 	return nil
 }
 
+// Lines gives the lines of a snippet that holds commands.
+func (p *page) Lines(name string) []string {
+	return strings.Split(strings.TrimSpace(p.Snippets[name]), "\n")
+}
+
 func run(name string, args ...string) error {
 	cmd := exec.Command(name, args...)
 	if out, err := cmd.CombinedOutput(); err != nil {

@@ -170,7 +170,7 @@ func TestNoOtherHost(t *testing.T) {
 
 // Each example under "Get started" runs as the page shows it.
 func TestExamplesRun(t *testing.T) {
-	blocks := regexp.MustCompile(`(?s)<pre class="plate code(?: shell)?" data-lang="(\w+)"(?: data-name="([^"]+)")?>(.*?)</pre>`).FindAllStringSubmatch(index(t), -1)
+	blocks := regexp.MustCompile(`(?s)<pre class="plate (?:code|shell)"(?: data-lang="(\w+)" data-name="([^"]+)")?>(.*?)</pre>`).FindAllStringSubmatch(index(t), -1)
 	if len(blocks) != 6 {
 		t.Fatalf("%d blocks of code, not three programs, each with its commands", len(blocks))
 	}
@@ -185,7 +185,7 @@ func TestExamplesRun(t *testing.T) {
 	}
 	for i := 0; i < len(blocks); i += 2 {
 		name, program := blocks[i][2], html.UnescapeString(blocks[i][3])
-		commands := html.UnescapeString(blocks[i+1][3])
+		commands := html.UnescapeString(regexp.MustCompile(`</?kbd>`).ReplaceAllString(blocks[i+1][3], ""))
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			if err := os.WriteFile(filepath.Join(dir, name), []byte(program), 0o644); err != nil {
