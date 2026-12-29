@@ -68,8 +68,13 @@ def key(c, texts, version):
     the C is left out, since no image holds it."""
     h = hashlib.sha256(run("gcc", "--version").encode())
     h.update(repr([str(x) for x in CC + RECORD + USE[2:]]).encode())
+    v = version.encode()
     for f in sorted([*c.glob("*.[ch]"), *(HERE / "c").iterdir()]):
-        h.update(f.name.encode() + b"\0" + f.read_bytes().replace(version.encode(), b""))
+        # The version is in the first line and in rx_version. A comment may
+        # have the same one as an example, and it stays.
+        first, end, rest = f.read_bytes().partition(b"\n")
+        rest = rest.replace(b'rx_version[] = "' + v, b'rx_version[] = "')
+        h.update(f.name.encode() + b"\0" + first.replace(v, b"") + end + rest)
     for f in sorted(p for p in texts.glob("*/*") if p.is_file()):
         h.update(str(f.relative_to(texts)).encode() + b"\0" + hashlib.sha256(f.read_bytes()).digest())
     return h.hexdigest()
