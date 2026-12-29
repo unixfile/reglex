@@ -35,7 +35,7 @@ The examples below are for a shell. A command names what to write, eg `go`, then
 
 ## A lexer in Go
 
-The module [reglex-go](https://github.com/unixfile/reglex-go) has a package for each language:
+The module [reglex-go](https://github.com/unixfile/reglex-go) has a package for each language. In a module of yours:
 
 ```sh
 go get github.com/unixfile/reglex-go@latest

@@ -126,3 +126,8 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
         compile_library(cc, [] if windows else ["-fPIC"], ["-static-libgcc"] if windows else [], root / "c", library)
         tag = re.sub(r"[-.]", "_", sysconfig.get_platform())
         return pack(root, pathlib.Path(wheel_directory), tag, library).name
+
+
+def build_editable(wheel_directory, config_settings=None, metadata_directory=None):
+    """The call of PEP 660, by which uv builds a package inside a project. The library is compiled, so it is a plain wheel."""
+    return build_wheel(wheel_directory, config_settings, metadata_directory)

@@ -55,7 +55,7 @@ Checked against chroma v3.1.1 on 2026-12-29, with no difference:
 
 chroma gave up on 9 more files of Linux. The other languages have no file among these, and there the lexers were compared through reglex's own checks, which [its docs](https://github.com/unixfile/reglex/blob/master/doc/checks.md) describe. [doc/ludicrous.md](https://github.com/unixfile/reglex/blob/master/doc/ludicrous.md) has the commands that repeat all of this.
 
-To compare on files of your own, put them in a directory for each language, eg `texts/go/`, and run this in the module:
+To compare on files of your own, put them in a directory for each language, eg `texts/go/`, and run this in a clone of this repository:
 
 ```sh
 TEXTS=$PWD/texts go test -v -run TestFiles .

@@ -75,6 +75,8 @@ func testSources(t *testing.T, dir, reglex string, run func(t *testing.T, env st
 		run(t, "", reglex, append([]string{"python", src}, langs...)...)
 		run(t, "", "python3", "-m", "pip", "install", "--no-index", "--target", site, src)
 		run(t, "PYTHONPATH="+site, "python3", test(t, "python/test.py"))
+		// uv add asks for this wheel where the package lies in a project.
+		run(t, "PYTHONPATH="+src, "python3", "-c", "import backend; assert backend.build_editable('"+dir+"').endswith('.whl')")
 	})
 	t.Run("Ruby", func(t *testing.T) {
 		src, gems := filepath.Join(dir, "ruby-src"), filepath.Join(dir, "ruby-gems")

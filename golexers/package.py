@@ -86,10 +86,10 @@ The 10 are Bash, CSS, Go, HTML, Java, JavaScript, JSON, Markdown, Python and YAM
 To make the wait shorter:
 
 - Import only the languages you need
-- Build in the background after `go get`, while you work on something else:
+- Build your program in the background once it imports them, while you work on something else:
 
 ```sh
-go build {module}/... &
+go build ./... &
 ```
 
 - In CI, keep the directory that `go env GOCACHE` names between runs

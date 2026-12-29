@@ -36,7 +36,7 @@ With `REGLEX_PARSED=1` the same tests run on lexers read back from their listing
 
 To check the generated Go, write every lexer into `lexers/`, then run the tests with the tag `gen`. The files build only with that tag, so a plain `go build ./...` leaves them out:
 
-```
+```sh
 mkdir -p lexers && REGLEX_GO=$PWD/lexers go test -count=1 -run '^TestWriteGo$' .
 go test -tags gen -count=1 -v -timeout 1800s .
 ```
