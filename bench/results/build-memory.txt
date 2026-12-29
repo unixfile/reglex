@@ -1,0 +1,42 @@
+command: taskset -c 32-39 bench/build-memory.py reglex-go p8.txt 8, and 40-47 with 4 2
+module: github.com/unixfile/reglex-go v0.3.0
+2026-12-29 go version go1.27.1 linux/amd64; 8 CPUs of Intel(R) Xeon(R) CPU E5-2650 v4 @ 2.20GHz
+p=8 exit=0 peak=13.5 GB at=304s compilers=8 time=814s
+  3.6 GB github.com/unixfile/reglex-go/sass
+  3.5 GB github.com/unixfile/reglex-go/arduino
+  3.2 GB github.com/unixfile/reglex-go/css
+  3.0 GB github.com/unixfile/reglex-go/swift
+  2.1 GB github.com/unixfile/reglex-go/scss
+  1.8 GB github.com/unixfile/reglex-go/batchfile
+  1.8 GB github.com/unixfile/reglex-go/erlang
+  1.6 GB github.com/unixfile/reglex-go/factor
+  1.6 GB github.com/unixfile/reglex-go/octave
+  1.5 GB github.com/unixfile/reglex-go/morrowindscript
+  1.5 GB github.com/unixfile/reglex-go/julia
+  1.4 GB github.com/unixfile/reglex-go/v_shell
+p=4 exit=0 peak=9.8 GB at=244s compilers=4 time=982s
+  3.6 GB github.com/unixfile/reglex-go/sass
+  3.5 GB github.com/unixfile/reglex-go/arduino
+  3.3 GB github.com/unixfile/reglex-go/swift
+  2.9 GB github.com/unixfile/reglex-go/css
+  2.0 GB github.com/unixfile/reglex-go/scss
+  2.0 GB github.com/unixfile/reglex-go/erlang
+  1.9 GB github.com/unixfile/reglex-go/batchfile
+  1.6 GB github.com/unixfile/reglex-go/octave
+  1.5 GB github.com/unixfile/reglex-go/factor
+  1.5 GB github.com/unixfile/reglex-go/morrowindscript
+  1.5 GB github.com/unixfile/reglex-go/julia
+  1.4 GB github.com/unixfile/reglex-go/solidity
+p=2 exit=0 peak=6.3 GB at=145s compilers=2 time=1265s
+  3.6 GB github.com/unixfile/reglex-go/arduino
+  3.5 GB github.com/unixfile/reglex-go/sass
+  3.3 GB github.com/unixfile/reglex-go/css
+  3.0 GB github.com/unixfile/reglex-go/swift
+  2.0 GB github.com/unixfile/reglex-go/scss
+  1.9 GB github.com/unixfile/reglex-go/erlang
+  1.8 GB github.com/unixfile/reglex-go/batchfile
+  1.6 GB github.com/unixfile/reglex-go/factor
+  1.6 GB github.com/unixfile/reglex-go/morrowindscript
+  1.5 GB github.com/unixfile/reglex-go/octave
+  1.5 GB github.com/unixfile/reglex-go/crystal
+  1.4 GB github.com/unixfile/reglex-go/julia

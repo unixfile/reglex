@@ -165,6 +165,8 @@ The speed is paid for in size, since each pattern becomes code. chroma keeps its
 
 The first build is slow, once. Go has to compile the code of each language, which takes from under a second for JSON to 24 s for CSS on a laptop, and minutes for all 320. It keeps the result, so later builds take seconds until the lexers, `rt` or the version of Go change. A CI job that starts with an empty cache pays each time, unless it keeps the directory that `go env GOCACHE` names. [speed.md](speed.md#the-build-time-of-the-generated-go-2026-12-28) has the figures.
 
+A build of all 320 also takes much memory: 13.5 GB at the most with eight compilers at once, 9.8 GB with four and 6.3 GB with two. Go starts as many as the computer has threads, so on one with 16 GB or less write `go build -p 2`. One language takes up to 3.6 GB, which is Sass. [bench/build-memory.py](../bench/build-memory.py) measured it on 2026-12-29 in reglex-go v0.3.0 with Go 1.27.1, and [the record](../bench/results/build-memory.txt) has the largest languages. [ci/limited.sh](../ci/limited.sh) runs a build under a limit and kills it if it takes more.
+
 These are programs that print the tokens of an argument, built on 2026-12-29 with Go 1.27.1 for Linux on amd64, with `CGO_ENABLED=0 go build -trimpath -ldflags='-s -w'`:
 
 | Program | Bytes |
