@@ -763,7 +763,7 @@ func (g *cgen) entry(name string, p *prog, e int) {
 }
 
 // writeWords writes the trie of w's words as the static rx_words name, as
-// gen.go's writeWords does in Go.
+// words.go's writeWords does in Go.
 func (g *cgen) writeWords(name string, w *wordPart) {
 	type node struct {
 		kids map[string]int
@@ -1518,7 +1518,7 @@ func (g *cgen) writeSpans(w *bytes.Buffer) {
 	}
 }
 
-// inlineCut writes the body of the simple cut at pc, as gen.go's does.
+// inlineCut writes the body of the simple cut at pc, as possessive.go's does.
 func (g *cgen) inlineCut(w *bytes.Buffer, p *prog, pc int) {
 	in := &p.code[pc]
 	for at := in.x; at < in.y-1; {

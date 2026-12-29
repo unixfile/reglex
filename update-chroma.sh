@@ -15,12 +15,12 @@ Usage:
 
 Takes reglex to chroma VERSION, eg v3.1.1, by default the latest stable
 release: updates go.mod, go.sum and the XML files in chroma/, compares the instructions of every
-lexer before and after, checks the departures and runs the four checks on
+lexer before and after, checks the departures and runs the tests on
 the instructions, the generated Go and the C. It writes update/report.txt
 and stops at the first failure. It commits nothing.
 
 Options:
-  --no-suites   Stop after the departures, before the four checks.
+  --no-suites   Stop after the departures, before the tests.
   -h --help     Show this screen.
   -V --version  Show the commit of reglex this script belongs to.
 EOF

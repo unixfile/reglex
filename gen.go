@@ -315,7 +315,8 @@ func (g *generator) groupTokens(name string, e *emitter) {
 	w.WriteString("return out\n}\n\n")
 }
 
-// set names a variable that holds s, and gives the Go test of c in it.
+// test gives the Go test of c in s, and writes a variable that holds s where
+// the test needs one.
 func (g *generator) test(s *runeSet, c string) string {
 	if s.empty() {
 		return "false"

@@ -1,6 +1,7 @@
 #!/bin/sh
-# release.sh: pack reglex into a tarball per platform, and every lexer as C
-# and as JavaScript, and write the page.
+# release.sh: pack reglex into a tarball per platform, and every lexer as C,
+# as JavaScript, as WebAssembly and as Python and Ruby packages, and write the
+# page or the Go module reglex-go.
 # doc/release.md describes it.
 set -eu
 

@@ -810,7 +810,8 @@ func (l *Lexer) SetAnalyser(f func(text string) float32) chroma.Lexer {
 	return l
 }
 
-// AnalyseText scores how likely text is in the lexer's language.
+// AnalyseText scores how likely text is in the lexer's language, by the
+// function that SetAnalyser set. Without one it gives 0.
 func (l *Lexer) AnalyseText(text string) float32 {
 	if l.analyser == nil {
 		return 0

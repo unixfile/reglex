@@ -1,4 +1,4 @@
-// pack SODIR ALL.C OUT: write the libraries of one.sh as Go packages. An
+// pack SODIR ALL.C OUT: write the libraries of package.py as Go packages. An
 // image is five numbers of 32 bits, the length of the code, the length of all
 // that is mapped, how many addresses to mend, and where lud_lex and lud_lexer
 // are; then what is mapped, then the places of the addresses.
