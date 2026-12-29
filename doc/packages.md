@@ -1,15 +1,15 @@
 # Packages for Python and Ruby
 
-`reglex python` writes a Python package and `reglex ruby` a Ruby gem. Both hold the lexers as C, which `pip` or `gem` compiles at the install, and give highlighted HTML in one call.
+`reglex python` writes a Python package and `reglex ruby` a Ruby gem. Both hold the lexers as C, which `uv` or `gem` compiles at the install, and give highlighted HTML in one call.
 
 ## Python
 
 ```sh
 reglex python out json python
-pip install ./out
+uv add ./out
 ```
 
-It takes Python 3.9 or later and a C compiler, `cc` or the one that the variable `CC` names. `pip` fetches nothing for it.
+It takes Python 3.9 or later and a C compiler, `cc` or the one that the variable `CC` names. `uv` fetches nothing for it, and `pip install ./out` works too.
 
 ```python
 import reglex

@@ -52,7 +52,7 @@ var packageForms = map[string]packageForm{
 }
 
 // packageAll writes the lexers of in as the source of a package under out,
-// which pip or gem compiles. The C has its automata as tables, since a
+// which uv, pip or gem compiles. The C has its automata as tables, since a
 // package is judged by its size. All of chroma's themes go along; one of
 // in takes the place of the one of its name.
 func packageAll(form packageForm, in *inputs, out string) syscall.Errno {

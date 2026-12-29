@@ -3,7 +3,7 @@
 Syntax highlighting for 320 languages in one call, compiled to C. The lexers are those of [chroma](https://github.com/alecthomas/chroma), and the output is HTML with the CSS classes of Pygments and chroma.
 
 ```sh
-pip install reglex
+uv add reglex
 ```
 
 ```python

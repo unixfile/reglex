@@ -35,7 +35,7 @@ A lexer becomes:
   go      the Go package OUT/NAME
   c       OUT/NAME.c, with the runtime, so that OUT builds alone
   js      the JavaScript module OUT/NAME.js, with the runtime
-  python  part of one Python package: pip install ./OUT
+  python  part of one Python package: uv add ./OUT
   ruby    part of one Ruby gem: gem build, in OUT, then gem install
   dump    OUT/NAME.rlx, a listing of its instructions
 

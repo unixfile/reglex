@@ -87,13 +87,14 @@ node main.mjs
 
 ## A package for Python
 
-This writes a package with the lexers you name and installs it, which takes a C compiler:
+This writes a package with the lexers you name and runs it with [uv](https://docs.astral.sh/uv/), which takes a C compiler:
 
 ```sh
 reglex python out json python
-pip install ./out
-python3 -c 'import reglex; print(reglex.html("x = 1\n", "python"))'
+uv run --with ./out python -c 'import reglex; print(reglex.html("x = 1\n", "python"))'
 ```
+
+In a project of your own, `uv add ./out` adds it.
 
 `reglex.css("github")` gives the style sheet of a theme. [doc/packages.md](doc/packages.md) has the other calls.
 
@@ -137,7 +138,7 @@ A lexer becomes:
   go      the Go package OUT/NAME
   c       OUT/NAME.c, with the runtime, so that OUT builds alone
   js      the JavaScript module OUT/NAME.js, with the runtime
-  python  part of one Python package: pip install ./OUT
+  python  part of one Python package: uv add ./OUT
   ruby    part of one Ruby gem: gem build, in OUT, then gem install
   dump    OUT/NAME.rlx, a listing of its instructions
 
