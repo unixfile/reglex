@@ -23,7 +23,7 @@ func TestWriteGo(t *testing.T) {
 		pkgs = append(pkgs, goName(p.file))
 	}
 	each(pairs, func(p *pair) {
-		src, err := writeGo(p.mine, "lexer")
+		src, err := writeGo(p.mine, goPackage(goName(p.file)))
 		if err != nil {
 			t.Errorf("%s: %v", p.file, err)
 		}

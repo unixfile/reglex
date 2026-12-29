@@ -30,13 +30,20 @@ Syntax highlighting lexers for {count} languages, compiled to Go code. They give
 
 ```go
 import (
-	"github.com/unixfile/reglex/rt"
+	"github.com/alecthomas/chroma/v3/formatters"
+	"github.com/alecthomas/chroma/v3/styles"
 
-	_ "{module}/json"
+	"{module}/json"
 )
 
-lexer := rt.Registered("JSON") // a chroma.Lexer
+tokens, err := json.Lexer.Tokenise(text) // json.Lexer is a chroma.Lexer
+if err != nil {{
+	return err
+}}
+return formatters.Get("terminal256").Format(os.Stdout, styles.Get("monokai"), tokens)
 ```
+
+A package has the name of its directory, except Go's own, which is `golexer`, since `go` is a keyword.
 
 A language brings those it always calls, eg HTML brings CSS and JavaScript. Import the languages of code blocks, eg in Markdown, yourself.
 
@@ -140,17 +147,22 @@ def callees(sources):
     return out
 
 
+def package_of(text):
+    return re.search(r"^package (\w+)", text, re.M)[1]
+
+
 def describe(text, chroma):
     """The comment of a language's package, from its lexer."""
     name = re.search(r'rt\.Register\("([^"]*)"', text)[1]
     aliases = re.search(r"Aliases:\s*\[\]string\{([^}]*)\}", text)
     found = re.findall(r'"([^"]*)"', aliases[1]) if aliases else []
     known = f"//\n// Its aliases: {', '.join(found)}.\n" if found else ""
-    return f"""{MARK}// Package lexer is the lexer for {name}, compiled to Go code. It gives the
-// tokens of chroma {chroma}. Import it for its effect, and find it by name:
+    package = package_of(text)
+    return f"""{MARK}// Package {package} is the lexer for {name}, compiled to Go code. It gives the
+// tokens of chroma {chroma}:
 //
-//	lexer := rt.Registered("{name}") // of github.com/unixfile/reglex/rt
-{known}package lexer
+//	tokens, err := {package}.Lexer.Tokenise(text)
+{known}package {package}
 """
 
 
@@ -181,7 +193,7 @@ def main():
         (out / d / "doc.go").write_text(describe(text, chroma))
     for d, names in callees(sources).items():
         if names:
-            (out / d / "calls.go").write_text(imports("lexer", names))
+            (out / d / "calls.go").write_text(imports(package_of(sources[d]), names))
     (out / "all.go").write_text(imports("lexers", sources))
     for name in ("lexers.go", "lexers_test.go"):
         (out / name).write_text((HERE / name).read_text())

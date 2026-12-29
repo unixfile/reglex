@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"fmt"
 	"go/format"
+	"go/token"
 	"maps"
 	"math/bits"
 	"slices"
@@ -140,6 +141,15 @@ func writeConf(w *bytes.Buffer, l *lexer) {
 	w.WriteString("\t},\n")
 }
 
+// goPackage names the Go package in the directory dir. It is dir's own name,
+// except where Go could not import that: go gives golexer.
+func goPackage(dir string) string {
+	if !token.IsIdentifier(dir) || dir == "main" || dir == "_" {
+		return strings.TrimLeft(dir, "0123456789_") + "lexer"
+	}
+	return dir
+}
+
 // writeGo gives the Go source of l for package pkg.
 func writeGo(l *lexer, pkg string) ([]byte, error) {
 	g := &generator{sets: map[string]string{}}
@@ -163,7 +173,8 @@ func writeGo(l *lexer, pkg string) ([]byte, error) {
 			}
 		}
 	}
-	fmt.Fprintf(w, "var _ = rt.Register(%q, &rt.Lexer{\n\tName: %q,\n\tDelegate: %q,\n\tEnsureNL: %v,\n\tStates: map[string][]*rt.Rule{\n", l.name, l.name, l.delegate, l.ensureNL)
+	fmt.Fprintf(w, "// Lexer is the lexer for %s.\n", l.name)
+	fmt.Fprintf(w, "var Lexer = rt.Register(%q, &rt.Lexer{\n\tName: %q,\n\tDelegate: %q,\n\tEnsureNL: %v,\n\tStates: map[string][]*rt.Rule{\n", l.name, l.name, l.delegate, l.ensureNL)
 	for _, s := range names {
 		fmt.Fprintf(w, "\t\t%q: {", s)
 		for i, ru := range l.states[s] {

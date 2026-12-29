@@ -1,6 +1,7 @@
 package main
 
 import (
+	"go/token"
 	"regexp"
 	"strings"
 	"testing"
@@ -60,6 +61,15 @@ func TestGroupTokens(t *testing.T) {
 			if strings.Contains(funcs[name], s) {
 				t.Errorf("%s: %s holds %q:\n%s", c.pattern, name, s, funcs[name])
 			}
+		}
+	}
+}
+
+// TestGoPackage checks that every lexer's package can be imported by name.
+func TestGoPackage(t *testing.T) {
+	for dir, want := range map[string]string{"json": "json", "go": "golexer", "c_": "c_", "main": "mainlexer", "3d": "dlexer", "_": "lexer"} {
+		if got := goPackage(dir); got != want || !token.IsIdentifier(got) {
+			t.Errorf("%s: package %s, want %s", dir, got, want)
 		}
 	}
 }

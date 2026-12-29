@@ -319,8 +319,8 @@ func dumpAll(in *inputs, out string) syscall.Errno {
 	return code
 }
 
-// goAll writes every lexer of in as Go, each a package lexer in a
-// directory of its own under out, since the files share names.
+// goAll writes every lexer of in as Go, each a package in a directory of
+// its own under out, since the files share names.
 func goAll(in *inputs, out string) syscall.Errno {
 	dirOf := func(file string) string { return cName(baseName(file)) }
 	files, code := admit(in.lexers, dirOf, nil)
@@ -329,7 +329,7 @@ func goAll(in *inputs, out string) syscall.Errno {
 		if err != nil {
 			return errno, err
 		}
-		src, err := writeGo(l, "lexer")
+		src, err := writeGo(l, goPackage(dirOf(file)))
 		if err != nil {
 			return syscall.EINVAL, err
 		}

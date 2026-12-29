@@ -1,6 +1,6 @@
 # Lexers as Go
 
-`reglex go OUT NAME...` writes each lexer as a Go package, `OUT/NAME/lexer.go`, where `NAME` is made a plain name, eg `c_` for `c#`. The package's own name is `lexer`, so import it as `_`. It registers an `rt.Lexer` under the lexer's name, and `rt.Registered` gives it back. `rt` is this module's runtime package: chroma's loop of states, its delegation and emitters, and the state a matcher works in. `rt.Version()` gives its version, as Go recorded it in the program. An `rt.Lexer` is a `chroma.Lexer`, so it takes chroma's options, styles and formatters. `LICENSE.reglex` in `OUT` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
+`reglex go OUT NAME...` writes each lexer as a Go package, `OUT/NAME/lexer.go`, where `NAME` is made a plain name, eg `c_` for `c#`. The package has the name of its directory, except that Go's is `golexer`, since `go` is a keyword. Its variable `Lexer` is an `rt.Lexer`, eg `json.Lexer`. The package also registers it under the lexer's name, and `rt.Registered("JSON")` gives it back. `rt` is this module's runtime package: chroma's loop of states, its delegation and emitters, and the state a matcher works in. `rt.Version()` gives its version, as Go recorded it in the program. An `rt.Lexer` is a `chroma.Lexer`, so it takes chroma's options, styles and formatters. `LICENSE.reglex` in `OUT` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
 
 This makes a module with a program that colours JSON from stdin:
 
@@ -18,9 +18,8 @@ import (
 
 	"github.com/alecthomas/chroma/v3/formatters"
 	"github.com/alecthomas/chroma/v3/styles"
-	"github.com/unixfile/reglex/rt"
 
-	_ "example.com/hl/lexers/json"
+	"example.com/hl/lexers/json"
 )
 
 func main() {
@@ -28,7 +27,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	tokens, err := rt.Registered("JSON").Tokenise(string(text))
+	tokens, err := json.Lexer.Tokenise(string(text))
 	if err != nil {
 		panic(err)
 	}
@@ -117,7 +116,7 @@ Each lexer has a package of its own, since the generated files share names such 
 ```go
 import (
 	_ "example.com/hl/lexers/css"
-	_ "example.com/hl/lexers/html"
+	"example.com/hl/lexers/html"
 	_ "example.com/hl/lexers/javascript"
 )
 ```
@@ -129,7 +128,7 @@ A lexer finds those it calls among the lexers imported, by the names, aliases an
 A program can let chroma's own lexers take the calls to languages it has no generated lexer for, eg HTTP, which reglex lacks. This does it for one lexer. Do the same for each generated lexer that calls others:
 
 ```go
-l := rt.Registered("HTML")
+l := html.Lexer
 l.SetRegistry(lexers.GlobalLexerRegistry)
 l.FindLexer = func(name string) *rt.Lexer {
 	c := lexers.GlobalLexerRegistry.Get(name)
