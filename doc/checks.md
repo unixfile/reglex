@@ -69,7 +69,7 @@ docker build --progress=plain --target test -f ci/Dockerfile .
 
 ## Result for chroma v3.1.1
 
-All 320 XML files translate, 11,523 rules into 668,424 instructions, and no output differs from chroma's. This is the record of reglex 2b15607 against chroma v3.1.1 and regexp2 v2.10.1, on 2026-12-27 on a Core Ultra 5 125H, with Go 1.27.1 and gcc 14.2.
+All 320 XML files translate, 11,523 rules into 668,424 instructions, and no output differs from chroma's. This is the record of reglex 75c4e04 against chroma v3.1.1 and regexp2 v2.10.1, on 2026-12-28 on a Core Ultra 5 125H, with Go 1.27.1 and gcc 14.2.
 
 | Check | Side | Comparisons | Text | Differ | Left out |
 |---|---|---|---|---|---|
@@ -79,8 +79,8 @@ All 320 XML files translate, 11,523 rules into 668,424 instructions, and no outp
 | each language on its own samples | JavaScript | 720 | 1 MB | 0 | 0 |
 | each language on every language's samples | instructions | 233,280 | 250 MB | 0 | 26 |
 | each language on every language's samples | Go | 233,280 | 250 MB | 0 | 20 |
-| each language on every language's samples | C | 233,280 | 250 MB | 0 | 27 |
-| each language on every language's samples | JavaScript | 233,280 | 250 MB | 0 | 26 |
+| each language on every language's samples | C | 233,280 | 250 MB | 0 | 26 |
+| each language on every language's samples | JavaScript | 233,280 | 250 MB | 0 | 25 |
 | each language on texts generated from its own rules | instructions | 48,000 | 8 MB | 0 | 0 |
 | each language on texts generated from its own rules | Go | 48,000 | 8 MB | 0 | 0 |
 | each language on texts generated from its own rules | C | 48,000 | 8 MB | 0 | 0 |

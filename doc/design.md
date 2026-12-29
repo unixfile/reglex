@@ -39,7 +39,7 @@ The automaton may allow more than a rule does, never less. Where it cannot decid
 
 It also notes where the groups of most rules lie, and a rule that gives several tokens then needs no matcher. After a match that leaves the state as it was, it goes straight on to the next one.
 
-An automaton is written as code, with a label for each of its states that reads on. In C that holds up to 1,250 states, or `--code-states`, since C compilers take long over more; a larger one is written as tables. No automaton has more than 6,000 states: a lexer's state that would need more tries its rules in order.
+An automaton is written as code, with a label for each of its states that reads on. In C that holds up to 1,250 states, or `--code-states`, since C compilers take long over more; a larger one is written as rows of cells, which a loop follows, and with `--code-states=0` all are tables. No automaton has more than 6,000 states: a lexer's state that would need more tries its rules in order.
 
 ## The loop
 
