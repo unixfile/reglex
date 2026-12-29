@@ -33,12 +33,6 @@ The downloads also have every lexer ready-made, as C and as JavaScript, each alo
 
 The examples below are for a shell. A command names what to write, eg `go`, then a directory and then the lexers. [chroma/lexers](chroma/lexers) has their names, and `--all` writes all 320.
 
-## Closed Ecosystem Program
-
-reglex does not target Apple's systems. Membership is open to Apple, for one Mac and a yearly fee paid to me.
-
-Until then, nothing here has been tested on macOS or iOS. The downloads have no command for macOS, though `go install` above may well build one. The C may build there too, but nothing checks either, and there is no Swift package.
-
 ## A lexer in Go
 
 The module [reglex-go](https://github.com/unixfile/reglex-go) has a package for each language:
@@ -208,6 +202,12 @@ To work on reglex, for which the [Makefile](Makefile) has the common tasks:
 - [doc/update.md](doc/update.md): how to take reglex to a new chroma release
 - [doc/release.md](doc/release.md): how to pack reglex for a release
 - [doc/site.md](doc/site.md): the page with the demo and the downloads, and how to build and deploy it
+
+## Closed Ecosystem Program
+
+reglex does not target Apple's systems. Membership is open to Apple, for one Mac and a yearly fee paid to me.
+
+Until then, nothing here has been tested on macOS or iOS. The downloads have no command for macOS, though `go install` above may well build one. The C may build there too, but nothing checks either, and there is no Swift package.
 
 ## What it builds on
 
