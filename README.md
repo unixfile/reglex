@@ -47,7 +47,15 @@ In a module of your own, this writes the package `lexers/json`:
 reglex go lexers json
 ```
 
-The package registers a `chroma.Lexer` under chroma's name for the language, so chroma's styles and formatters take it.
+Import it and call its `Lexer`:
+
+```go
+import "example.com/tea/lexers/json" // in a module example.com/tea
+
+tokens, err := json.Lexer.Tokenise(`{"tea": 2.5}`)
+```
+
+`Lexer` is a `chroma.Lexer`, so chroma's styles and formatters take it.
 
 Some lexers call others, eg HTML those of CSS and JavaScript, and Go that of Go Template. reglex writes those too. Import their packages as well, or their part of the text comes out plain.
 
