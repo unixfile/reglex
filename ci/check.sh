@@ -1,8 +1,9 @@
 #!/bin/sh
-# check.sh: the pipeline's checks, minutes long: the lexers as instructions
+# check.sh [text]: the pipeline's checks, minutes long: the lexers as instructions
 # and as JavaScript, and those of 25 languages as C built by gcc and by
 # clang, compared with chroma on chroma's samples, and the Python,
 # Ruby and wasm packages.
+# With text, only the tests of the docs and the page, under a minute or two.
 # bench/check.sh runs every check.
 set -eu
 cd -- "${0%/*}/.."
@@ -33,6 +34,23 @@ write_c() {
 	rm -rf clexers
 	CC=$1 REGLEX_LANGS=$langs REGLEX_C=$PWD/clexers go test -count=1 -run '^TestWriteC$' .
 }
+
+text() {
+	step 'check the docs' go test -count=1 -run '^(TestDoc.*|TestReadme.*|Test.*UsageIsDocopt)$' .
+	step 'check the page' go test -count=1 ./site
+}
+
+case $#:${1-} in
+0:) ;;
+1:text)
+	text
+	exit
+	;;
+*)
+	echo 'E22: usage: check.sh [text]' >&2
+	exit 22
+	;;
+esac
 
 step format formatted
 step vet go vet . ./rt ./site

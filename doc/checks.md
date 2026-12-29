@@ -59,7 +59,7 @@ One more test parses the help of the commands with docopt-ng, the maintained Pyt
 
 [ci/check.sh](../ci/check.sh) is a small check for each change. It compares all lexers with chroma on chroma's samples, as instructions and as JavaScript, and those of 25 common languages as C, built by gcc and by clang. It checks [the page](site.md) too. It leaves out `TestCross`, `TestRules` and `TestDepartures`, the slow tests, and the generated Go. `bench/check.sh` runs those.
 
-The workflow `.github/workflows/check.yml` runs it in the image of `ci/Dockerfile`, when started by hand. Any machine with docker runs the same:
+The workflow `.github/workflows/check.yml` runs it in the image of `ci/Dockerfile` on each push to the branch `next`. If the push changes nothing but Markdown and the page's HTML and CSS, as [ci/changed.sh](../ci/changed.sh) finds, it runs `ci/check.sh text` instead, the tests of the docs and the page. `master` takes only a commit that has passed. Any machine with docker runs the same:
 
 ```sh
 docker build --progress=plain --target test -f ci/Dockerfile .

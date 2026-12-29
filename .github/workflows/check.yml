@@ -1,11 +1,21 @@
-# Runs the checks of ci/check.sh in the image of ci/Dockerfile, when started
-# by hand. act runs this file locally: act workflow_dispatch
+# Checks each push to the branch next. A rule of the repository lets master
+# take only a commit whose job check has passed. A push that changes only text
+# gets the tests of the docs and the page, any other ci/check.sh in the image of
+# ci/Dockerfile. Started by hand it runs all. act runs this file locally:
+# act workflow_dispatch
 name: Check
 
-on: workflow_dispatch
+on:
+  push:
+    branches: [next]
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -13,8 +23,27 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: See what changed
+        id: changed
+        run: |
+          what=all
+          [ "$GITHUB_EVENT_NAME" != push ] || what=$(ci/changed.sh origin/master)
+          echo "what=$what" | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@v7
+        if: steps.changed.outputs.what == 'text'
+        with:
+          go-version: 1.27.x
+
+      - name: Check the text
+        if: steps.changed.outputs.what == 'text'
+        run: ci/check.sh text
 
       - name: Check
+        if: steps.changed.outputs.what != 'text'
         run: docker build --progress=plain --target test -f ci/Dockerfile .
         env:
           DOCKER_BUILDKIT: 1

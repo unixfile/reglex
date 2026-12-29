@@ -317,3 +317,53 @@ func TestDocSpeeds(t *testing.T) {
 		}
 	}
 }
+
+// TestChanged checks what ci/changed.sh takes for text, since a push of text
+// alone gets only the quick checks.
+func TestChanged(t *testing.T) {
+	script, err := filepath.Abs("ci/changed.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	run := func(name string, args ...string) string {
+		cmd := exec.Command(name, args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s %v: %v\n%s", name, args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git := func(args ...string) string {
+		return run("git", append([]string{"-c", "user.name=a", "-c", "user.email=a", "-c", "core.hooksPath=/dev/null"}, args...)...)
+	}
+	git("init", "-q")
+	git("commit", "-q", "--allow-empty", "-m", "base")
+	base := git("rev-parse", "HEAD")
+	for _, c := range []struct{ files, want string }{
+		{"", "all"},
+		{"README.md", "text"},
+		{"doc/go.md site/index.html site/style.css", "text"},
+		{"README.md main.go", "all"},
+		{"site/page.js", "all"},
+		{"site/snippets/main.go", "all"},
+		{"chroma/lexers/a.html", "all"},
+		{"README.md.go", "all"},
+	} {
+		git("checkout", "-q", "--detach", base)
+		for _, f := range strings.Fields(c.files) {
+			if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(f)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, f), []byte("a\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			git("add", "--", f)
+		}
+		git("commit", "-q", "--allow-empty", "-m", "change")
+		if got := run(script, base); got != c.want {
+			t.Errorf("a change of %q is %s, want %s", c.files, got, c.want)
+		}
+	}
+}
