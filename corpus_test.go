@@ -184,6 +184,7 @@ func TestWriteTexts(t *testing.T) {
 			}
 			return size >= least
 		})
+		checkCorpusSum(t, fmt.Sprintf("bytes=%d", least), p.file, texts)
 		if len(texts) == 0 {
 			continue
 		}

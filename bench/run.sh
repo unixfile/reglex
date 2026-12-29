@@ -48,29 +48,6 @@ Options:
 EOF
 }
 
-# busy: print the percent of all CPU time not spent idle over 5 s.
-busy() {
-	local a='' b=''
-	a=$(head -n 1 /proc/stat)
-	sleep 5
-	b=$(head -n 1 /proc/stat)
-	printf '%s\n%s\n' "$a" "$b" | awk '{
-		t = 0
-		for (i = 2; i <= 9; i++) t += $i
-		idle = $5 + $6
-		if (NR == 1) { t0 = t; i0 = idle } else printf "%.2f\n", 100 * (1 - (idle - i0) / (t - t0))
-	}'
-}
-
-# require_idle MAX: stop when more than MAX percent is busy.
-require_idle() {
-	local b=''
-	b=$(busy)
-	if awk -v b="$b" -v m="$1" 'BEGIN { exit !(b > m) }'; then
-		error 16 "the machine is $b% busy, more than $1%"
-	fi
-}
-
 # build TREE LOG: build TREE's test binary TREE/all.test with its lexers.
 build() {
 	write_lexers "$1" "$2"
