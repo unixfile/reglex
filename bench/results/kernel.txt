@@ -1,0 +1,122 @@
+kind: kernel
+command: bench/kernel.sh --module=~/work/reglex/kernel-06dc7e4/module --reglex=~/work/reglex/kernel-06dc7e4/src ../kernel/work kernel.txt
+commit: 06dc7e4a160ade85920f44557dcc7114c24e80c1
+scripts_committed: yes
+scripts_commit: 06dc7e4a160ade85920f44557dcc7114c24e80c1
+date: 2026-12-29T11:09:02Z
+go: go1.27.1
+cc: cc (Debian 14.2.0-19) 14.2.0
+kernel: Linux 6.12.117+deb13-amd64
+machine: x86_64
+chroma: v3.1.1
+regexp2: v2.10.1
+cpu_model: Intel(R) Core(TM) Ultra 5 125H
+module: a directory
+images_sha256: 218126dd57d3840a8ed4ebbe5be10a47eda0e20ac004ffa0e4ef79386f623f02
+source: https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.4.tar.xz
+source_sha256: 59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6
+warm reglex: 1.45 s, 97294 files, 1678 MB, 91068 coloured, 1658 MB, 7788 MB of HTML, 18 threads, 0 failed
+cold reglex: 2.04 s, 97294 files, 1678 MB, 91068 coloured, 1658 MB, 7788 MB of HTML, 18 threads, 0 failed
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-11x11-evk.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-11x11-evk-common.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-9x9-qsb.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm/boot/dts/nxp/imx/imx6sl-tolino-shine3.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma: 87.43 s, 97294 files, 1678 MB, 91061 coloured, 1658 MB, 8699 MB of HTML, 18 threads, 7 failed
+cold chroma took 5.6 s: linux-7.4/drivers/net/wireless/realtek/rtw89/rtw8852c_table.c
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-11x11-evk.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-11x11-evk-common.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-9x9-qsb.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm/boot/dts/nxp/imx/imx6sl-tolino-shine3.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma: 93.36 s, 97294 files, 1678 MB, 91061 coloured, 1658 MB, 8699 MB of HTML, 18 threads, 7 failed
+warm reglex: 1.42 s, 97294 files, 1678 MB, 91068 coloured, 1658 MB, 7788 MB of HTML, 18 threads, 0 failed
+cold reglex: 2.02 s, 97294 files, 1678 MB, 91068 coloured, 1658 MB, 7788 MB of HTML, 18 threads, 0 failed
+warm chroma took 5.3 s: linux-7.4/drivers/net/wireless/realtek/rtw89/rtw8852c_table.c
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-11x11-evk.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-11x11-evk-common.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-9x9-qsb.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm/boot/dts/nxp/imx/imx6sl-tolino-shine3.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma: 90.54 s, 97294 files, 1678 MB, 91061 coloured, 1658 MB, 8699 MB of HTML, 18 threads, 7 failed
+cold chroma took 5.5 s: linux-7.4/drivers/net/wireless/realtek/rtw89/rtw8852c_table.c
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-11x11-evk.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-11x11-evk-common.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-9x9-qsb.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm/boot/dts/nxp/imx/imx6sl-tolino-shine3.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma: 93.74 s, 97294 files, 1678 MB, 91061 coloured, 1658 MB, 8699 MB of HTML, 18 threads, 7 failed
+warm reglex: 1.49 s, 97294 files, 1678 MB, 91068 coloured, 1658 MB, 7788 MB of HTML, 18 threads, 0 failed
+cold reglex: 1.99 s, 97294 files, 1678 MB, 91068 coloured, 1658 MB, 7788 MB of HTML, 18 threads, 0 failed
+warm chroma took 5.2 s: linux-7.4/drivers/net/wireless/realtek/rtw89/rtw8852c_table.c
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-11x11-evk.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-11x11-evk-common.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-9x9-qsb.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm/boot/dts/nxp/imx/imx6sl-tolino-shine3.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma: 90.86 s, 97294 files, 1678 MB, 91061 coloured, 1658 MB, 8699 MB of HTML, 18 threads, 7 failed
+cold chroma took 5.5 s: linux-7.4/drivers/net/wireless/realtek/rtw89/rtw8852c_table.c
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-11x11-evk.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-11x11-evk-common.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-9x9-qsb.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm/boot/dts/nxp/imx/imx6sl-tolino-shine3.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma: 93.75 s, 97294 files, 1678 MB, 91061 coloured, 1658 MB, 8699 MB of HTML, 18 threads, 7 failed
+warm reglex: 1.45 s, 97294 files, 1678 MB, 91068 coloured, 1658 MB, 7788 MB of HTML, 18 threads, 0 failed
+cold reglex: 1.99 s, 97294 files, 1678 MB, 91068 coloured, 1658 MB, 7788 MB of HTML, 18 threads, 0 failed
+warm chroma took 5.3 s: linux-7.4/drivers/net/wireless/realtek/rtw89/rtw8852c_table.c
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-11x11-evk.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-11x11-evk-common.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-9x9-qsb.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm/boot/dts/nxp/imx/imx6sl-tolino-shine3.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma: 91.01 s, 97294 files, 1678 MB, 91061 coloured, 1658 MB, 8699 MB of HTML, 18 threads, 7 failed
+cold chroma took 5.6 s: linux-7.4/drivers/net/wireless/realtek/rtw89/rtw8852c_table.c
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-11x11-evk.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-11x11-evk-common.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-9x9-qsb.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm/boot/dts/nxp/imx/imx6sl-tolino-shine3.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma: 94.23 s, 97294 files, 1678 MB, 91061 coloured, 1658 MB, 8699 MB of HTML, 18 threads, 7 failed
+warm reglex: 1.47 s, 97294 files, 1678 MB, 91068 coloured, 1658 MB, 7788 MB of HTML, 18 threads, 0 failed
+cold reglex: 2.05 s, 97294 files, 1678 MB, 91068 coloured, 1658 MB, 7788 MB of HTML, 18 threads, 0 failed
+warm chroma took 5.3 s: linux-7.4/drivers/net/wireless/realtek/rtw89/rtw8852c_table.c
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-11x11-evk.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-11x11-evk-common.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-9x9-qsb.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma fails: linux-7.4/arch/arm/boot/dts/nxp/imx/imx6sl-tolino-shine3.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+warm chroma: 91.48 s, 97294 files, 1678 MB, 91061 coloured, 1658 MB, 8699 MB of HTML, 18 threads, 7 failed
+cold chroma took 5.7 s: linux-7.4/drivers/net/wireless/realtek/rtw89/rtw8852c_table.c
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-11x11-evk.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-11x11-evk-common.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx91-9x9-qsb.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som.dtsi: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx8mp-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm64/boot/dts/freescale/imx93-var-som-symphony.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma fails: linux-7.4/arch/arm/boot/dts/nxp/imx/imx6sl-tolino-shine3.dts: Devicetree: state node: matching "[a-zA-Z_][\\w-]*(?=(?:\\s*,\\s*[a-zA-Z_][\\w-]*|(?:\\s*(?:/[*][^*/]*?[*]/\\s*)*))*\\s*[=;])": match timeout after 2s
+cold chroma: 93.88 s, 97294 files, 1678 MB, 91061 coloured, 1658 MB, 8699 MB of HTML, 18 threads, 7 failed
+median_cold_chroma: 93.75 s, 93.36 to 94.23
+median_cold_reglex: 2.02 s, 1.99 to 2.05
+median_warm_chroma: 90.86 s, 87.43 to 91.48
+median_warm_reglex: 1.45 s, 1.42 to 1.49
+seconds: 959
+result: ok

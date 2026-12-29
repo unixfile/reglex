@@ -71,8 +71,8 @@ All 97,294 files of Linux 7.4 are read, and the 91,068 that have a lexer become 
 
 | | reglex-ludicrous | chroma v3.1.1 |
 |---|---|---|
-| Files already in memory | 1.46 s | 91.0 s |
-| Files read from the disk | 2.03 s | 93.7 s |
+| Files already in memory | 1.45 s | 90.9 s |
+| Files read from the disk | 2.02 s | 93.7 s |
 
 reglex-ludicrous writes its HTML with `rt/html` and chroma with its own formatter. chroma gave up on 7 files, where a rule ran for over two seconds.
 
@@ -82,7 +82,7 @@ reglex-ludicrous writes its HTML with `rt/html` and chroma with its own formatte
 
 The lexers are made from those of chroma v3.1.1. The module needs that version or a later v3.
 
-[reglex](https://github.com/unixfile/reglex) makes every file here from [ludicrous/](https://github.com/unixfile/reglex/tree/master/ludicrous), and changes go there. If you want lexers as Go code that you compile yourself, for any system, use what it writes.
+[reglex](https://github.com/unixfile/reglex) makes every file here from [ludicrous/](https://github.com/unixfile/reglex/tree/master/ludicrous), and changes go there. [reglex-go](https://github.com/unixfile/reglex-go) has the lexers as Go code, for any system.
 
 ## License
 
