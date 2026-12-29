@@ -1,8 +1,11 @@
-# Builds the files of a release in the image of ci/Dockerfile, when started by
-# hand, and keeps them with the run. It publishes nothing.
+# Builds the files of a release in the image of ci/Dockerfile and keeps them
+# with the run, when a version is tagged or when started by hand. It publishes
+# nothing: its SHA256SUMS shows that the published files come from the tag.
 name: Release
 
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       force:
@@ -16,7 +19,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 360
     steps:
       # release.sh takes the version from the tags and looks for the commit
       # among origin's branches.

@@ -34,7 +34,7 @@ podman build --target release --output release -f ci/Dockerfile .
 
 Two builds of one commit give the same `SHA256SUMS`. `--build-arg FORCE=1` passes `--force` on.
 
-`.github/workflows/release.yml` runs this build on GitHub when started by hand, and keeps the files with the run for a week. It makes no release. It has not run yet, neither there nor under `act`: on 2026-12-26 the socket of podman 4.3.1 on Debian 12 started none of the containers that `act` asked for.
+`.github/workflows/release.yml` runs this build on GitHub when a version is tagged, or when started by hand, and keeps the files with the run for a week. It makes no release. Its `SHA256SUMS` should be that of the published files, which are built in the same image. As of 2026-12-29 it has not run, neither there nor under `act`: on 2026-12-26 the socket of podman 4.3.1 on Debian 12 started none of the containers that `act` asked for.
 
 ## The archives
 
