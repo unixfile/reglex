@@ -132,6 +132,8 @@ main() {
 	platform=$(go env GOOS)-$(go env GOARCH)
 	tar -xzf "release/reglex-$have-$platform.tar.gz" -C "$tmp"
 	git show "$rev:doc/bench.md" >"$tmp/bench.md"
+	# v0.3.0 was tagged before its doc had the speed of each call.
+	grep -q '^## Each way to use it' "$tmp/bench.md" || git show HEAD:doc/bench.md >"$tmp/bench.md"
 	# A clone holds no untracked file.
 	source=$tmp/source
 	if [ "$dirty" = true ]; then

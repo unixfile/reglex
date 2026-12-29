@@ -416,7 +416,18 @@ func TestFigures(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := index(t)
-	for _, s := range []string{"they take a median <strong>" + p.GoTimes + " times fewer CPU cycles</strong>", "In Go it takes <strong>" + p.GoTimes + " times fewer CPU cycles</strong> than chroma, and in C <strong>" + p.CTimes + " times fewer</strong>, without the decoding of UTF-8", "By the clock they are " + p.GoFaster + " and " + p.CFaster + " times faster", "over " + p.Over + " common"} {
+	want := []string{
+		"they take a median <strong>" + p.GoTimes + " times fewer CPU cycles</strong>",
+		"In Go it takes <strong>" + p.GoTimes + " times fewer CPU cycles</strong>",
+		"and in C <strong>" + p.CTimes + " times fewer</strong>",
+		"By the clock they are " + p.GoFaster + " and " + p.CFaster + " times faster",
+		"it is " + p.SpansTimes + " times fewer",
+		"over the same " + p.Over + " languages",
+	}
+	for _, s := range p.Speed {
+		want = append(want, "<strong>"+s.MB+" MB/s</strong>", s.Times+" times faster")
+	}
+	for _, s := range want {
 		if !strings.Contains(text, s) {
 			t.Errorf("the page lacks %q", s)
 		}

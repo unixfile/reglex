@@ -10,7 +10,7 @@ Take the lexers you need ready-made from [the downloads](https://reglex.frans.sh
 
 The rules for each language come from chroma, which eg the site generator Hugo, the Git forge Gitea and GitHub's command `gh` use. chroma keeps most of its lexers as XML files, many of them converted from the Python highlighter [Pygments](https://pygments.org). The rules are built on regular expressions, which chroma runs through a regex engine whenever it lexes a text. reglex reads the same files once and turns each into code that runs without one.
 
-The generated lexers do far less work for the same tokens. Over 25 common languages the Go takes a median 29 times fewer CPU cycles than chroma v3.1.1 and the C 170, without UTF-8 decoding, as [doc/bench.md](doc/bench.md) shows. The price is size, since each pattern becomes code, so take only the languages you need; [doc/go.md](doc/go.md#size-and-build-time) has figures.
+The generated lexers do far less work for the same tokens. Over 25 common languages the Go takes a median 29[^29] times fewer CPU cycles than chroma v3.1.1 and the C 170. The price is size, since each pattern becomes code, so take only the languages you need; [doc/go.md](doc/go.md#size-and-build-time) has figures.
 
 The tokens are chroma's, except that empty ones are left out and some runs of one-character tokens of one type come as one. All 320 XML files translate, and no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. Haxe, HTTP and Raku are missing, since chroma writes those lexers in Go, not XML. [doc/departures.md](doc/departures.md) lists every difference from chroma.
 
@@ -49,7 +49,11 @@ tokens, err := json.Lexer.Tokenise(`{"tea": 2.5}`)
 
 `Lexer` is a `chroma.Lexer`, so chroma's styles and formatters take it.
 
+Speed: 161 MB/s, 45 times faster than chroma. Through `SpansAppend`, which gives positions in the text instead of strings, 408 MB/s, 119 times faster.
+
 For every language at once on a Linux server with an amd64 processor, take [reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) instead. It has the lexers as ready machine code, so a program with all of them builds in seconds. It has the functions of chroma's package `lexers`, so a program that uses chroma changes one import, to `github.com/unixfile/reglex-ludicrous`. The program becomes 152 MB.
+
+Speed: 141 MB/s through chroma's own call, `Tokenise`, 45 times faster than chroma. Through `SpansAppend` 395 MB/s, 133 times faster.
 
 The command writes the same packages into a module of yours, eg for rules of your own:
 
@@ -70,6 +74,8 @@ reglex c out json
 cc -O2 -Iout main.c out/*.c
 ```
 
+Speed: 386 MB/s, 125 times faster than chroma, without the decoding of UTF-8.
+
 The directory needs only a C99 compiler. [doc/c.md](doc/c.md) has a `main.c` and the build for WebAssembly.
 
 ## A lexer in JavaScript
@@ -87,6 +93,8 @@ import { NAMES } from "reglex";
 for (const [type, value] of json.tokens('{"a": 1}'))
 	console.log(NAMES[type], value);
 ```
+
+Speed: 91 MB/s in Node, 29 times faster than chroma in Go.
 
 [npm/README.md](npm/README.md) has its use. The command writes the same modules without npm. This prints the type and the text of each token, with Node:
 
@@ -117,6 +125,8 @@ reglex python out json python
 uv run --with ./out python -c 'import reglex; print(reglex.html("x = 1\n", "python"))'
 ```
 
+Speed: 84 MB/s from text to HTML, 31 times faster than chroma in Go.
+
 In a project of your own, `uv add ./out` adds it.
 
 `reglex.css("github")` gives the style sheet of a theme. [doc/packages.md](doc/packages.md) has the other calls.
@@ -130,6 +140,8 @@ reglex ruby out json ruby
 (cd out && gem build reglex.gemspec && gem install ./reglex-*.gem)
 ruby -e 'require "reglex"; puts Reglex.html("x = 1\n", "ruby")'
 ```
+
+Speed: 82 MB/s from text to HTML, 31 times faster than chroma in Go.
 
 ## A theme
 
@@ -227,3 +239,5 @@ Until then, nothing here has been tested on macOS or iOS. The downloads have no 
 ## License
 
 reglex is under the MIT license, see [LICENSE](LICENSE). Pygments is under BSD, chroma and regexp2 under MIT. Pass on `LICENSE.reglex`, which reglex writes beside its code.
+
+[^29]: Through chroma's own call, `Tokenise`. Through `SpansAppend`, which gives positions in the text instead of strings, it is 183 times fewer. All figures here are medians over the same 25 languages, about 1 MB of real files each, on one laptop, and each speed is by the clock on one text at a time. The C's leave out the decoding of UTF-8. [doc/bench.md](doc/bench.md) has each language and how to repeat it.

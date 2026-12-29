@@ -46,7 +46,7 @@ The Go column is the tokens of `Tokenise`, collected. The next is `Spans`, which
 | XML | 1,012 | 398 | 21.7 | 10.0 | 4.52 | 4.89 | 18 | 81 | 772 | 56.4 | 35.0 |
 | YAML | 1,008 | 786 | 35.9 | 17.8 | 11.0 | 9.30 | 22 | 84 | 1,294 | 159 | 115 |
 
-The generated Go takes a median 29.4 times fewer cycles than chroma, from 18 times for XML to 173 for markdown. The C takes 170 times fewer, from 81 for XML to 331 for Ruby. `Spans` takes 60.3 times fewer than chroma, and a median 0.45 of the cycles of the tokens. `SpansAppend` takes 0.42 of the cycles of `Spans`. The median spread of the four rounds was 1.7% for chroma, 2.5% for Go and 1.8% for the C.
+The generated Go takes a median 29.4 times fewer cycles than chroma, from 18 times for XML to 173 for markdown. The C takes 170 times fewer, from 81 for XML to 331 for Ruby. `Spans` takes 60.3 times fewer than chroma, and a median 0.45 of the cycles of the tokens. `SpansAppend` takes 183 times fewer than chroma, and a median 0.42 of the cycles of `Spans`. The median spread of the four rounds was 1.7% for chroma, 2.5% for Go and 1.8% for the C.
 
 Docker and TOML have less than 1 MB in the corpus, so they are timed on all there is.
 
@@ -117,6 +117,32 @@ chroma and the generated Go go from a source to a list of tokens, which the coll
 With the collector off the generated Go takes a median 53.4 times fewer cycles than chroma and the C 123 times fewer. The collector weighs on chroma and more on the generated Go: 60.7 cycles per byte against 22.3 without it, at the median. `Spans` takes 26.8 with it and 15.4 without.
 
 The wall time does not fall with the collector off: the generated Go takes 7.16 ns/B against 6.20. The median spread of these cycles' four rounds was 1.0% to 2.4%.
+
+## Each way to use it
+
+The speed of one call, as the medians of the 25 languages by wall time. chroma gives tokens at 2.6 MB/s, and 2.4 in the second run below:
+
+| Call | Gives | MB/s | Times faster than chroma | From | To |
+|---|---|---|---|---|---|
+| reglex-go, `Tokenise` | tokens | 161 | 45 | 22 for XML | 189 for markdown |
+| reglex-go, `SpansAppend` | spans | 408 | 119 | 52 for XML | 286 for Ruby |
+| C | spans | 386 | 125 | 50 for XML | 284 for Ruby |
+| reglex-ludicrous, `Tokenise` | tokens | 141 | 45 | 20 for XML | 168 for markdown |
+| reglex-ludicrous, `SpansAppend` | spans | 395 | 133 | 61 for XML | 310 for Ruby |
+| reglex-ludicrous, `SpansAppend` and `rt/html` | HTML | 209 | 75 | 32 for XML | 188 for markdown |
+| JavaScript, `spans` | spans | 91 | 29 | 10 for XML | 86 for markdown |
+| Python, `html` | HTML | 84 | 31 | 12 for XML | 91 for markdown |
+| Ruby, `html` | HTML | 82 | 31 | 12 for XML | 95 for markdown |
+
+A span is a type with a start and an end in the text. HTML is set against chroma's own HTML with classes, which it writes at 2.1 MB/s, and the rest against chroma's tokens. The C is timed without the decoding of UTF-8.
+
+The generated Go and the C are of the run above. [bench/calls.sh](../bench/calls.sh) timed the others and chroma beside them on the same files and the same CPU, on 2026-12-29, with Node 20.19, Python 3.13 and Ruby 3.3. So compare two rows of different runs only roughly. [bench/results/calls.txt](../bench/results/calls.txt) is its record, with the time of all threads too. This repeats it, in nine minutes there:
+
+```sh
+bench/calls.sh CORPUS OUT
+```
+
+Two runs on the same CPU model give the same result when these medians moved by at most 10%.
 
 ## Running it
 

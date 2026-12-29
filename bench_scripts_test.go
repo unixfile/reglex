@@ -3,9 +3,13 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -253,6 +257,63 @@ func TestDocTables(t *testing.T) {
 		}
 		if n < 5 {
 			t.Errorf("%s: only %d lines of tables", record, n)
+		}
+	}
+}
+
+// TestDocSpeeds checks the table of each way to use reglex, in doc/bench.md,
+// against the records, and that the README gives the same figures.
+func TestDocSpeeds(t *testing.T) {
+	read := func(name string) string {
+		b, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	doc, readme, calls := read("doc/bench.md"), read("README.md"), read("bench/results/calls.txt")
+	bench, _ := tablePy(t, read("bench/results/bench.txt"))
+	round := func(s string) string {
+		x, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strconv.Itoa(int(math.Round(x)))
+	}
+	for _, w := range []struct{ row, side, name string }{
+		{"reglex-go, `Tokenise` | tokens", "", "Go"},
+		{"reglex-go, `SpansAppend` | spans", "", "Go, spans in a used list"},
+		{"C | spans", "", "C"},
+		{"reglex-ludicrous, `Tokenise` | tokens", "ludicrous", ""},
+		{"reglex-ludicrous, `SpansAppend` | spans", "ludicrous-spans", ""},
+		{"reglex-ludicrous, `SpansAppend` and `rt/html` | HTML", "ludicrous-html", ""},
+		{"JavaScript, `spans` | spans", "js", ""},
+		{"Python, `html` | HTML", "python-html", ""},
+		{"Ruby, `html` | HTML", "ruby-html", ""},
+	} {
+		var mb, times string
+		if w.side != "" {
+			m := regexp.MustCompile(`(?m)^median_` + w.side + `: (\S+) MB/s, (\S+) times`).FindStringSubmatch(calls)
+			if m == nil {
+				t.Fatalf("calls.txt has no median of %s", w.side)
+			}
+			mb, times = round(m[1]), round(m[2])
+		} else {
+			m := regexp.MustCompile(`(?m)^` + w.name + `: a median (\S+) times faster than chroma, .*; (\S+) ns/B at the median`).FindStringSubmatch(bench)
+			if m == nil {
+				t.Fatalf("table.py gives no median of %s", w.name)
+			}
+			ns, err := strconv.ParseFloat(m[2], 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mb, times = round(fmt.Sprint(1000/ns)), round(m[1])
+		}
+		if row := "| " + w.row + " | " + mb + " | " + times + " | "; !strings.Contains(doc, row) {
+			t.Errorf("doc/bench.md lacks %s", row)
+		}
+		if w.side != "ludicrous-html" && (!strings.Contains(readme, mb+" MB/s") || !strings.Contains(readme, times+" times faster")) {
+			t.Errorf("README.md lacks %s MB/s or %s times faster, of %s", mb, times, w.row)
 		}
 	}
 }
