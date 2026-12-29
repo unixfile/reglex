@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.0
 
 The lexers are those of chroma v3.1.1.
 
