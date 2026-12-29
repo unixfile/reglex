@@ -21,11 +21,14 @@ import backend
 HERE = pathlib.Path(__file__).resolve().parent
 # lld keeps one copy of the tables that lexers have in common.
 FOLD = ["-fuse-ld=lld", "-Wl,--icf=all", "-Wl,--ignore-data-address-equality"]
+# By default ld takes the time and an address made from the path of the output.
+# The address is ld's own for a DLL without that.
+SAME = ["-Wl,--no-insert-timestamp", "-Wl,--disable-auto-image-base", "-Wl,--image-base=0x180000000"]
 # The compiler, its flags, those of the linker, the library and the wheel's tag.
 PLATFORMS = {
     "linux-amd64": ("gcc", ["-fPIC"], FOLD, "libreglex.so", "manylinux_2_17_x86_64.manylinux2014_x86_64"),
     "linux-arm64": ("aarch64-linux-gnu-gcc", ["-fPIC"], FOLD, "libreglex.so", "manylinux_2_17_aarch64.manylinux2014_aarch64"),
-    "windows-amd64": ("x86_64-w64-mingw32-gcc", [], ["-static-libgcc"], "reglex.dll", "win_amd64"),
+    "windows-amd64": ("x86_64-w64-mingw32-gcc", [], ["-static-libgcc", *SAME], "reglex.dll", "win_amd64"),
 }
 
 

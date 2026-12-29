@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Two builds of the Python package for Windows give the same file
+
 ## v0.3.0
 
 The lexers are those of chroma v3.1.1.

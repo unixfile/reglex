@@ -64,6 +64,24 @@ func TestPackages(t *testing.T) {
 		t.Parallel()
 		testLibraries(t, dir, reglex, run, one, test)
 	})
+	t.Run("Windows", func(t *testing.T) {
+		t.Parallel()
+		if _, err := exec.LookPath("x86_64-w64-mingw32-gcc"); err != nil {
+			t.Skip("no x86_64-w64-mingw32-gcc")
+		}
+		var wheels [2]string
+		for i, out := range []string{"windows-1", "windows-2"} {
+			run(t, "", "python3", "python/wheel.py", "windows-amd64", reglex, filepath.Join(dir, out), "json")
+			b, err := os.ReadFile(one(t, out+"/*.whl"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			wheels[i] = string(b)
+		}
+		if wheels[0] != wheels[1] {
+			t.Error("two builds of the same source give different wheels")
+		}
+	})
 }
 
 // testSources installs what reglex python and reglex ruby write, as a user
