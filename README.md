@@ -74,7 +74,13 @@ The directory needs only a C99 compiler. [doc/c.md](doc/c.md) has a `main.c` and
 
 ## A lexer in JavaScript
 
-This prints the type and the text of each token, with Node:
+npm has every language as one package, and a program takes those it imports:
+
+```sh
+npm install reglex
+```
+
+[npm/README.md](npm/README.md) has its use. The command writes the same modules without npm. This prints the type and the text of each token, with Node:
 
 ```sh
 reglex js out json
@@ -176,6 +182,7 @@ To use the lexers:
 - [doc/go.md](doc/go.md): the generated Go, a program with it, and how large it is
 - [doc/c.md](doc/c.md): the generated C, its bounds, compiler flags, WebAssembly and fuzzing
 - [doc/js.md](doc/js.md): the generated JavaScript, in a page, and the runtime
+- [npm/README.md](npm/README.md): the npm package
 - [doc/packages.md](doc/packages.md): the Python package and the Ruby gem, how to install them and what they hold
 - [doc/themes.md](doc/themes.md): chroma's themes as CSS
 - [doc/instructions.md](doc/instructions.md): the instructions and their instruction sets, for a runtime in another language

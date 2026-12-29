@@ -2,7 +2,7 @@
 
 A chroma lexer is a set of states, each a list of rules. At each position the lexer tries the rules of the state it is in, in order, and the first regex that matches gives the tokens and may change the state. reglex keeps that behaviour and replaces the regex engine.
 
-It works in three steps. Each regex becomes a list of simple instructions, each state gets an automaton that finds the right rule in one pass, and both are written as Go or C.
+It works in three steps. Each regex becomes a list of simple instructions, each state gets an automaton that finds the right rule in one pass, and both are written as Go or C, or as numbers for the JavaScript runtime.
 
 ## Instructions
 
@@ -39,11 +39,11 @@ The automaton may allow more than a rule does, never less. Where it cannot decid
 
 It also notes where the groups of most rules lie, and a rule that gives several tokens then needs no matcher. After a match that leaves the state as it was, it goes straight on to the next one.
 
-An automaton is written as code, with a label for each of its states that reads on. In C that holds up to 1,250 states, or `--code-states`, since C compilers take long over more; a larger one is written as rows of cells, which a loop follows, and with `--code-states=0` all are tables. No automaton has more than 6,000 states: a lexer's state that would need more tries its rules in order.
+An automaton is written as code, with a label for each of its states that reads on. In C that holds up to 1,250 states, or `--code-states`, since C compilers take long over more; a larger one is written as rows of cells, which a loop follows, and with `--code-states=0` all are tables. In JavaScript every automaton is a table. No automaton has more than 6,000 states: a lexer's state that would need more tries its rules in order.
 
 ## The loop
 
-The loop of states is shared by all lexers: package `rt` in Go and `crt/` in C. It keeps the stack of states, asks the automaton, adds the tokens and hands text to other lexers, eg the CSS in an HTML page.
+The loop of states is shared by all lexers: package `rt` in Go, `crt/` in C and `js/` in JavaScript. It keeps the stack of states, asks the automaton, adds the tokens and hands text to other lexers, eg the CSS in an HTML page.
 
 Tokens are kept as spans, a type and two positions. The strings of chroma's tokens are made last, and only for a caller that wants them.
 

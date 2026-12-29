@@ -13,6 +13,8 @@ It writes each lexer as `OUT/NAME.js`, where `NAME` is made a plain name, eg `c_
 
 The lexers that one calls by a fixed name are written with it, as for [the C](c.md).
 
+The [npm package](../npm/README.md) `reglex` holds the same modules, with types for TypeScript.
+
 The files are ES modules and import each other by relative paths, so they need no build step. They hold no code made from the rules: a lexer is a string of numbers that the runtime reads at its first use. So they run where a page's security policy forbids `eval`.
 
 ## A page with code blocks

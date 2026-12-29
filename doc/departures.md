@@ -27,7 +27,7 @@ The two lexers of Plan 9 rc differ. On chroma's sample of 1,179 characters they 
 
 reglex leaves out empty tokens, and gives a run of one-character tokens of one type as one token. The text and the type of each character are chroma's.
 
-chroma's `lexers.Get` finds a lexer by name or alias and then tries the name as a file name. The C and the JavaScript keep the two apart: `rx_find_lexer` and `find` take a name or an alias, `rx_match_filename` and `matchFilename` a file name. Neither guesses a language from the text, as `lexers.Analyse` does. A file name of a missing language gives no lexer, or that of another language with the same pattern.
+chroma's `lexers.Get` finds a lexer by name or alias and then tries the name as a file name. The C and the JavaScript keep the two apart: `rx_find_lexer` and `find` take a name or an alias, `rx_match_filename` and `matchFilename` a file name. None of the lexers guesses a language from the text, as `lexers.Analyse` does: `AnalyseText` of a generated Go lexer gives 0, unless `SetAnalyser` gave it a function. A file name of a missing language gives no lexer, or that of another language with the same pattern.
 
 A lexer of chroma's without a registry panics when it calls another. A generated Go lexer without one looks among the lexers the program imports. If the one called is not there, its text comes out plain: as `Text`, or as `LiteralString` for a raw string of Go. With a registry set, a call that finds nothing panics as in chroma.
 
@@ -36,6 +36,11 @@ A lexer of chroma's without a registry panics when it calls another. A generated
 chroma gives a match 2 s and then panics. reglex counts steps instead, so that a text gives the same tokens on every machine: 5,000,000 for a match, and 64 more for each byte of the text, or for each character in C and JavaScript. A match that runs out of steps fails, and the lexer goes on with the next rule, without an error.
 
 So reglex can differ from chroma on a match that takes that many steps and that chroma finishes in 2 s. A long literal is not such a match: of the raw strings and heredocs tried in seven languages, those of C++ take the most, some seven steps a byte. `TestLongLiterals` compares two of 4 MB with chroma.
+
+Two more bounds have no like in chroma:
+
+- A text holds less than 1 GiB in Go, and at most 2^30 characters in C. A larger one gives an error
+- In C and JavaScript, calls to a lexer go at most 1,024 deep inside each other, and a text that needs more gives an error. [c.md](c.md#bounds) says why
 
 ## Rules
 

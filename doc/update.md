@@ -14,7 +14,7 @@ It stops at the first failure and commits nothing. It works in this order:
 3. Write the instructions again. A file that does not translate stops the script.
 4. Report the XML files added and removed, and the lexers whose instructions changed.
 5. Check that each rewrite of `departures.go` still finds its rule and matches what chroma's matches.
-6. Run the four checks of [checks.md](checks.md) on the instructions, the generated Go and the C.
+6. Run the tests of [checks.md](checks.md) on the instructions, the generated Go and the C. The JavaScript is left to `bench/check.sh`, below.
 
 The report is `update/report.txt`, beside the two dumps, their diff and the log of each check. `.gitignore` keeps `update/` out of git. The script refuses to start while `update/` exists, so that no report is lost.
 

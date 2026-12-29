@@ -153,7 +153,7 @@ Three things make the code shorter or faster without changing what it matches:
 - A `split` becomes an `if` on the next character. For each branch reglex works out which characters the branch can take first. A branch that cannot take the next character is not tried, since it would fail at that character. A rule whose first character cannot be the next one is skipped before it starts.
 - Each character class is a set of exact ranges. reglex finds them by asking regexp2 about every character, since regexp2 mixes ranges with Unicode categories.
 
-Each state also gets an automaton, described in [design.md](design.md), written as tables of numbers. An automaton of at most 6,000 states is also written as one Go function, with a label for each state that reads on and a `switch` on the class of the next character that goes to the next state's label; the loop runs that function in place of the tables. All 2,084 automata are written so; at 2,500 states, 2,042 were.
+Each state also gets an automaton, described in [design.md](design.md), written as tables of numbers. An automaton of at most 6,000 states is also written as one Go function, with a label for each state that reads on and a `switch` on the class of the next character that goes to the next state's label; the loop runs that function in place of the tables. All 2,085 automata are written so.
 
 A rule of more than 2,000 instructions is too large to write as it is. Go's compiler took 63 s and 13 GB for Racket's largest rule, 34,514 instructions written as code. 55 rules are past the bound, nearly all long lists of words, eg keywords and built-in names.
 
@@ -161,27 +161,23 @@ The word lists of such a rule become tries. A list may be followed by a loop or 
 
 ## Size and build time
 
-The speed is paid for in size, since each pattern becomes code. chroma keeps its rules as XML and runs them all through one regex engine, so a language adds little to a program. Here TOML adds 238 kB to a program that has JSON, and Python is some 3.5 MB larger than JSON. So take only the languages you need.
+The speed is paid for in size, since each pattern becomes code. chroma keeps its rules as XML and runs them all through one regex engine, so a language adds little to a program. Here TOML adds 242 kB to a program that has JSON, and Python is some 3.5 MB larger than JSON. So take only the languages you need.
 
 The first build is slow, once. Go has to compile the code of each language, which takes from under a second for JSON to 24 s for CSS on a laptop, and minutes for all 320. It keeps the result, so later builds take seconds until the lexers, `rt` or the version of Go change. A CI job that starts with an empty cache pays each time, unless it keeps the directory that `go env GOCACHE` names. [speed.md](speed.md#the-build-time-of-the-generated-go-2026-12-28) has the figures.
 
-These are programs that print the tokens of an argument, built on 2026-12-27 with Go 1.27.1 for Linux on amd64, with `CGO_ENABLED=0 go build -trimpath -ldflags='-s -w'`:
+These are programs that print the tokens of an argument, built on 2026-12-29 with Go 1.27.1 for Linux on amd64, with `CGO_ENABLED=0 go build -trimpath -ldflags='-s -w'`:
 
 | Program | Bytes |
 |---|---|
 | prints one letter, without a lexer | 1,216,672 |
 | reglex, JSON | 3,268,768 |
 | reglex, C | 4,567,200 |
-| reglex, Python | 6,725,792 |
+| reglex, Python | 6,742,176 |
 | chroma v3.1.1, all its languages | 6,275,232 |
 
 The first language brings the runtime and a part of chroma with it. To check a figure, write the lexer with `reglex go lexers NAME`, import it in place of JSON's in the program at the top of this page, and loop over `tokens` with `fmt.Println` in place of the formatter.
 
-All 320 lexers are 12,942,091 lines of Go, 374 MB, on 2026-12-22. The test binary that holds them is 405 MB. A program holds little of that in memory, since the kernel reads in only the pages it touches; [speed.md](speed.md) has the figures. JSON alone is 5,533 lines.
-
-Writing them takes most of its time in building the automata. On a Core Ultra 5 125H reglex wrote all 320 in 38 s, before the automata followed whole matches.
-
-The code compresses well, since the code for each state repeats a few shapes. On 2026-12-20, at 280 MB, a tar of the source took 32 MB with `gzip -9` and 8.9 MB with `zstd -19`.
+All 320 lexers are 13.8 million lines of Go, 307 MB, on 2026-12-29. JSON alone is 6,106 lines. A program holds little of its lexers in memory, since the kernel reads in only the pages it touches; [speed.md](speed.md) has the figures.
 
 ## Large texts in chunks
 

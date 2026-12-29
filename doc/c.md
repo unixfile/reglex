@@ -189,7 +189,7 @@ go test -tags c -count=1 -v -timeout 3600s .
 
 The first writes the same tree as `reglex c` to `clexers/`, which `.gitignore` keeps out of git, and builds it into `clexers/libreglex.a` with `CC`, by default `cc`, and with the flags in `REGLEX_CFLAGS` besides its own. The second runs the checks on the C lexers through package `native`, the cgo glue, with chroma's lexers written in Go as the host's. [checks.md](checks.md) has the result.
 
-The 320 lexers are 9,361,351 lines of C and 146 MB of code and tables, on 2026-12-23 at the default cap. gcc 14 took 5 min 55 s to build them with `-O2` on the 18 threads of a Core Ultra 5 125H, with the writing of the C included.
+The 320 lexers and the runtime are 9.2 million lines of C on 2026-12-29, at the default cap. On 2026-12-23 they were 146 MB of code and tables, and gcc 14 took 5 min 55 s to build them with `-O2` on the 18 threads of a Core Ultra 5 125H, with the writing of the C included.
 
 ## Fuzzing
 
