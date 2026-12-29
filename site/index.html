@@ -74,10 +74,10 @@
 <section id="start">
 	<h2>Get started</h2>
 	<h3>Go</h3>
-	<p>The command writes a package for each language, and holds all the rules. It needs Go 1.26 or later. With this program in a new directory:</p>
+	<p>The module <a href="https://github.com/unixfile/reglex-go">reglex-go</a> has a package for each language. It needs Go 1.26 or later. With this program in a new directory:</p>
 	<pre class="plate code" data-lang="go" data-name="main.go">{{.Snippets.main_go}}</pre>
 	<pre class="plate code shell" data-lang="bash">{{.Snippets.go_sh}}</pre>
-	<p><a href="{{.URL}}/blob/master/doc/go.md">More on the Go</a>. Each lexer is a <code>chroma.Lexer</code> too, so it fits where chroma does.</p>
+	<p><a href="{{.URL}}/blob/master/doc/go.md">More on the Go</a>. Each lexer is a <code>chroma.Lexer</code> too, so it fits where chroma does. For rules of your own, <a href="downloads.html">the command</a> writes the same Go.</p>
 
 	<h3>JavaScript</h3>
 	<p>Get <a href="dl/json-{{.Version}}-js.tar.gz" download>json-{{.Version}}-js.tar.gz</a>, or <a href="downloads.html#languages">another language</a>. The files are plain modules, for a browser or for Node, with no build step. With npm, <code>npm install reglex</code> brings every language, and <code>import json from "reglex/json"</code> takes one.</p>

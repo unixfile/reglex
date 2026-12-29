@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"example.com/tea/lexers/json"
+	"github.com/unixfile/reglex-go/json"
 )
 
 func main() {

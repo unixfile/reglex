@@ -201,13 +201,16 @@ func TestExamplesRun(t *testing.T) {
 				}
 			}
 			if name == "main.go" {
-				// The command and package rt are those of this tree, which
-				// no server has.
-				install, rest, _ := strings.Cut(commands, "\n")
-				if install != "go install github.com/unixfile/reglex@latest" {
-					t.Errorf("the first command is %q", install)
+				// The lexer and package rt are those of this tree, which no
+				// server has.
+				module := filepath.Join(t.TempDir(), "reglex-go")
+				if out, err := exec.Command(theCommand, "go", module, "json").CombinedOutput(); err != nil {
+					t.Fatalf("%v: %s", err, out)
 				}
-				commands = strings.Replace(rest, "go mod tidy", "go mod edit -replace=github.com/unixfile/reglex="+repo+"\ngo mod tidy", 1)
+				if err := os.WriteFile(filepath.Join(module, "go.mod"), []byte("module github.com/unixfile/reglex-go\n\ngo 1.26\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				commands = strings.Replace(commands, "go mod tidy", "go mod edit -replace=github.com/unixfile/reglex="+repo+" -replace=github.com/unixfile/reglex-go="+module+"\ngo mod tidy", 1)
 			}
 			cmd := exec.Command("sh", "-e", "-c", commands)
 			cmd.Dir = dir

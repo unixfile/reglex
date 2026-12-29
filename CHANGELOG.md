@@ -15,8 +15,8 @@ The lexers are those of chroma v3.1.1.
 - The JavaScript lexers take 7% fewer CPU cycles
 - `rt/tty` in Go writes a text in colour for the terminal, the same as chroma's four terminal formatters give
 - `html.New` in Go writes the HTML of any chroma formatter that writes all lines alike, eg with the colours in the elements
-- The Go module with every lexer, `golexers/`, has a README and package comments of its own, which say plainly that the first build is slow
-- `ludicrous/` has the source of the Go module `reglex-ludicrous`: every lexer as ready machine code for Linux on amd64, with nothing to compile
+- The Go module [reglex-go](https://github.com/unixfile/reglex-go) has every lexer as Go code, eg `github.com/unixfile/reglex-go/json`. Its first build is slow, once
+- The Go module [reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) has every lexer as ready machine code for Linux on amd64, with nothing to compile
 - `bench/kernel.sh` writes the Linux kernel as coloured HTML with chroma and with that module, times both and compares them
 - The Go lexers build in less time: all 320 take 19% less of the CPU, and CSS alone 39% less time
 - Each C file holds a table once that several of its automata have in common

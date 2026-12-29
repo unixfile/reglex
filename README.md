@@ -4,7 +4,7 @@ reglex is a syntax highlighting library for JavaScript, C, Go, Python and Ruby. 
 
 The lexers are those of [chroma](https://github.com/alecthomas/chroma), a highlighter for Go programs, taken beyond Go. They give the same tokens and work with the same themes. The JavaScript runs in a browser too, and eg Rust and Zig can call the C. In Go they are many times faster than chroma.
 
-Take the lexers you need ready-made from [the downloads](https://reglex.frans.sh/downloads.html), as JavaScript or C, or write them with the command `reglex`, which also makes the Go, the Python package and the Ruby gem.
+Take the lexers you need ready-made from [the downloads](https://reglex.frans.sh/downloads.html), as JavaScript or C, or [as a Go module](https://github.com/unixfile/reglex-go). The command `reglex` writes them too, and makes the Python package and the Ruby gem.
 
 [reglex.frans.sh](https://reglex.frans.sh/) has a demo of each language and theme.
 
@@ -41,23 +41,29 @@ Until then, nothing here has been tested on macOS or iOS. The downloads have no 
 
 ## A lexer in Go
 
-In a module of your own, this writes the package `lexers/json`:
+The module [reglex-go](https://github.com/unixfile/reglex-go) has a package for each language:
 
 ```sh
-reglex go lexers json
+go get github.com/unixfile/reglex-go@latest
 ```
 
-Import it and call its `Lexer`:
-
 ```go
-import "example.com/tea/lexers/json" // in a module example.com/tea
+import "github.com/unixfile/reglex-go/json"
 
 tokens, err := json.Lexer.Tokenise(`{"tea": 2.5}`)
 ```
 
 `Lexer` is a `chroma.Lexer`, so chroma's styles and formatters take it.
 
-Some lexers call others, eg HTML those of CSS and JavaScript, and Go that of Go Template. reglex writes those too. Import their packages as well, or their part of the text comes out plain.
+The command writes the same packages into a module of yours, eg for rules of your own:
+
+```sh
+reglex go lexers json
+```
+
+Some lexers call others, eg HTML those of CSS and JavaScript, and Go that of Go Template. The packages of reglex-go bring those along. For packages that the command wrote, import them as well, or their part of the text comes out plain.
+
+[reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) has the lexers as ready machine code, for Linux on amd64. They are the fastest, and nothing has to be compiled.
 
 [doc/go.md](doc/go.md) has a program, more on lexers that call others, a faster call that gives positions instead of strings, and one that writes highlighted HTML.
 
