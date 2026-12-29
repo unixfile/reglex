@@ -72,7 +72,7 @@ All 97,294 files of Linux 7.4 are read, and the 91,068 that have a lexer become 
 | | reglex-ludicrous | chroma v3.1.1 |
 |---|---|---|
 | Files already in memory | 1.45 s | 90.9 s |
-| Files read from the disk | 2.02 s | 93.7 s |
+| Files read from the disk | 2.02 s | 93.8 s |
 
 reglex-ludicrous writes its HTML with `rt/html` and chroma with its own formatter. chroma gave up on 7 files, where a rule ran for over two seconds.
 
