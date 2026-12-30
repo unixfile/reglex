@@ -200,6 +200,7 @@ Options:
 
 To use the lexers:
 
+- [examples](examples): small programs in C, Go, Python, Ruby, Rust and a web page, each run with `make`
 - [doc/go.md](doc/go.md): the generated Go, a program with it, and how large it is
 - [doc/c.md](doc/c.md): the generated C, its bounds, compiler flags, WebAssembly and fuzzing
 - [doc/js.md](doc/js.md): the generated JavaScript, in a page, and the runtime

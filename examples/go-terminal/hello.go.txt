@@ -1,0 +1,8 @@
+package main
+
+import "fmt"
+
+func main() {
+	// é is one character.
+	fmt.Println("tea", 4.5, `é`)
+}

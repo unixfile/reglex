@@ -9,3 +9,4 @@
 /demo/out/
 /site/fonts/
 __pycache__/
+/examples/*/out/
