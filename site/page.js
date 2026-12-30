@@ -113,6 +113,7 @@ let file = $("lang").value; // the language shown
 let example = area.defaultValue; // its example, as the visitor finds it
 let now = { text: "", spans: new Int32Array(0) }; // what the plate shows
 
+const hint = $("token").textContent;
 let turn = 0;
 async function paint() {
 	const mine = ++turn, text = area.value;
@@ -132,6 +133,8 @@ async function paint() {
 		$("said").value = `${titles.get(file)}: ${e.message}`;
 	}
 	tell(null);
+	// While a visitor types, the cursor names the next token.
+	if (!text || document.activeElement !== area) $("token").textContent = hint;
 }
 
 // mark names the language in the menu, and gives its archives under the demo.

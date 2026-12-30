@@ -167,10 +167,13 @@ type language struct {
 	JS, C   int // the bytes of its archives
 }
 
-// Find is what the page's search looks through.
+// Find is the names that the page's search looks through.
 func (l language) Find() string {
-	return strings.ToLower(strings.Join(append(append([]string{l.Name, l.XML}, l.Aliases...), l.Globs...), " "))
+	return strings.ToLower(strings.Join(append([]string{l.Name, l.XML}, l.Aliases...), " "))
 }
+
+// Files is the patterns of file names that it looks through and matches.
+func (l language) Files() string { return strings.ToLower(strings.Join(l.Globs, " ")) }
 
 // Names are the names that a call to it may use, for the page's resolver.
 func (l language) Names() string {

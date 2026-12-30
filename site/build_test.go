@@ -171,13 +171,15 @@ func TestNoOtherHost(t *testing.T) {
 // Each example under "Get started" runs as the page shows it.
 func TestExamplesRun(t *testing.T) {
 	blocks := regexp.MustCompile(`(?s)<pre class="plate (?:code|shell)"(?: data-lang="(\w+)" data-name="([^"]+)")?>(.*?)</pre>`).FindAllStringSubmatch(index(t), -1)
-	if len(blocks) != 6 {
-		t.Fatalf("%d blocks of code, not three programs, each with its commands", len(blocks))
+	if len(blocks) != 10 {
+		t.Fatalf("%d blocks of code, not five programs, each with its commands", len(blocks))
 	}
 	want := map[string]string{
 		"main.mjs": "Punctuation {\nNameTag \"tea\"\nPunctuation :\nText  \nLiteralNumberFloat 2.5\n",
 		"main.c":   "5000 0 to 1\n2014 1 to 6\n",
 		"main.go":  "Punctuation {\nNameTag \"tea\"\n",
+		"main.py":  `<pre class="chroma">`,
+		"main.rb":  `<pre class="chroma">`,
 	}
 	repo, err := os.Getwd()
 	if err != nil {
@@ -191,7 +193,7 @@ func TestExamplesRun(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, name), []byte(program), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			tool := map[string]string{"main.mjs": "node", "main.c": "cc", "main.go": "go"}[name]
+			tool := map[string]string{"main.mjs": "node", "main.c": "cc", "main.go": "go", "main.py": "uv", "main.rb": "gem"}[name]
 			if _, err := exec.LookPath(tool); err != nil {
 				t.Skip(err)
 			}
@@ -212,9 +214,13 @@ func TestExamplesRun(t *testing.T) {
 				}
 				commands = strings.Replace(commands, "go mod tidy", "go mod edit -replace=github.com/unixfile/reglex="+repo+" -replace=github.com/unixfile/reglex-go="+module+"\ngo mod tidy", 1)
 			}
+			commands = strings.Replace(commands, "gem install", "gem install --local", 1)
 			cmd := exec.Command("sh", "-e", "-c", commands)
 			cmd.Dir = dir
 			cmd.Env = append(os.Environ(), "PATH="+filepath.Dir(theCommand)+":"+os.Getenv("PATH"), "GOFLAGS=-mod=mod")
+			// What Python and Ruby install stays in the test's directory.
+			apart := t.TempDir()
+			cmd.Env = append(cmd.Env, "UV_CACHE_DIR="+apart, "GEM_HOME="+apart, "GEM_PATH="+apart)
 			var errs strings.Builder
 			cmd.Stderr = &errs
 			out, err := cmd.Output()
@@ -230,8 +236,8 @@ func TestExamplesRun(t *testing.T) {
 					t.Errorf("on characters of several bytes: %v\n%s", err, got)
 				}
 			}
-			if !strings.HasPrefix(string(out), want[name]) {
-				t.Errorf("it prints %q, not first %q", out, want[name])
+			if !strings.Contains(string(out), want[name]) {
+				t.Errorf("it prints %q, not %q", out, want[name])
 			}
 		})
 	}
@@ -274,6 +280,26 @@ try {
 		if (w.CSS.highlights.size === 0 && file !== "plaintext") wrong.push(file + " has no colour");
 		shown++;
 	}
+	// The name of a token goes when its text does.
+	const hint = $("token").textContent;
+	const point = () => {
+		$("text").focus();
+		$("text").setSelectionRange(0, 0);
+		$("text").dispatchEvent(new w.Event("keyup"));
+		if ($("token").textContent === hint) wrong.push("no token is named");
+	};
+	point();
+	$("clear").click();
+	await until("the hint after a clear", () => $("token").textContent === hint);
+	$("reset").focus();
+	$("reset").click();
+	await until("the example after a clear", () => $("said").value !== "");
+	point();
+	$("lang").focus();
+	$("lang").value = "go";
+	$("lang").dispatchEvent(new w.Event("change"));
+	await until("the hint after a choice", () => $("token").textContent === hint);
+
 	// A visitor's own text stays when the language changes.
 	const own = "x = 1 # mine\n";
 	$("text").value = own;
@@ -304,6 +330,14 @@ try {
 	const found = [...l.querySelectorAll("#index li:not([hidden]) > a")];
 	const names = found.map((a) => a.textContent);
 	if (!names.includes("TypeScript") || names.length > 5) wrong.push("the search for .tsx finds " + names);
+	for (const [file, name] of [["main.rs", "Rust"], ["Dockerfile", "Docker"], ["a.b.py", "Python"]]) {
+		box.value = file;
+		box.dispatchEvent(new frame.contentWindow.Event("input"));
+		const names = [...l.querySelectorAll("#index li:not([hidden]) > a")].map((a) => a.textContent);
+		if (!names.includes(name) || names.length > 5) wrong.push("the search for " + file + " finds " + names);
+	}
+	box.value = ".tsx";
+	box.dispatchEvent(new frame.contentWindow.Event("input"));
 	const want = new URLSearchParams(found[0].hash.slice(1)).get("lang");
 	const opened = new Promise((r) => (frame.onload = r));
 	box.dispatchEvent(new frame.contentWindow.KeyboardEvent("keydown", { key: "Enter" }));

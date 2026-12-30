@@ -92,6 +92,18 @@
 	<pre class="plate code" data-lang="c" data-name="main.c">{{.Snippets.main_c}}</pre>
 	<pre class="plate shell">{{range .Lines "c_sh"}}<kbd>{{.}}</kbd>{{"\n"}}{{end}}</pre>
 	<p><a href="{{.URL}}/blob/master/doc/c.md">More about the C version</a>, such as how to build it as WebAssembly.</p>
+
+	<h3>Python</h3>
+	<p>The package is not on PyPI. <a href="downloads.html">The command <code>reglex</code></a> writes it with the languages you name, and installing it takes a C compiler. This program prints highlighted HTML:</p>
+	<pre class="plate code" data-lang="python" data-name="main.py">{{.Snippets.main_py}}</pre>
+	<pre class="plate shell">{{range .Lines "python_sh"}}<kbd>{{.}}</kbd>{{"\n"}}{{end}}</pre>
+	<p>These commands use <a href="https://docs.astral.sh/uv/">uv</a>, but <code>pip install ./out</code> works too. <code>reglex.css("github")</code> gives the style sheet of a theme.</p>
+
+	<h3>Ruby</h3>
+	<p>The gem is not on RubyGems. The same command writes it, and installing it takes a C compiler and GNU make.</p>
+	<pre class="plate code" data-lang="ruby" data-name="main.rb">{{.Snippets.main_rb}}</pre>
+	<pre class="plate shell">{{range .Lines "ruby_sh"}}<kbd>{{.}}</kbd>{{"\n"}}{{end}}</pre>
+	<p><a href="{{.URL}}/blob/master/doc/packages.md">More about the Python package and the gem</a>.</p>
 </section>
 
 <section id="credits">
