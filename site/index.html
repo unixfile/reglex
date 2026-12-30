@@ -21,7 +21,7 @@
 
 <main>
 <h1>reglex</h1>
-<p>reglex is a syntax highlighting library for JavaScript, C, Go, Python and Ruby. It brings the lexers of <a href="#credits">chroma</a>, a highlighting library written in Go, to programs <strong>beyond Go</strong>. It covers {{.Languages}} languages, with the same tokens and themes. The JavaScript version also runs in the browser, and languages such as Rust and Zig can call the C version. In Go, reglex is <strong>{{.GoFaster}} times faster</strong><sup><a href="#measured" aria-label="How it was measured">1</a></sup> than chroma.</p>
+<p>reglex is a syntax highlighting library for JavaScript, C, Go, Python and Ruby. It brings the lexers of <a href="#credits">chroma</a>, a highlighting library written in Go, to programs <strong>beyond Go</strong>. It covers {{.Languages}} languages, with the same tokens and themes. The JavaScript version also runs in the browser, and languages such as Rust and Zig can call the C version. In Go, reglex is <strong>{{.GoFaster}} times faster</strong><sup><a href="#measured" aria-label="How it was measured">1</a></sup> than chroma, and the C version is <strong>{{.CFaster}} times faster</strong>.</p>
 <figure id="demo" aria-label="Demo">
 	<div class="bar">
 		<label>Language
@@ -105,7 +105,7 @@
 	<p>By Doug Clark. It is chroma’s regex engine, ported from .NET’s. reglex uses regexp2’s parser to read each pattern.</p>
 </section>
 
-<p id="measured"><small><sup>1</sup> Measured in elapsed time on one laptop. The figure is the median over {{.Over}} languages, with about 1 MB of real files for each. Go’s garbage collector does part of its work on other cores, and elapsed time hardly shows that work. <a href="{{.URL}}/blob/master/doc/bench.md">See the figures for each language and how to repeat the measurement</a>.</small></p>
+<p id="measured"><small><sup>1</sup> Measured in elapsed time on one laptop. Each figure is the median over {{.Over}} languages, with about 1 MB of real files for each. Go’s garbage collector does part of its work on other cores, and elapsed time hardly shows that work. The C version is timed without the decoding of UTF-8. <a href="{{.URL}}/blob/master/doc/bench.md">See the figures for each language and how to repeat the measurement</a>.</small></p>
 </main>
 
 {{template "footer" .}}

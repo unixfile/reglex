@@ -409,7 +409,7 @@ func TestVersionShows(t *testing.T) {
 	}
 }
 
-// The page's speed is that of doc/bench.md, and it gives no other.
+// The page's two speeds are those of doc/bench.md, and it gives no other.
 func TestFigures(t *testing.T) {
 	var p page
 	if err := p.readFigures(pageFigures); err != nil {
@@ -418,14 +418,15 @@ func TestFigures(t *testing.T) {
 	text := index(t)
 	for _, s := range []string{
 		"In Go, reglex is <strong>" + p.GoFaster + " times faster</strong>",
+		"the C version is <strong>" + p.CFaster + " times faster</strong>",
 		"the median over " + p.Over + " languages",
 	} {
 		if !strings.Contains(text, s) {
 			t.Errorf("the page lacks %q", s)
 		}
 	}
-	if all := regexp.MustCompile(`\d+ times (?:faster|fewer)|\d+ MB/s`).FindAllString(text, -1); len(all) != 1 {
-		t.Errorf("the page gives the speeds %q, want one", all)
+	if all := regexp.MustCompile(`\d+ times (?:faster|fewer)|\d+ MB/s`).FindAllString(text, -1); len(all) != 2 {
+		t.Errorf("the page gives the speeds %q, want two", all)
 	}
 }
 
