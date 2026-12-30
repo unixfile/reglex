@@ -50,7 +50,7 @@ Options:
   --all            Write every lexer of chroma's; a file of your own takes
                    the place of the one of its name.
   --code-states=N  Write automata of at most N states as C code, 0 none
-                   and max all; the more, the longer the C takes to
+                   and max all; the more, the longer the C code takes to
                    build [default: 1250].
   -C DIR           Find the lexers that the one on stdin imports among the
                    XML files in DIR [default: .].

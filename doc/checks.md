@@ -4,7 +4,7 @@ reglex's one test of correctness is that its tokens are chroma's. The tests comp
 
 ## Running them
 
-[bench/check.sh](../bench/check.sh) runs every check on a commit, from a clone of the repository: on the instructions, the generated Go, the C and the JavaScript, with chroma's samples, with files of real projects and with texts made from the automata. It needs Go, git, node, a C compiler and 7.5 GB for the files, which it fetches into `CORPUS`.
+[bench/check.sh](../bench/check.sh) runs every check on a commit, from a clone of the repository: on the instructions, the generated Go, C and JavaScript, with chroma's samples, with files of real projects and with texts made from the automata. It needs Go, git, node, a C compiler and 7.5 GB for the files, which it fetches into `CORPUS`.
 
 ```sh
 bench/check.sh CORPUS OUT
@@ -41,7 +41,7 @@ mkdir -p lexers && REGLEX_GO=$PWD/lexers go test -count=1 -run '^TestWriteGo$' .
 go test -tags gen -count=1 -v -timeout 1800s .
 ```
 
-[c.md](c.md) has the commands for the C, and [js.md](js.md) those for the JavaScript.
+[c.md](c.md) has the commands for the C version, and [js.md](js.md) those for the JavaScript version.
 
 `TestEdges` runs with `REGLEX_EDGES=1`. It makes texts from the automata instead of drawing them at random from the rules. Each transition of an automaton, a state and a class of characters, gets two texts that take it, one that goes on to a match and one that goes on at random. A text starts in the lexer's state the automaton belongs to, for reglex and for chroma. Rules get random texts too, kept where an instruction holds or fails as it did in no text before.
 
@@ -49,7 +49,7 @@ go test -tags gen -count=1 -v -timeout 1800s .
 
 On 2026-12-23 it found that reglex compared lower case where regexp2 folds case, when a rule matches a group's text again. That took some 36 million texts, and 35ff385 fixes it. The fixed lexers, as instructions, Go and C, then ran on 621,979,863 texts in 12 hours on 10 threads of a Core Ultra 5 125H. No output differed. The texts kept by then took 20,687,732 of the 29,173,825 transitions.
 
-On 2026-12-27 the lexers of 2b15607, the same as those of v0.2.0, ran on from the texts kept so far, in ten parts of an hour on a Xeon E5-2650 v4. The instructions, the Go and the C ran on 300,069,623 texts, and the JavaScript on 122,713,347. No output differed.
+On 2026-12-27 the lexers of 2b15607, the same as those of v0.2.0, ran on from the texts kept so far, in ten parts of an hour on a Xeon E5-2650 v4. The instructions and the generated Go and C ran on 300,069,623 texts, and the generated JavaScript on 122,713,347. No output differed.
 
 Another 102,715 and 34,942 texts were left out, since chroma gave up on them or reglex ran out of steps. The texts kept by then took 22,452,498 of the transitions on the first side and 21,504,708 on the JavaScript side.
 
@@ -142,4 +142,4 @@ testdata/corpus/fetch.sh DIR
 REGLEX_CORPUS=DIR go test -count=1 -v -timeout 7200s -run '^TestCorpus$' .
 ```
 
-It takes at most 40 files of a language, or `REGLEX_CORPUS_FILES`, chosen by a hash of their paths, so every run takes the same. `testdata/corpus/SUMS` holds a hash of the files taken with 40 and with 600, and the test fails when they differ. It leaves out files over 100,000 bytes and those that are not UTF-8. With the tags `gen` and `c` it checks the generated Go and the C.
+It takes at most 40 files of a language, or `REGLEX_CORPUS_FILES`, chosen by a hash of their paths, so every run takes the same. `testdata/corpus/SUMS` holds a hash of the files taken with 40 and with 600, and the test fails when they differ. It leaves out files over 100,000 bytes and those that are not UTF-8. With the tags `gen` and `c` it checks the generated Go and C.

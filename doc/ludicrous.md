@@ -8,7 +8,7 @@ The lexers are those that `reglex c` writes, with every automaton as code. gcc c
 
 [ludicrous/c/shim.c](../ludicrous/c/shim.c) holds the few functions of the C library that the lexers call, and the entry from Go. So the code needs no library, and the linker makes one image for each language. [ludicrous/pack.go](../ludicrous/pack.go) writes the images as files that Go embeds.
 
-When a text first needs a language, [the loader](../ludicrous/module/internal/lud) copies its image into memory, mends the addresses in it and lets the processor run it. A few lines of assembly then call the C on a stack of its own.
+When a text first needs a language, [the loader](../ludicrous/module/internal/lud) copies its image into memory, mends the addresses in it and lets the processor run it. A few lines of assembly then call the C code on a stack of its own.
 
 ## Making it
 
@@ -21,7 +21,7 @@ go build .
 ludicrous/package.py --build=objects ./reglex texts reglex-ludicrous v0.3.0
 ```
 
-`--build` keeps the objects, and a later run takes them when the C, the texts and gcc are the same. `VERSION` in the module names the commit of reglex it came from. `--reglex-dir=.` makes a module that takes reglex from this directory, for a commit without a tag.
+`--build` keeps the objects, and a later run takes them when the C code, the texts and gcc are the same. `VERSION` in the module names the commit of reglex it came from. `--reglex-dir=.` makes a module that takes reglex from this directory, for a commit without a tag.
 
 ## Checking it
 

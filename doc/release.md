@@ -12,9 +12,9 @@ It writes them into `release/`, which git ignores:
 reglex-VERSION-OS-ARCH.tar.gz  the command, for Linux and Windows on amd64 and arm64
 reglex-VERSION-c.tar.xz        all 320 lexers as C, with the runtime
 reglex-VERSION-js.tar.gz       all 320 lexers as JavaScript, with the runtime
-reglex-VERSION-npm.tgz         the JavaScript again, as an npm package with types
-reglex-VERSION-wasm-npm.tgz    the C again, built as WebAssembly, as the npm package reglex-wasm
-reglex-NUMBER-py3-none-*.whl   the C again, built as Python packages for Linux on amd64 and arm64 and Windows on amd64
+reglex-VERSION-npm.tgz         the JavaScript version again, as an npm package with types
+reglex-VERSION-wasm-npm.tgz    the C version again, built as WebAssembly, as the npm package reglex-wasm
+reglex-NUMBER-py3-none-*.whl   the C version again, built as Python packages for Linux on amd64 and arm64 and Windows on amd64
 reglex-NUMBER-*-linux-gnu.gem  the Python packages for Linux as Ruby gems
 site/                          the page that offers all of these, and each lexer alone
 SHA256SUMS                     the sums of the files this run wrote
@@ -22,9 +22,9 @@ SHA256SUMS                     the sums of the files this run wrote
 
 `VERSION` is the tag, eg `v0.3.0`, and `NUMBER` the same without its `v`, as Python and Ruby have it.
 
-Name what to build to leave out the rest, eg `./release.sh linux/arm64 js`. `./release.sh -h` has the options. `site` brings the others along. The C takes three minutes on eight threads, most of it for `xz`, and the page six. [site.md](site.md) describes the page, and how `deploy.sh` puts it on the web.
+Name what to build to leave out the rest, eg `./release.sh linux/arm64 js`. `./release.sh -h` has the options. `site` brings the others along. The C archive takes three minutes on eight threads, most of it for `xz`, and the page six. [site.md](site.md) describes the page, and how `deploy.sh` puts it on the web.
 
-No file may pass 25 MiB, the most that [Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/) serves, and the script fails on a larger one. The C is 260 MB unpacked, 24 MB with gzip and 6.7 MB with xz, so it alone is a `.tar.xz`.
+No file may pass 25 MiB, the most that [Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/) serves, and the script fails on a larger one. The C archive is 260 MB unpacked, 24 MB with gzip and 6.7 MB with xz, so it alone is a `.tar.xz`.
 
 ## In a container
 
@@ -51,7 +51,7 @@ reglex/licenses/*     those of chroma, Pygments, regexp2 and Go
 
 The binary contains code of chroma, regexp2 and Go, and chroma's XML files, many of them converted from Pygments. Their licenses require their notices in copies. `regexp2-attrib` names what regexp2 took from others, eg from .NET.
 
-Writing C, JavaScript or CSS needs neither Go nor chroma, since the command holds chroma's lexers and themes. The Go that reglex writes still needs the `rt` package of this module. In the unpacked directory this writes HTML, the lexers it calls and one theme:
+Writing C, JavaScript or CSS needs neither Go nor chroma, since the command holds chroma's lexers and themes. Go code that reglex writes still needs the `rt` package of this module. In the unpacked directory this writes HTML, the lexers it calls and one theme:
 
 ```sh
 ./reglex c out html styles/github
@@ -85,7 +85,7 @@ Two Go modules hold finished lexers, each in a git repository of its own with on
 
 ## The commit
 
-A version is an annotated git tag in semver, eg `v0.1.0`. Its number covers reglex's commands, package `rt`, the interfaces of the C and the JavaScript and the form of the tokens. chroma's version is no part of it: a new chroma changes tokens, so it raises the minor version, and `reglex -V` prints it on the line `chroma=`.
+A version is an annotated git tag in semver, eg `v0.1.0`. Its number covers reglex's commands, package `rt`, the interfaces of the C and JavaScript versions and the form of the tokens. chroma's version is no part of it: a new chroma changes tokens, so it raises the minor version, and `reglex -V` prints it on the line `chroma=`.
 
 A release can be traced to its commit: `VERSION` in each archive names it. The first line of each generated file names the versions of reglex and chroma, so a file copied into a project still tells where it came from. The runtimes do too, and a program can ask: `VERSION` in JavaScript, `rx_version` in C and `rt.Version()` in Go.
 

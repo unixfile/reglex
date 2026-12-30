@@ -1,12 +1,12 @@
 # Speed
 
-Over 25 languages the generated Go takes a median 29 times fewer CPU cycles than chroma v3.1.1 and the C 170 times fewer. By wall time they are 45 and 125 times faster.
+Over 25 languages the generated Go takes a median 29 times fewer CPU cycles than chroma v3.1.1 and the generated C 170 times fewer. By wall time they are 45 and 125 times faster.
 
 Cycles lead here because they count all the work. Go's garbage collector runs on other cores, so its work hardly shows in the wall time. With it the generated Go takes 60.7 cycles a byte, and 22.3 without.
 
 Each round lexes about 1 MB of different files before any file comes back. A benchmark that repeats one small file lets the CPU learn its branches, and then shows speeds that a file read once does not reach. Docker has only 288 kB in the corpus, so its files come back sooner.
 
-`BenchmarkCorpus` times chroma, the generated Go and the C on at least 1 MB of different files per language, taken from the projects `testdata/corpus/SOURCES` lists. [speed.md](speed.md) holds the steps that made the lexers this fast.
+`BenchmarkCorpus` times chroma and the generated Go and C on at least 1 MB of different files per language, taken from the projects `testdata/corpus/SOURCES` lists. [speed.md](speed.md) holds the steps that made the lexers this fast.
 
 Most timings in that file come from `testdata/bench`, one file of 10 to 57 kB per language lexed thousands of times, so they are of the kind a file read once does not reach.
 
@@ -16,7 +16,7 @@ The tables are for reglex 75c4e04 against chroma v3.1.1 on 2026-12-28, as median
 
 cycles/B is CPU cycles per byte of text, summed over all threads, and misses/kB the branches the CPU mispredicted per 1,000 bytes. "chroma over Go" says how many times more cycles chroma takes.
 
-The Go column is the tokens of `Tokenise`, collected. The next is `Spans`, which gives the same tokens as positions without strings. After it comes `SpansAppend`, which puts the spans in a list the program uses again. The C is timed in C alone, from code points to tokens.
+The Go column is the tokens of `Tokenise`, collected. The next is `Spans`, which gives the same tokens as positions without strings. After it comes `SpansAppend`, which puts the spans in a list the program uses again. The generated C is timed in C alone, from code points to tokens.
 
 | Language | kB | chroma, cycles/B | Go | Go, spans | Go, spans in a used list | C | chroma over Go | chroma over C | chroma, misses/kB | Go | C |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -46,7 +46,7 @@ The Go column is the tokens of `Tokenise`, collected. The next is `Spans`, which
 | XML | 1,012 | 398 | 21.7 | 10.0 | 4.52 | 4.89 | 18 | 81 | 772 | 56.4 | 35.0 |
 | YAML | 1,008 | 786 | 35.9 | 17.8 | 11.0 | 9.30 | 22 | 84 | 1,294 | 159 | 115 |
 
-The generated Go takes a median 29.4 times fewer cycles than chroma, from 18 times for XML to 173 for markdown. The C takes 170 times fewer, from 81 for XML to 331 for Ruby. `Spans` takes 60.3 times fewer than chroma, and a median 0.45 of the cycles of the tokens. `SpansAppend` takes 183 times fewer than chroma, and a median 0.42 of the cycles of `Spans`. The median spread of the four rounds was 1.7% for chroma, 2.5% for Go and 1.8% for the C.
+The generated Go takes a median 29.4 times fewer cycles than chroma, from 18 times for XML to 173 for markdown. The generated C takes 170 times fewer, from 81 for XML to 331 for Ruby. `Spans` takes 60.3 times fewer than chroma, and a median 0.45 of the cycles of the tokens. `SpansAppend` takes 183 times fewer than chroma, and a median 0.42 of the cycles of `Spans`. The median spread of the four rounds was 1.7% for chroma, 2.5% for Go and 1.8% for C.
 
 Docker and TOML have less than 1 MB in the corpus, so they are timed on all there is.
 
@@ -80,11 +80,11 @@ Docker and TOML have less than 1 MB in the corpus, so they are timed on all ther
 | XML | 52.8 | 2.39 | 1.42 | 1.01 | 1.06 | 22 | 50 |
 | YAML | 135 | 4.48 | 2.97 | 2.45 | 2.03 | 30 | 66 |
 
-By wall time the generated Go is a median 44.6 times faster than chroma, from 22 times for XML to 189 for markdown. The C is 125 times faster, from 50 for XML to 284 for Ruby. `Spans` is 77 times faster than chroma and takes a median 0.57 of the time of the tokens. The median spread of a time's four rounds was 1.2% for chroma, 1.9% for Go and 2.2% for the C.
+By wall time the generated Go is a median 44.6 times faster than chroma, from 22 times for XML to 189 for markdown. The generated C is 125 times faster, from 50 for XML to 284 for Ruby. `Spans` is 77 times faster than chroma and takes a median 0.57 of the time of the tokens. The median spread of a time's four rounds was 1.2% for chroma, 1.9% for Go and 2.2% for C.
 
 ## Cycles without the garbage collector
 
-chroma and the generated Go go from a source to a list of tokens, which the collector then has to read. The C has no collector. So each language was also timed with the collector off, `GOGC=off`, in rounds that took turns with the others.
+chroma and the generated Go go from a source to a list of tokens, which the collector then has to read. The generated C has no collector. So each language was also timed with the collector off, `GOGC=off`, in rounds that took turns with the others.
 
 | Language | chroma, cycles/B | Go | Go, spans | Go, spans in a used list | C | chroma over Go | chroma over C |
 |---|---|---|---|---|---|---|---|
@@ -114,7 +114,7 @@ chroma and the generated Go go from a source to a list of tokens, which the coll
 | XML | 223 | 8.78 | 5.94 | 4.47 | 4.54 | 25 | 49 |
 | YAML | 585 | 17.1 | 12.7 | 10.8 | 8.65 | 34 | 68 |
 
-With the collector off the generated Go takes a median 53.4 times fewer cycles than chroma and the C 123 times fewer. The collector weighs on chroma and more on the generated Go: 60.7 cycles per byte against 22.3 without it, at the median. `Spans` takes 26.8 with it and 15.4 without.
+With the collector off the generated Go takes a median 53.4 times fewer cycles than chroma and the generated C 123 times fewer. The collector weighs on chroma and more on the generated Go: 60.7 cycles per byte against 22.3 without it, at the median. `Spans` takes 26.8 with it and 15.4 without.
 
 The wall time does not fall with the collector off: the generated Go takes 7.16 ns/B against 6.20. The median spread of these cycles' four rounds was 1.0% to 2.4%.
 
@@ -134,9 +134,9 @@ The speed of one call, as the medians of the 25 languages by wall time. chroma g
 | Python, `html` | HTML | 84 | 31 | 12 for XML | 91 for markdown |
 | Ruby, `html` | HTML | 82 | 31 | 12 for XML | 95 for markdown |
 
-A span is a type with a start and an end in the text. HTML is set against chroma's own HTML with classes, which it writes at 2.1 MB/s, and the rest against chroma's tokens. The C is timed without the decoding of UTF-8.
+A span is a type with a start and an end in the text. HTML is set against chroma's own HTML with classes, which it writes at 2.1 MB/s, and the rest against chroma's tokens. The generated C is timed without the decoding of UTF-8.
 
-The generated Go and the C are of the run above. [bench/calls.sh](../bench/calls.sh) timed the others and chroma beside them on the same files and the same CPU, on 2026-12-29, with Node 20.19, Python 3.13 and Ruby 3.3. So compare two rows of different runs only roughly. [bench/results/calls.txt](../bench/results/calls.txt) is its record, with the time of all threads too. This repeats it, in nine minutes there:
+The figures for the generated Go and C are of the run above. [bench/calls.sh](../bench/calls.sh) timed the others and chroma beside them on the same files and the same CPU, on 2026-12-29, with Node 20.19, Python 3.13 and Ruby 3.3. So compare two rows of different runs only roughly. [bench/results/calls.txt](../bench/results/calls.txt) is its record, with the time of all threads too. This repeats it, in nine minutes there:
 
 ```sh
 bench/calls.sh CORPUS OUT
@@ -172,7 +172,7 @@ This times both commits in turns and prints the cycles and the wall time of `NEW
 
 ## Smaller benchmarks
 
-Two smaller benchmarks need no download. The first times the instructions against chroma on chroma's samples. The second times a directory of files, one per language, eg `testdata/bench`: 25 files from published projects, listed with their commits and licences in `testdata/bench/SOURCES`. With the tags `gen` and `c`, and the lexers written as [checks.md](checks.md) and [c.md](c.md) show, it times the generated Go and the C too.
+Two smaller benchmarks need no download. The first times the instructions against chroma on chroma's samples. The second times a directory of files, one per language, eg `testdata/bench`: 25 files from published projects, listed with their commits and licences in `testdata/bench/SOURCES`. With the tags `gen` and `c`, and the lexers written as [checks.md](checks.md) and [c.md](c.md) show, it times the generated Go and C too.
 
 ```sh
 go test -run '^$' -bench Samples .

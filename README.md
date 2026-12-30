@@ -188,7 +188,7 @@ Options:
   --all            Write every lexer of chroma's; a file of your own takes
                    the place of the one of its name.
   --code-states=N  Write automata of at most N states as C code, 0 none
-                   and max all; the more, the longer the C takes to
+                   and max all; the more, the longer the C code takes to
                    build [default: 1250].
   -C DIR           Find the lexers that the one on stdin imports among the
                    XML files in DIR [default: .].
@@ -212,7 +212,7 @@ To use the lexers:
 To judge them:
 
 - [doc/checks.md](doc/checks.md): how the tokens are compared with chroma's, and the result
-- [doc/bench.md](doc/bench.md): chroma, the Go and the C timed on 1 MB of files per language
+- [doc/bench.md](doc/bench.md): chroma and the generated Go and C, timed on 1 MB of files per language
 - [doc/ludicrous.md](doc/ludicrous.md): the lexers as machine code in a Go module, how they are made and compared, and the Linux kernel as HTML
 - [doc/departures.md](doc/departures.md): where reglex departs from chroma, and why
 
@@ -228,7 +228,7 @@ To work on reglex, for which the [Makefile](Makefile) has the common tasks:
 
 reglex does not target Apple's systems. Membership is open to Apple, for one Mac and a yearly fee paid to me.
 
-Until then, nothing here has been tested on macOS or iOS. The downloads have no command for macOS, though `go install` above may well build one. The C may build there too, but nothing checks either, and there is no Swift package.
+Until then, nothing here has been tested on macOS or iOS. The downloads have no command for macOS, though `go install` above may well build one. The C version may build there too, but nothing checks either, and there is no Swift package.
 
 ## What it builds on
 
@@ -240,4 +240,4 @@ Until then, nothing here has been tested on macOS or iOS. The downloads have no 
 
 reglex is under the MIT license, see [LICENSE](LICENSE). Pygments is under BSD, chroma and regexp2 under MIT. Pass on `LICENSE.reglex`, which reglex writes beside its code.
 
-[^29]: Through chroma's own call, `Tokenise`. Through `SpansAppend`, which gives positions in the text instead of strings, it is 183 times fewer. All figures here are medians over the same 25 languages, about 1 MB of real files each, on one laptop, and each speed is by the clock on one text at a time. The C's leave out the decoding of UTF-8. [doc/bench.md](doc/bench.md) has each language and how to repeat it.
+[^29]: Through chroma's own call, `Tokenise`. Through `SpansAppend`, which gives positions in the text instead of strings, it is 183 times fewer. All figures here are medians over the same 25 languages, about 1 MB of real files each, on one laptop, and each speed is by the clock on one text at a time. The figures for C leave out the decoding of UTF-8. [doc/bench.md](doc/bench.md) has each language and how to repeat it.

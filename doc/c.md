@@ -2,7 +2,7 @@
 
 `reglex c` writes lexers as C that builds with a C compiler alone, without Go. Any language can call them through the C ABI, and Clang can compile them to wasm.
 
-The C is checked on Linux with gcc and Clang. Apple's systems are not a target: nothing here has run on macOS or iOS, since the project has no Mac.
+The generated C is checked on Linux with gcc and Clang. Apple's systems are not a target: nothing here has run on macOS or iOS, since the project has no Mac.
 
 ## Ready-made
 
@@ -79,7 +79,7 @@ Where chroma panics, eg on a call to a lexer that does not exist, `rx_tokens` re
 
 ## Bounds
 
-Two bounds are the C's own, and passing one gives trouble too.
+Two bounds belong to the C version alone, and passing one gives trouble too.
 
 Calls inside each other go at most 1,024 deep, or `rx_run.maxdepth`. Each takes up to some 700 bytes of the C stack with `-O2`, so the default fits in 1 MiB, and up to 1,700 without optimization. A stack that is too small overflows with no way to report it. A text can ask for more: RPMSpec lexes the rest of a line after `Name:` with itself, so `Name:` 20,000 times on one line overflowed a stack of 8 MB before the bound. chroma lexes such a text, since Go's stack grows to 1 GB. A caller with a small stack, eg a thread or wasm, sets `maxdepth` lower.
 
@@ -132,7 +132,7 @@ BOLT, LLVM's tool that reorders a linked program by a recorded run, gains 3% on 
 | gcc -O2, profile | 0.955 | 0.918 | 1.008 | 283 s |
 | gcc -O3, profile | 0.955 | 0.907 | 1.013 | 509 s |
 
-The C has no scan for one kind of CPU. One with SSSE3, behind the switch `RX_SIMD`, read 16 characters at a time until 2026-12-23. It was dropped when the plain scan got a table of bytes: it then took a median 1.010 of the plain time, as [speed.md](speed.md) tells.
+The C version has no scan for one kind of CPU. One with SSSE3, behind the switch `RX_SIMD`, read 16 characters at a time until 2026-12-23. It was dropped when the plain scan got a table of bytes: it then took a median 1.010 of the plain time, as [speed.md](speed.md) tells.
 
 ### A small library
 
@@ -156,7 +156,7 @@ In a trial that day on eight common languages, automata as tables took 1.09 to 1
 
 ## WebAssembly
 
-Clang builds the C for wasm32 as it is. With Debian's `wasi-libc`, `lld` and `libclang-rt-dev-wasm32`:
+Clang builds the generated C for wasm32 as it is. With Debian's `wasi-libc`, `lld` and `libclang-rt-dev-wasm32`:
 
 ```sh
 clang --target=wasm32-wasi -O2 -IOUT main.c OUT/*.c -Wl,-z,stack-size=8388608 -o main.wasm
@@ -178,7 +178,7 @@ The automata are tables there, and the lexers are compiled with `-Os`. In a tria
 
 The runtime is built with `RX_ORIGIN`. Each buffer that the lexers made then has `from`, where in the given text each of its characters lies. The wrapper needs that to give positions in the text for a token of a delegate, eg the HTML around ERB's code.
 
-## How the C is made
+## How the C code is made
 
 `crt/` holds the runtime, `reglex.h` and `rt.c`, which do what package `rt` does for Go. That covers the state a matcher works in, chroma's loop of states, its delegation and emitters, and the instructions of a rule too large to write as code.
 
@@ -193,7 +193,7 @@ go test -tags c -count=1 -v -timeout 3600s .
 
 The first writes the same tree as `reglex c` to `clexers/`, which `.gitignore` keeps out of git, and builds it into `clexers/libreglex.a` with `CC`, by default `cc`, and with the flags in `REGLEX_CFLAGS` besides its own. The second runs the checks on the C lexers through package `native`, the cgo glue, with chroma's lexers written in Go as the host's. [checks.md](checks.md) has the result.
 
-The 320 lexers and the runtime are 9.2 million lines of C on 2026-12-29, at the default cap. On 2026-12-23 they were 146 MB of code and tables, and gcc 14 took 5 min 55 s to build them with `-O2` on the 18 threads of a Core Ultra 5 125H, with the writing of the C included.
+The 320 lexers and the runtime are 9.2 million lines of C on 2026-12-29, at the default cap. On 2026-12-23 they were 146 MB of code and tables, and gcc 14 took 5 min 55 s to build them with `-O2` on the 18 threads of a Core Ultra 5 125H, with the writing of the C code included.
 
 ## Fuzzing
 
@@ -220,6 +220,6 @@ The first build has 2,254,860 edges, so the fuzzer reached 5% of them: most lexe
 
 On 2026-12-23 the same two builds, made from 47ff3aa, went on from the corpora of the day before for 80 minutes. The first lexed 2,622,618 texts and the second 5,558,876. No input crashed, ran out of memory or took over 20 s.
 
-In the night after, a build of all 320 lexers, from the C as of 9f3dbf2, went on from the first corpus for 13.5 hours, with 6 processes on a Core Ultra 5 125H, and lexed 23,740,804 texts. No input crashed or ran out of memory. Five took over 20 s, all in the first 65 minutes, when other work shared the machine. In a trial, one of the slow texts, with valid characters, took 0.26 ms in plain C with the normal limit on steps. This target sets a low limit, so a match gives up at each position, and the sanitizers slow it down further.
+In the night after, a build of all 320 lexers, from the C code as of 9f3dbf2, went on from the first corpus for 13.5 hours, with 6 processes on a Core Ultra 5 125H, and lexed 23,740,804 texts. No input crashed or ran out of memory. Five took over 20 s, all in the first 65 minutes, when other work shared the machine. In a trial, one of the slow texts, with valid characters, took 0.26 ms in plain C with the normal limit on steps. This target sets a low limit, so a match gives up at each position, and the sanitizers slow it down further.
 
-That build lacks the folding of case that 35ff385 gave the C. On 2026-12-24 a build of 767365c lexed the 88,134 texts kept so far, then fuzzed on from them for 30 minutes with 12 processes, another 1,307,831 texts. No input crashed, ran out of memory or took over 60 s, the limit of that run.
+That build lacks the folding of case that 35ff385 gave the C version. On 2026-12-24 a build of 767365c lexed the 88,134 texts kept so far, then fuzzed on from them for 30 minutes with 12 processes, another 1,307,831 texts. No input crashed, ran out of memory or took over 60 s, the limit of that run.

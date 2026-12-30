@@ -27,7 +27,7 @@ reglex js OUT typescript css
 
 It writes each lexer as `OUT/NAME.js`, where `NAME` is made a plain name, eg `c_.js` for `c#`. Beside them it writes the runtime, `reglex.js`, the token types and Unicode tables it reads, `tables.js`, `page.js`, [the script for a page](#a-page-with-code-blocks), and `all.js`, which imports every lexer written and exports `find`, `matchFilename`, `setResolver`, `NAMES`, `CLASSES` and `VERSION`, the version of reglex that wrote them. `LICENSE.reglex` holds the licenses of reglex, chroma and Pygments: pass it on with the code.
 
-The lexers that one calls by a fixed name are written with it, as for [the C](c.md).
+The lexers that one calls by a fixed name are written with it, as for [the C version](c.md).
 
 The files are ES modules and import each other by relative paths, so they need no build step. They hold no code made from the rules: a lexer is a string of numbers that the runtime reads at its first use. So they run where a page's security policy forbids `eval`.
 
@@ -92,7 +92,7 @@ A type is chroma's `TokenType` number. `NAMES` gives its name, eg `KeywordType`,
 
 `find(name)` gives the lexer of a name or an alias among the modules loaded, or null.
 
-`matchFilename("src/main.go")` gives the lexer for a file by its name, or null. It follows chroma's `lexers.Match`, as in [the C](c.md). It too looks among the modules loaded, so import `all.js` for the answer over every language.
+`matchFilename("src/main.go")` gives the lexer for a file by its name, or null. It follows chroma's `lexers.Match`, as in [the C version](c.md). It too looks among the modules loaded, so import `all.js` for the answer over every language.
 
 ## A page to try them
 
@@ -111,7 +111,7 @@ Three languages of chroma are missing: Haxe, HTTP and Raku, which chroma writes 
 
 `setResolver(f)` sets a function to use in place of `find`: it gets a name and gives a lexer, null, or a function of a text that gives pairs of type and value.
 
-Where chroma panics, eg on a call by a fixed name to a lexer that does not exist, the methods throw an `Error`. They throw one too where calls go more than 1,024 deep, as in [the C](c.md).
+Where chroma panics, eg on a call by a fixed name to a lexer that does not exist, the methods throw an `Error`. They throw one too where calls go more than 1,024 deep, as in [the C version](c.md).
 
 ## The runtime
 
@@ -119,7 +119,7 @@ Each state's automaton becomes an array of 32-bit cells, one for each state of t
 
 ## Checks
 
-With the tag `node`, every check of [checks.md](checks.md) compares the JavaScript with chroma. Node runs the modules in `jslexers/`, or in the directory `REGLEX_JS` names:
+With the tag `node`, every check of [checks.md](checks.md) compares the JavaScript version with chroma. Node runs the modules in `jslexers/`, or in the directory `REGLEX_JS` names:
 
 ```sh
 go build && ./reglex js --all jslexers
