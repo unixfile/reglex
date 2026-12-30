@@ -21,7 +21,7 @@
 
 <main>
 <h1>reglex</h1>
-<p>reglex is a syntax highlighting library for JavaScript, C, Go, Python and Ruby. It takes the lexers of <a href="#credits">chroma</a>, a highlighter for Go programs, <strong>beyond Go</strong>: {{.Languages}} languages, with the same tokens and themes. The JavaScript version also runs in the browser, and languages such as Rust and Zig can call the C version. In Go, reglex is <strong>{{.GoFaster}} times faster</strong><sup><a href="#measured" aria-label="How it was measured">1</a></sup> than chroma.</p>
+<p>reglex is a syntax highlighting library for JavaScript, C, Go, Python and Ruby. It brings the lexers of <a href="#credits">chroma</a>, a highlighting library written in Go, to programs <strong>beyond Go</strong>. It covers {{.Languages}} languages, with the same tokens and themes. The JavaScript version also runs in the browser, and languages such as Rust and Zig can call the C version. In Go, reglex is <strong>{{.GoFaster}} times faster</strong><sup><a href="#measured" aria-label="How it was measured">1</a></sup> than chroma.</p>
 <figure id="demo" aria-label="Demo">
 	<div class="bar">
 		<label>Language
@@ -61,28 +61,28 @@
 	<noscript><p>The demo needs JavaScript. Everything below works without it.</p></noscript>
 </figure>
 <ul>
-	<li>chroma is a Go library. reglex writes its lexers as JavaScript, C and Go, and as packages for Python and Ruby, so a web page or a program in another language gets the same tokens without Go.</li>
+	<li>chroma is a Go library. reglex turns chroma’s lexers into JavaScript, C and Go code, and into packages for Python and Ruby. A web page or a program in another language then gets the same tokens without Go.</li>
 	<li>Every version is many times faster than chroma. <a href="{{.URL}}/blob/master/doc/bench.md#each-way-to-use-it">The figures</a> are on GitHub.</li>
 	<li>The price is size. Each language adds a few MB to a Go program, so take only <a href="{{.URL}}/blob/master/doc/go.md#size-and-build-time">the languages you need</a>.</li>
-	<li>It has <a href="downloads.html#languages">{{.Languages}} languages and file formats</a>, and each can be had alone. Haxe, HTTP and Raku are missing, because chroma defines them in Go code and not in rule files.</li>
-	<li>The tokens are chroma’s, so its themes and formatters fit. <a href="{{.URL}}/blob/master/doc/departures.md">The few departures</a> are listed.</li>
-	<li>The lexers need no regex engine. reglex works out every pattern in advance, when it generates them.</li>
+	<li>reglex covers <a href="downloads.html#languages">{{.Languages}} languages and file formats</a>, and you can take each one separately. Haxe, HTTP and Raku are missing, because chroma defines them in Go code and not in rule files.</li>
+	<li>The tokens are chroma’s, so its themes and formatters work with them. <a href="{{.URL}}/blob/master/doc/departures.md">The few differences from chroma</a> are listed.</li>
+	<li>The lexers need no regex engine. reglex works out every pattern in advance, when it generates the lexers.</li>
 </ul>
-<p>The {{len .Themes}} themes are chroma’s own. <a href="dl/{{.AllThemes.File}}" download>{{.AllThemes.File}}</a> has them all as style sheets, and any made for chroma or Pygments fits too.</p>
+<p>The {{len .Themes}} themes are chroma’s own. <a href="dl/{{.AllThemes.File}}" download>{{.AllThemes.File}}</a> has them all as style sheets, and any other theme made for chroma or Pygments works too.</p>
 <p>Some of the demo’s examples in rare languages have never been compiled, so they may contain mistakes. <a href="{{.URL}}/issues">Corrections are welcome</a>.</p>
 
 <section id="start">
 	<h2>Get started</h2>
 	<h3>Go</h3>
-	<p>The module <a href="https://github.com/unixfile/reglex-go">reglex-go</a> has a package for each language. It needs Go 1.26 or later. With this program in a new directory:</p>
+	<p>The module <a href="https://github.com/unixfile/reglex-go">reglex-go</a> has a package for each language. It needs Go 1.26 or later. Put this program in a new directory:</p>
 	<pre class="plate code" data-lang="go" data-name="main.go">{{.Snippets.main_go}}</pre>
 	<pre class="plate shell">{{range .Lines "go_sh"}}<kbd>{{.}}</kbd>{{"\n"}}{{end}}</pre>
-	<p>If you need positions in the text and not strings, <code>SpansAppend</code> is faster still.</p>
-	<p><a href="{{.URL}}/blob/master/doc/go.md">More about the Go version</a>. Each lexer is a <code>chroma.Lexer</code> too, so it fits where chroma does. For rules of your own, <a href="downloads.html">the command</a> writes the same Go.</p>
-	<p>If your program needs every language and runs on Linux with an amd64 processor, use <a href="https://github.com/unixfile/reglex-ludicrous">reglex-ludicrous</a> instead. Its lexers are already compiled, so the program builds in seconds. It has the same functions as chroma’s package <code>lexers</code>, so a program that uses chroma only has to change one import, to <code>github.com/unixfile/reglex-ludicrous</code>. The finished program is 152 MB.</p>
+	<p>If you need each token’s position and not its text, <code>SpansAppend</code> is even faster.</p>
+	<p><a href="{{.URL}}/blob/master/doc/go.md">More about the Go version</a>. Each lexer is also a <code>chroma.Lexer</code>, so you can use it wherever a chroma lexer is accepted. If you have rules of your own, <a href="downloads.html">the command <code>reglex</code></a> generates the same kind of Go code from them.</p>
+	<p>If your program needs every language and runs on Linux with an amd64 processor, use <a href="https://github.com/unixfile/reglex-ludicrous">reglex-ludicrous</a> instead. Its lexers are already compiled, so the program builds in seconds. It has the same functions as chroma’s package <code>lexers</code>, so in a program that uses chroma you change just one import, to <code>github.com/unixfile/reglex-ludicrous</code>. The finished program is 152 MB.</p>
 
 	<h3>JavaScript</h3>
-	<p>Get <a href="dl/json-{{.Version}}-js.tar.gz" download>json-{{.Version}}-js.tar.gz</a>, or <a href="downloads.html#languages">another language</a>. The files are plain modules, for a browser or for Node, with no build step. With npm, <code>npm install reglex</code> brings every language, and <code>import json from "reglex/json"</code> takes one.</p>
+	<p>Get <a href="dl/json-{{.Version}}-js.tar.gz" download>json-{{.Version}}-js.tar.gz</a>, or <a href="downloads.html#languages">another language</a>. The files are plain modules, for a browser or for Node, with no build step. With npm, <code>npm install reglex</code> installs every language, and <code>import json from "reglex/json"</code> imports just one.</p>
 	<pre class="plate code" data-lang="javascript" data-name="main.mjs">{{.Snippets.main_mjs}}</pre>
 	<pre class="plate shell">{{range .Lines "js_sh"}}<kbd>{{.}}</kbd>{{"\n"}}{{end}}</pre>
 	<p><a href="{{.URL}}/blob/master/doc/js.md">More about the JavaScript version</a>, with an example that colours an element of a page.</p>
@@ -96,16 +96,16 @@
 
 <section id="credits">
 	<h2>Built on</h2>
-	<p>reglex writes no rules of its own. What it knows about languages is the work of these projects and the people in them.</p>
+	<p>reglex writes no rules of its own. What it knows about languages is the work of these projects and the people behind them.</p>
 	<h3><a href="https://pygments.org">Pygments</a></h3>
 	<p>By Georg Brandl and many contributors. The model of states and rules, the token types and many of the lexers and themes come from there.</p>
 	<h3><a href="https://github.com/alecthomas/chroma">chroma</a></h3>
-	<p>By Alec Thomas and its contributors. It brought Pygments to Go, turned the lexers into XML and added more. reglex reads those files, of {{.Chroma}}.</p>
+	<p>By Alec Thomas and its contributors. It brought Pygments to Go, turned the lexers into XML and added more. reglex reads those files, as of chroma {{.Chroma}}.</p>
 	<h3><a href="https://github.com/dlclark/regexp2">regexp2</a></h3>
-	<p>By Doug Clark. It is the regex engine of chroma, a port of .NET’s, and reglex reads each pattern with its parser.</p>
+	<p>By Doug Clark. It is chroma’s regex engine, ported from .NET’s. reglex uses regexp2’s parser to read each pattern.</p>
 </section>
 
-<p id="measured"><small><sup>1</sup> By the clock, as the median over {{.Over}} languages, about 1 MB of real files each, on one laptop. Go’s garbage collector does part of the work on other cores, which the clock hardly shows. <a href="{{.URL}}/blob/master/doc/bench.md">Each language, and how to repeat it</a>.</small></p>
+<p id="measured"><small><sup>1</sup> Measured in elapsed time on one laptop. The figure is the median over {{.Over}} languages, with about 1 MB of real files for each. Go’s garbage collector does part of its work on other cores, and elapsed time hardly shows that work. <a href="{{.URL}}/blob/master/doc/bench.md">See the figures for each language and how to repeat the measurement</a>.</small></p>
 </main>
 
 {{template "footer" .}}
