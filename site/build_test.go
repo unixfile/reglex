@@ -409,28 +409,23 @@ func TestVersionShows(t *testing.T) {
 	}
 }
 
-// The page's figures are those of doc/bench.md.
+// The page's speed is that of doc/bench.md, and it gives no other.
 func TestFigures(t *testing.T) {
 	var p page
 	if err := p.readFigures(pageFigures); err != nil {
 		t.Fatal(err)
 	}
 	text := index(t)
-	want := []string{
-		"they take a median <strong>" + p.GoTimes + " times fewer CPU cycles</strong>",
-		"In Go it takes <strong>" + p.GoTimes + " times fewer CPU cycles</strong>",
-		"and in C <strong>" + p.CTimes + " times fewer</strong>",
-		"By the clock they are " + p.GoFaster + " and " + p.CFaster + " times faster",
-		"it is " + p.SpansTimes + " times fewer",
-		"over the same " + p.Over + " languages",
-	}
-	for _, s := range p.Speed {
-		want = append(want, "<strong>"+s.MB+" MB/s</strong>", s.Times+" times faster")
-	}
-	for _, s := range want {
+	for _, s := range []string{
+		"In Go they are <strong>" + p.GoFaster + " times faster</strong>",
+		"the median over " + p.Over + " languages",
+	} {
 		if !strings.Contains(text, s) {
 			t.Errorf("the page lacks %q", s)
 		}
+	}
+	if all := regexp.MustCompile(`\d+ times (?:faster|fewer)|\d+ MB/s`).FindAllString(text, -1); len(all) != 1 {
+		t.Errorf("the page gives the speeds %q, want one", all)
 	}
 }
 

@@ -196,10 +196,7 @@ type page struct {
 	URL, Rev, Short, Version, Chroma string
 	Pushed                           bool
 	Commit, CommitShort              string // of the page, if REGLEX is of another
-	GoTimes, CTimes, Over            string // in CPU cycles
-	GoFaster, CFaster                string // by wall time
-	SpansTimes                       string // in CPU cycles, of SpansAppend
-	Speed                            map[string]speed
+	GoFaster, Over                   string // by wall time, over so many languages
 	Letters                          []letter
 	Languages                        int
 	Themes                           []theme
@@ -209,9 +206,6 @@ type page struct {
 	Light, Dark                      theme
 	Snippets                         map[string]string
 }
-
-// speed is of one way to use reglex, by wall time.
-type speed struct{ MB, Times string }
 
 type letter struct {
 	Letter string
@@ -354,24 +348,9 @@ func (p *page) readVersion(text string) {
 	}
 }
 
-var figures = regexp.MustCompile(`Over (\d+) languages the generated Go takes a median (\d+) times fewer CPU cycles than chroma \S+ and the C (\d+) times fewer\. By wall time they are (\d+) and (\d+) times faster`)
+var figures = regexp.MustCompile(`Over (\d+) languages the generated Go .*\. By wall time they are (\d+) and \d+ times faster`)
 
-var (
-	spansTimes = regexp.MustCompile("`SpansAppend` takes (\\d+) times fewer than chroma")
-	speedRow   = regexp.MustCompile(`(?m)^\| ([^|]+) \| (?:tokens|spans|HTML) \| (\d+) \| (\d+) \|`)
-)
-
-// ways are the rows of the doc's table of speeds that the page shows.
-var ways = map[string]string{
-	"go":             "reglex-go, `Tokenise`",
-	"goSpans":        "reglex-go, `SpansAppend`",
-	"ludicrous":      "reglex-ludicrous, `Tokenise`",
-	"ludicrousSpans": "reglex-ludicrous, `SpansAppend`",
-	"js":             "JavaScript, `spans`",
-	"c":              "C",
-}
-
-// readFigures takes the speeds from the doc that presents them, so that the
+// readFigures takes the speed from the doc that presents it, so that the
 // page never says another.
 func (p *page) readFigures(doc string) error {
 	b, err := os.ReadFile(doc)
@@ -380,26 +359,9 @@ func (p *page) readFigures(doc string) error {
 	}
 	m := figures.FindSubmatch(b)
 	if m == nil {
-		return failf(syscall.EINVAL, "%s does not give the median speeds in the words the page reads", doc)
+		return failf(syscall.EINVAL, "%s does not give the median speed in the words the page reads", doc)
 	}
-	p.Over, p.GoTimes, p.CTimes = string(m[1]), string(m[2]), string(m[3])
-	p.GoFaster, p.CFaster = string(m[4]), string(m[5])
-	if m = spansTimes.FindSubmatch(b); m == nil {
-		return failf(syscall.EINVAL, "%s does not say how many times fewer cycles SpansAppend takes", doc)
-	}
-	p.SpansTimes = string(m[1])
-	rows := map[string]speed{}
-	for _, m := range speedRow.FindAllSubmatch(b, -1) {
-		rows[string(m[1])] = speed{string(m[2]), string(m[3])}
-	}
-	p.Speed = map[string]speed{}
-	for k, row := range ways {
-		s, ok := rows[row]
-		if !ok {
-			return failf(syscall.EINVAL, "%s has no speed of %s", doc, row)
-		}
-		p.Speed[k] = s
-	}
+	p.Over, p.GoFaster = string(m[1]), string(m[2])
 	return nil
 }
 

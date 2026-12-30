@@ -21,7 +21,7 @@
 
 <main>
 <h1>reglex</h1>
-<p>reglex is a syntax highlighting library for JavaScript, C, Go, Python and Ruby, with lexers for {{.Languages}} languages. They are the lexers of <a href="#credits">chroma</a>, a highlighter for Go programs, taken <strong>beyond Go</strong>, with the same tokens and themes. The JavaScript runs in the browser too, and eg Rust and Zig can call the C. In Go they take a median <strong>{{.GoTimes}} times fewer CPU cycles</strong><sup><a href="#measured" aria-label="How it was measured">1</a></sup> than chroma.</p>
+<p>reglex is a syntax highlighting library for JavaScript, C, Go, Python and Ruby, with lexers for {{.Languages}} languages. They are the lexers of <a href="#credits">chroma</a>, a highlighter for Go programs, taken <strong>beyond Go</strong>, with the same tokens and themes. The JavaScript runs in the browser too, and eg Rust and Zig can call the C. In Go they are <strong>{{.GoFaster}} times faster</strong><sup><a href="#measured" aria-label="How it was measured">1</a></sup> than chroma.</p>
 <figure id="demo" aria-label="Demo">
 	<div class="bar">
 		<label>Language
@@ -62,8 +62,8 @@
 </figure>
 <ul>
 	<li>chroma is a Go library. reglex writes its lexers as JavaScript, C and Go, and as packages for Python and Ruby, so a web page or a program in another language gets the same tokens without Go.</li>
-	<li>In Go it takes <strong>{{.GoTimes}} times fewer CPU cycles</strong><sup><a href="#measured" aria-label="How it was measured">1</a></sup> than chroma, and in C <strong>{{.CTimes}} times fewer</strong>. By the clock they are {{.GoFaster}} and {{.CFaster}} times faster.</li>
-	<li>The price is size. In a Go program, reglex adds code for each language: 2 MB for JSON and 5.5 MB for Python. chroma adds 5 MB in total, for every language, because its rules are compact data that one regex engine reads. So take only <a href="{{.URL}}/blob/master/doc/go.md#size-and-build-time">the languages you need</a>.</li>
+	<li>It is many times faster than chroma in JavaScript, C, Go, Python and Ruby alike. <a href="{{.URL}}/blob/master/doc/bench.md#each-way-to-use-it">The speed of each</a> is on GitHub.</li>
+	<li>The price is size. Each language adds a few MB to a Go program, so take only <a href="{{.URL}}/blob/master/doc/go.md#size-and-build-time">the languages you need</a>.</li>
 	<li>It has <a href="downloads.html#languages">{{.Languages}} languages and file formats</a>, and each can be had alone. Haxe, HTTP and Raku are missing, since chroma has them in Go and not as rules.</li>
 	<li>The tokens are chroma’s, so its themes and formatters fit. <a href="{{.URL}}/blob/master/doc/departures.md">The few departures</a> are listed.</li>
 	<li>No regex engine runs. reglex works out every pattern when it generates the lexer.</li>
@@ -77,23 +77,20 @@
 	<p>The module <a href="https://github.com/unixfile/reglex-go">reglex-go</a> has a package for each language. It needs Go 1.26 or later. With this program in a new directory:</p>
 	<pre class="plate code" data-lang="go" data-name="main.go">{{.Snippets.main_go}}</pre>
 	<pre class="plate shell">{{range .Lines "go_sh"}}<kbd>{{.}}</kbd>{{"\n"}}{{end}}</pre>
-	<p>Speed: <strong>{{.Speed.go.MB}} MB/s</strong>, {{.Speed.go.Times}} times faster than chroma. Through <code>SpansAppend</code>, which gives positions in the text instead of strings, <strong>{{.Speed.goSpans.MB}} MB/s</strong>, {{.Speed.goSpans.Times}} times faster.</p>
+	<p>If you need positions in the text and not strings, <code>SpansAppend</code> is faster still.</p>
 	<p><a href="{{.URL}}/blob/master/doc/go.md">More on the Go</a>. Each lexer is a <code>chroma.Lexer</code> too, so it fits where chroma does. For rules of your own, <a href="downloads.html">the command</a> writes the same Go.</p>
 	<p>For every language at once on a Linux server with an amd64 processor, take <a href="https://github.com/unixfile/reglex-ludicrous">reglex-ludicrous</a> instead. It has the lexers as ready machine code, so a program with all of them builds in seconds. It has the functions of chroma’s package <code>lexers</code>, so a program that uses chroma changes one import, to <code>github.com/unixfile/reglex-ludicrous</code>. The program becomes 152 MB.</p>
-	<p>Speed: <strong>{{.Speed.ludicrous.MB}} MB/s</strong> through chroma’s own call, <code>Tokenise</code>, {{.Speed.ludicrous.Times}} times faster than chroma. Through <code>SpansAppend</code> <strong>{{.Speed.ludicrousSpans.MB}} MB/s</strong>, {{.Speed.ludicrousSpans.Times}} times faster.</p>
 
 	<h3>JavaScript</h3>
 	<p>Get <a href="dl/json-{{.Version}}-js.tar.gz" download>json-{{.Version}}-js.tar.gz</a>, or <a href="downloads.html#languages">another language</a>. The files are plain modules, for a browser or for Node, with no build step. With npm, <code>npm install reglex</code> brings every language, and <code>import json from "reglex/json"</code> takes one.</p>
 	<pre class="plate code" data-lang="javascript" data-name="main.mjs">{{.Snippets.main_mjs}}</pre>
 	<pre class="plate shell">{{range .Lines "js_sh"}}<kbd>{{.}}</kbd>{{"\n"}}{{end}}</pre>
-	<p>Speed: <strong>{{.Speed.js.MB}} MB/s</strong> in Node, {{.Speed.js.Times}} times faster than chroma in Go.</p>
 	<p><a href="{{.URL}}/blob/master/doc/js.md">More on the JavaScript</a>, with an example that colours an element of a page.</p>
 
 	<h3>C</h3>
 	<p>Get <a href="dl/json-{{.Version}}-c.tar.gz" download>json-{{.Version}}-c.tar.gz</a>. It needs a C99 compiler and nothing else, and any language that can call C can use it.</p>
 	<pre class="plate code" data-lang="c" data-name="main.c">{{.Snippets.main_c}}</pre>
 	<pre class="plate shell">{{range .Lines "c_sh"}}<kbd>{{.}}</kbd>{{"\n"}}{{end}}</pre>
-	<p>Speed: <strong>{{.Speed.c.MB}} MB/s</strong>, {{.Speed.c.Times}} times faster than chroma, without the decoding of UTF-8.</p>
 	<p><a href="{{.URL}}/blob/master/doc/c.md">More on the C</a>, eg how to build it as WebAssembly.</p>
 </section>
 
@@ -108,7 +105,7 @@
 	<p>By Doug Clark. It is the regex engine of chroma, a port of .NET’s, and reglex reads each pattern with its parser.</p>
 </section>
 
-<p id="measured"><small><sup>1</sup> Through chroma’s own call, <code>Tokenise</code>. Through <code>SpansAppend</code>, which gives positions in the text instead of strings, it is {{.SpansTimes}} times fewer. All speeds here are medians over the same {{.Over}} languages, about 1 MB of real files each, on one laptop, and each MB/s is by the clock on one text at a time. The C’s leave out the decoding of UTF-8. <a href="{{.URL}}/blob/master/doc/bench.md">Each language, and how to repeat it</a>.</small></p>
+<p id="measured"><small><sup>1</sup> By the clock, as the median over {{.Over}} languages, about 1 MB of real files each, on one laptop. Go’s garbage collector does part of the work on other cores, which the clock hardly shows. <a href="{{.URL}}/blob/master/doc/bench.md">Each language, and how to repeat it</a>.</small></p>
 </main>
 
 {{template "footer" .}}
