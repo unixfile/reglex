@@ -2,7 +2,7 @@
 
 reglex is a syntax highlighting library for JavaScript, C, Go, Python and Ruby. It has lexers for 320 languages, eg Python, HTML and YAML. A lexer splits source code into tokens, eg keywords, strings and comments, so that your program can give each kind its colour.
 
-The lexers are those of [chroma](https://github.com/alecthomas/chroma), a highlighter for Go programs, taken beyond Go. They give the same tokens and work with the same themes. The JavaScript runs in a browser too, and eg Rust and Zig can call the C. In Go they are many times faster than chroma.
+reglex takes the lexers of [chroma](https://github.com/alecthomas/chroma), a highlighter for Go programs, beyond Go, with the same tokens and themes. The JavaScript version also runs in the browser, and languages such as Rust and Zig can call the C version. In Go, reglex is many times faster than chroma.
 
 Take the lexers you need ready-made from [the downloads](https://reglex.frans.sh/downloads.html), as JavaScript or C, or [as a Go module](https://github.com/unixfile/reglex-go). The command `reglex` writes them too, and makes the Python package and the Ruby gem.
 
@@ -10,9 +10,9 @@ Take the lexers you need ready-made from [the downloads](https://reglex.frans.sh
 
 The rules for each language come from chroma, which eg the site generator Hugo, the Git forge Gitea and GitHub's command `gh` use. chroma keeps most of its lexers as XML files, many of them converted from the Python highlighter [Pygments](https://pygments.org). The rules are built on regular expressions, which chroma runs through a regex engine whenever it lexes a text. reglex reads the same files once and turns each into code that runs without one.
 
-The generated lexers do far less work for the same tokens. Over 25 common languages the Go takes a median 29[^29] times fewer CPU cycles than chroma v3.1.1 and the C 170. The price is size, since each pattern becomes code, so take only the languages you need; [doc/go.md](doc/go.md#size-and-build-time) has figures.
+The generated lexers do far less work for the same tokens. Over 25 common languages the Go version takes a median 29[^29] times fewer CPU cycles than chroma v3.1.1, and the C version 170 times fewer. The price is size, since each pattern becomes code, so take only the languages you need; [doc/go.md](doc/go.md#size-and-build-time) has figures.
 
-The tokens are chroma's, except that empty ones are left out and some runs of one-character tokens of one type come as one. All 320 XML files translate, and no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. Haxe, HTTP and Raku are missing, since chroma writes those lexers in Go, not XML. [doc/departures.md](doc/departures.md) lists every difference from chroma.
+The tokens are chroma's, except that empty ones are left out and some runs of one-character tokens of one type come as one. All 320 XML files translate, and no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. Haxe, HTTP and Raku are missing, because chroma defines them in Go code and not in XML files. [doc/departures.md](doc/departures.md) lists every difference from chroma.
 
 ## Install
 
@@ -51,7 +51,7 @@ tokens, err := json.Lexer.Tokenise(`{"tea": 2.5}`)
 
 Speed: 45 times faster than chroma. Through `SpansAppend`, which gives positions in the text instead of strings, 119 times faster.
 
-For every language at once on a Linux server with an amd64 processor, take [reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) instead. It has the lexers as ready machine code, so a program with all of them builds in seconds. It has the functions of chroma's package `lexers`, so a program that uses chroma changes one import, to `github.com/unixfile/reglex-ludicrous`. The program becomes 152 MB.
+If your program needs every language and runs on Linux with an amd64 processor, use [reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) instead. Its lexers are already compiled, so the program builds in seconds. It has the same functions as chroma's package `lexers`, so a program that uses chroma only has to change one import, to `github.com/unixfile/reglex-ludicrous`. The finished program is 152 MB.
 
 Speed: 45 times faster than chroma through chroma's own call, `Tokenise`. Through `SpansAppend` 133 times faster.
 

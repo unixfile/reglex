@@ -417,7 +417,7 @@ func TestFigures(t *testing.T) {
 	}
 	text := index(t)
 	for _, s := range []string{
-		"In Go they are <strong>" + p.GoFaster + " times faster</strong>",
+		"In Go, reglex is <strong>" + p.GoFaster + " times faster</strong>",
 		"the median over " + p.Over + " languages",
 	} {
 		if !strings.Contains(text, s) {
