@@ -262,7 +262,8 @@ func TestDocTables(t *testing.T) {
 }
 
 // TestDocSpeeds checks the table of each way to use reglex, in doc/bench.md,
-// against the records, and that the README gives the same figures.
+// against the records, and that the README gives the same ratios to chroma. It
+// gives no MB/s, since that depends on the computer.
 func TestDocSpeeds(t *testing.T) {
 	read := func(name string) string {
 		b, err := os.ReadFile(name)
@@ -312,9 +313,12 @@ func TestDocSpeeds(t *testing.T) {
 		if row := "| " + w.row + " | " + mb + " | " + times + " | "; !strings.Contains(doc, row) {
 			t.Errorf("doc/bench.md lacks %s", row)
 		}
-		if w.side != "ludicrous-html" && (!strings.Contains(readme, mb+" MB/s") || !strings.Contains(readme, times+" times faster")) {
-			t.Errorf("README.md lacks %s MB/s or %s times faster, of %s", mb, times, w.row)
+		if w.side != "ludicrous-html" && !strings.Contains(readme, times+" times faster") {
+			t.Errorf("README.md lacks %s times faster, of %s", times, w.row)
 		}
+	}
+	if strings.Contains(readme, "MB/s") {
+		t.Error("README.md gives a speed in MB/s")
 	}
 }
 

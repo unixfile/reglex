@@ -49,11 +49,11 @@ tokens, err := json.Lexer.Tokenise(`{"tea": 2.5}`)
 
 `Lexer` is a `chroma.Lexer`, so chroma's styles and formatters take it.
 
-Speed: 161 MB/s, 45 times faster than chroma. Through `SpansAppend`, which gives positions in the text instead of strings, 408 MB/s, 119 times faster.
+Speed: 45 times faster than chroma. Through `SpansAppend`, which gives positions in the text instead of strings, 119 times faster.
 
 For every language at once on a Linux server with an amd64 processor, take [reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) instead. It has the lexers as ready machine code, so a program with all of them builds in seconds. It has the functions of chroma's package `lexers`, so a program that uses chroma changes one import, to `github.com/unixfile/reglex-ludicrous`. The program becomes 152 MB.
 
-Speed: 141 MB/s through chroma's own call, `Tokenise`, 45 times faster than chroma. Through `SpansAppend` 395 MB/s, 133 times faster.
+Speed: 45 times faster than chroma through chroma's own call, `Tokenise`. Through `SpansAppend` 133 times faster.
 
 The command writes the same packages into a module of yours, eg for rules of your own:
 
@@ -74,7 +74,7 @@ reglex c out json
 cc -O2 -Iout main.c out/*.c
 ```
 
-Speed: 386 MB/s, 125 times faster than chroma, without the decoding of UTF-8.
+Speed: 125 times faster than chroma, without the decoding of UTF-8.
 
 The directory needs only a C99 compiler. [doc/c.md](doc/c.md) has a `main.c` and the build for WebAssembly.
 
@@ -94,7 +94,7 @@ for (const [type, value] of json.tokens('{"a": 1}'))
 	console.log(NAMES[type], value);
 ```
 
-Speed: 91 MB/s in Node, 29 times faster than chroma in Go.
+Speed: 29 times faster in Node than chroma in Go.
 
 [npm/README.md](npm/README.md) has its use. The command writes the same modules without npm. This prints the type and the text of each token, with Node:
 
@@ -125,7 +125,7 @@ reglex python out json python
 uv run --with ./out python -c 'import reglex; print(reglex.html("x = 1\n", "python"))'
 ```
 
-Speed: 84 MB/s from text to HTML, 31 times faster than chroma in Go.
+Speed: 31 times faster from text to HTML than chroma in Go.
 
 In a project of your own, `uv add ./out` adds it.
 
@@ -141,7 +141,7 @@ reglex ruby out json ruby
 ruby -e 'require "reglex"; puts Reglex.html("x = 1\n", "ruby")'
 ```
 
-Speed: 82 MB/s from text to HTML, 31 times faster than chroma in Go.
+Speed: 31 times faster from text to HTML than chroma in Go.
 
 ## A theme
 
