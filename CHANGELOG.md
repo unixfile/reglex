@@ -9,6 +9,7 @@
 - A Go package can hold chroma's lexers as packed rules and build its automata as it lexes, so that a program with all languages is smaller than with chroma's lexers. It is on trial and has no documentation yet
 - The search of the downloads takes a whole file name, eg `main.rs`
 - The C lexers and reglex-ludicrous read the name of an embedded language past a NUL, as chroma does. `typescript` with a NUL after it was lexed as TypeScript
+- `Span.TokenType` in Go gives the type of a span as chroma's
 
 ## v0.3.0
 

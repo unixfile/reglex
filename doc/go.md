@@ -53,11 +53,13 @@ A chroma token holds its text as a string, so the garbage collector follows a po
 ```go
 src, spans := l.Spans(text)
 for _, s := range spans {
-	use(chroma.TokenType(s.Type), src[s.Start:s.End])
+	use(s.TokenType(), src[s.Start:s.End])
 }
 ```
 
-A span is three 32-bit numbers: the type, and where the token starts and ends in `src`, in bytes. `src` is the text as the lexer reads it, with `\n` as its line ends and U+FFFD for each byte of bad UTF-8. A text that a lexer made follows it, eg the newline some lexers add to a text without one. `Spans` panics where chroma does, apart from [the departures](departures.md), and on a text of 1 GiB or more, for which `Tokenise` gives an error.
+Take the text of a span from `src`, not from `text`. `src` is the text as the lexer reads it, with `\n` as its line ends and U+FFFD for each byte of bad UTF-8, so in a file with `\r\n` a span's positions are wrong for `text`. After it, `src` has any text that a lexer made, eg the newline some lexers add to a text without one.
+
+A span is three 32-bit numbers: the type, and where the token starts and ends in `src`, in bytes. `s.TokenType()` gives the type as chroma's. `Spans` panics where chroma does, apart from [the departures](departures.md), and on a text of 1 GiB or more, for which `Tokenise` gives an error.
 
 `Spans` makes a new list for each text. A program that lexes many texts can use one list again with `SpansAppend`, which appends to the list it is given:
 

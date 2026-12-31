@@ -41,7 +41,7 @@ func TestSpans(t *testing.T) {
 				}
 				var toks []chroma.Token
 				for _, s := range spans {
-					toks = append(toks, chroma.Token{Type: chroma.TokenType(s.Type), Value: src[s.Start:s.End]})
+					toks = append(toks, chroma.Token{Type: s.TokenType(), Value: src[s.Start:s.End]})
 				}
 				if !slices.Equal(merge(toks), want) {
 					t.Errorf("%s: the spans of %d bytes differ from the tokens", p.file, len(text))

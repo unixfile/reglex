@@ -18,6 +18,10 @@ type Span struct {
 	Start, End int32
 }
 
+// TokenType gives the type of s as chroma's, eg to look up its colour in a
+// chroma.Style.
+func (s Span) TokenType() chroma.TokenType { return chroma.TokenType(s.Type) }
+
 func span(typ chroma.TokenType, start, end int) Span {
 	return Span{int32(typ), int32(start), int32(end)}
 }
@@ -118,11 +122,12 @@ func (r *Run) place(out []Span, toks []chroma.Token, text string) []Span {
 }
 
 // Spans lexes text as Tokenise does and gives a span for each token, with
-// src, the text the spans lie in. src is text with its line ends as \n and
-// each byte of bad UTF-8 as U+FFFD, and text itself where that changes
-// nothing. A text that a lexer made follows it, eg the newline that some
-// lexers add to a text without one. The token of span s is
-// chroma.Token{Type: chroma.TokenType(s.Type), Value: src[s.Start:s.End]}.
+// src, the text the spans lie in. Take the text of a span from src and not
+// from text: src is text with its line ends as \n and each byte of bad UTF-8
+// as U+FFFD, and text itself where that changes nothing. A text that a lexer
+// made follows it, eg the newline that some lexers add to a text without
+// one. The token of span s is
+// chroma.Token{Type: s.TokenType(), Value: src[s.Start:s.End]}.
 // It panics with a Trouble where chroma panics and on a text of MaxText
 // bytes or more.
 func (l *Lexer) Spans(text string) (src string, spans []Span) {
