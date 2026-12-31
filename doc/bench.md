@@ -160,9 +160,21 @@ Two runs give the same result when the multiple of chroma's cycles moved by at m
 
 The benchmark, `BenchmarkCorpus`, takes a language's files in the order of a hash of their paths, until it has 1,000,000 bytes. 43 languages have that much; the rest take all they have. `testdata/corpus/SUMS` holds a hash of the files taken for each language, and the run fails when they differ. `--lang=NAME` times one language, `--all-langs` every one with files and `--rounds=N` sets the rounds, 4 by default.
 
-The record also says how often, and for how many ms, the CPU was slowed down for heat in each part of the run, from the counters under `/sys/devices/system/cpu/cpu*/thermal_throttle`. `table.py` lists the parts where it was. Such a part takes more time, but hardly more cycles. The run recorded here is from before these lines.
+The record also says how often, and for how many ms, heat slowed the CPU down in each part of the run. The figures come from the counters under `/sys/devices/system/cpu/cpu*/thermal_throttle`. `table.py` lists the parts where the CPU was slowed down. Such a part takes more time, but hardly more cycles.
 
 The cycles and branch misses come from the CPU's counters through Linux's `perf_event_open`, in user space, over all threads of the process. They need `kernel.perf_event_paranoid` at 2 or less; without them the benchmark gives the time alone. On a CPU with cores of two kinds they count on the performance cores, so `run.sh` pins the run to those.
+
+## Hugo
+
+[bench/hugo.sh](../bench/hugo.sh) builds the site generator Hugo v0.174.0 as it is and with reglex-compact, a change of one import in three files. It runs Hugo's own highlighting tests on the build with reglex-compact. Then both build two sites in turn, and every file of the sites is compared:
+
+```sh
+bench/hugo.sh WORK OUT
+```
+
+One site is Hugo's own documentation. The other has a page of code for each source file of Hugo and each sample of chroma. `OUT` is the record: the times, the sizes of the two programs and how many files differ. A file that differs between two builds with chroma's lexers is counted separately. The script exits 5 when any other file differs. With `--check` it compares the sites and times nothing.
+
+It needs Go, a C++ compiler, Python 3, curl and Node 22 or later with npm. By default it uses the published module. `--module=DIR` and `--reglex=DIR` make it use another.
 
 ## Comparing two commits
 
