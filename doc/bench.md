@@ -160,6 +160,8 @@ Two runs give the same result when the multiple of chroma's cycles moved by at m
 
 The benchmark, `BenchmarkCorpus`, takes a language's files in the order of a hash of their paths, until it has 1,000,000 bytes. 43 languages have that much; the rest take all they have. `testdata/corpus/SUMS` holds a hash of the files taken for each language, and the run fails when they differ. `--lang=NAME` times one language, `--all-langs` every one with files and `--rounds=N` sets the rounds, 4 by default.
 
+The record also says how often, and for how many ms, the CPU was slowed down for heat in each part of the run, from the counters under `/sys/devices/system/cpu/cpu*/thermal_throttle`. `table.py` lists the parts where it was. Such a part takes more time, but hardly more cycles. The run recorded here is from before these lines.
+
 The cycles and branch misses come from the CPU's counters through Linux's `perf_event_open`, in user space, over all threads of the process. They need `kernel.perf_event_paranoid` at 2 or less; without them the benchmark gives the time alone. On a CPU with cores of two kinds they count on the performance cores, so `run.sh` pins the run to those.
 
 ## Comparing two commits

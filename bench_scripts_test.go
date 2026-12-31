@@ -207,6 +207,69 @@ func TestBenchTable(t *testing.T) {
 	}
 }
 
+// TestThrottled checks what run.sh records of a CPU that is slowed down for
+// heat, and that table.py says in which part of the run it was.
+func TestThrottled(t *testing.T) {
+	cpus := t.TempDir()
+	set := func(cpu string, counts ...string) {
+		dir := filepath.Join(cpus, cpu, "thermal_throttle")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for i, f := range []string{"core_throttle_count", "core_throttle_total_time_ms", "package_throttle_count", "package_throttle_total_time_ms"} {
+			if err := os.WriteFile(filepath.Join(dir, f), []byte(counts[i]+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	read := func(list string) string { return shLib(t, `throttle "$1" "$2"`, cpus, list) }
+	moved := func(before, after string) string { return shLib(t, `throttled "$1" "$2"`, before, after) }
+	set("cpu0", "5", "100", "7", "300")
+	set("cpu2", "9", "900", "7", "300")
+	set("cpu10", "1", "10", "7", "300")
+	all, some := read(""), read("0-1,10")
+	if some != "0 5 100 7 300\n10 1 10 7 300" {
+		t.Errorf("cpus 0-1,10 give %q", some)
+	}
+	if got := moved(all, all); got != "core 0 times 0 ms, processor 0 times 0 ms" {
+		t.Errorf("counters at rest give %q", got)
+	}
+	set("cpu0", "8", "112", "8", "301")
+	set("cpu2", "59", "9900", "8", "301")
+	if got := moved(some, read("0-1,10")); got != "core 3 times 12 ms, processor 1 times 1 ms" {
+		t.Errorf("cpus 0-1,10 throttled give %q", got)
+	}
+	if got := moved(all, read("")); got != "core 50 times 9000 ms, processor 1 times 1 ms" {
+		t.Errorf("all cpus throttled give %q", got)
+	}
+	if got := moved("", ""); got != "unknown" {
+		t.Errorf("no counters give %q", got)
+	}
+	for _, c := range []struct{ line, says string }{
+		{"throttled: core 0 times 0 ms, processor 0 times 0 ms\n", "Throttled: in 0 of 1 parts of the run"},
+		{"throttled: core 3 times 12 ms, processor 1 times 1 ms\n", "Throttled: in 1 of 1 parts of the run\n  round 1, build new, collector on: core 3 times 12 ms, processor 1 times 1 ms"},
+		{"throttled: unknown\n", "Throttled: not known"},
+	} {
+		out, code := tablePy(t, strings.Replace(benchRecord, "seconds: 60\n", c.line+"seconds: 60\n", 1))
+		if code != 0 || !strings.Contains(out, c.says) {
+			t.Errorf("%q: exit %d, want %q\n%s", c.line, code, c.says, out)
+		}
+	}
+	if out, _ := tablePy(t, benchRecord); strings.Contains(out, "Throttled") {
+		t.Errorf("a record without the counters says\n%s", out)
+	}
+}
+
+// shLib runs a command with the functions of bench/lib.sh and gives its output.
+func shLib(t *testing.T, command string, args ...string) string {
+	t.Helper()
+	out, err := exec.Command("sh", append([]string{"-euc", ". bench/lib.sh; " + command, "bench/x"}, args...)...).Output()
+	if err != nil {
+		t.Fatalf("%s: %v", command, err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
 // TestCompareLeadsWithCycles checks that a step between two commits is shown
 // by its cycles, and by its time alone where they were not counted.
 func TestCompareLeadsWithCycles(t *testing.T) {

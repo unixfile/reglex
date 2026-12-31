@@ -81,6 +81,15 @@ bench() {
 		-test.run '^$' -test.bench "$pattern" -test.count 1 -test.timeout 0) >>"$record" 2>&1
 }
 
+# timed TREE CORPUS CPUS PATTERN: run bench, and add to the record what the
+# CPUs were throttled meanwhile.
+timed() {
+	local before='' sys=/sys/devices/system/cpu
+	before=$(throttle "$sys" "$3")
+	bench "$@"
+	field throttled "$(throttled "$before" "$(throttle "$sys" "$3")")"
+}
+
 # stopped: on exit, keep a run that a signal or a busy machine stopped after
 # its build, and end the record otherwise.
 stopped() {
@@ -228,10 +237,10 @@ main() {
 					field memory_limit "$limit"
 					(
 						export GOGC=off GOMEMLIMIT="$limit"
-						bench "$out/build/$side" "$corpus" "$cpus" "$pattern"
+						timed "$out/build/$side" "$corpus" "$cpus" "$pattern"
 					)
 				else
-					bench "$out/build/$side" "$corpus" "$cpus" "$pattern"
+					timed "$out/build/$side" "$corpus" "$cpus" "$pattern"
 				fi
 			done
 		done

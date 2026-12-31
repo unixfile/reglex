@@ -160,6 +160,40 @@ require_idle() {
 	fi
 }
 
+# throttle DIR CPUS: print the throttle counters of the CPUS, eg 0-7,16, or of
+# all when that is empty, from DIR, which is /sys/devices/system/cpu: a line
+# for each CPU with its number, how often and how many ms its core was slowed
+# down for heat, and the same for the whole processor.
+throttle() {
+	local dir="$1" cpus="$2" d='' n='' part=''
+	for d in "$dir"/cpu[0-9]*/thermal_throttle; do
+		[ -r "$d/core_throttle_total_time_ms" ] || continue
+		n=${d%/*}
+		n=${n##*/cpu}
+		if [ -n "$cpus" ]; then
+			part=$(printf '%s\n' "$cpus" | tr , '\n' | awk -F- -v n="$n" 'n + 0 >= $1 + 0 && n + 0 <= $NF + 0')
+			[ -n "$part" ] || continue
+		fi
+		printf '%s %s %s %s %s\n' "$n" "$(cat "$d/core_throttle_count")" "$(cat "$d/core_throttle_total_time_ms")" \
+			"$(cat "$d/package_throttle_count")" "$(cat "$d/package_throttle_total_time_ms")"
+	done
+}
+
+# throttled BEFORE AFTER: print what the counters moved between two outputs of
+# throttle, for the core that moved most and for the whole processor, or
+# unknown where the CPU has none.
+throttled() {
+	printf '%s\n\n%s\n' "$1" "$2" | awk '
+		function most(i, x) { if (x > max[i]) max[i] = x }
+		NF == 0 { after = 1 }
+		NF == 5 && !after { for (i = 2; i <= 5; i++) old[$1, i] = $i }
+		NF == 5 && after { seen = 1; for (i = 2; i <= 5; i++) most(i, $i - old[$1, i]) }
+		END {
+			if (!seen) print "unknown"
+			else printf "core %d times %d ms, processor %d times %d ms\n", max[2], max[3], max[4], max[5]
+		}'
+}
+
 # write_lexers TREE LOG: write every lexer of TREE as Go and as C into it,
 # both at the same time.
 write_lexers() {

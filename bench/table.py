@@ -57,7 +57,7 @@ class Record:
         self.times = collections.defaultdict(list)
         self.texts = collections.defaultdict(set)
         self.counts = collections.defaultdict(dict)
-        self.warnings = []
+        self.throttled = []
         now = {}
         for line in lines:
             m = re.match(r"BenchmarkCorpus/lang=(\S+)/lexer=(\w+?)(?:-\d+)?\s+\d+\s(.*)", line)
@@ -74,6 +74,8 @@ class Record:
             key, value = m.groups()
             if key in ("round", "build", "collector", "side", "run"):
                 now[key] = value
+            elif key == "throttled":
+                self.throttled.append((dict(now), value))
             elif "side" in now and re.match(r"(Test\w+|tests)\.", key):
                 self.counts[now["side"], now["run"]][key] = value
             else:
@@ -197,6 +199,19 @@ def speeds(r, unit, collector, first, rows=True):
         print(f"Go, spans in a used list over Go, spans: a median {statistics.median(r.median(x, 'append', unit, collector=collector) / r.median(x, 'spans', unit, collector=collector) for x in r.langs()):.2f}")
     print("Median spread of the rounds: " + ", ".join(
         f"{100 * r.spread(s, unit, collector=collector):.1f}% for {n}" for s, n in {"chroma": "chroma", **sides}.items()) + "\n")
+
+
+def throttled(r):
+    """Say in which parts of the run the CPU was slowed down for heat."""
+    if not r.throttled:
+        return
+    if any(v == "unknown" for _, v in r.throttled):
+        print("Throttled: not known, the CPU has no counters for it")
+        return
+    hot = [(now, v) for now, v in r.throttled if re.search(r"[1-9]", v)]
+    print(f"Throttled: in {len(hot)} of {len(r.throttled)} parts of the run")
+    for now, v in hot:
+        print(f"  round {now['round']}, build {now['build']}, collector {now['collector']}: {v}")
 
 
 def steps(r):
@@ -342,6 +357,7 @@ def main(args):
             steps(r)
         else:
             times(r)
+        throttled(r)
         return 0
     try:
         with open(path, encoding="utf-8") as f:

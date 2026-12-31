@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `bench/calls.sh` times reglex-ludicrous, the JavaScript, the Python package and the gem beside chroma, and [doc/bench.md](doc/bench.md) has the speed of each
+- `bench/run.sh` records whether the CPU was slowed down for heat while it timed
 - Two builds of the Python package for Windows give the same file
 - `examples/` has six small programs that use reglex, each run with `make`
 - The homepage shows how to start in Python and Ruby, and says why there is no command for macOS
