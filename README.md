@@ -4,7 +4,7 @@ reglex is a syntax highlighting library for JavaScript, C, Go, Python and Ruby. 
 
 reglex brings the lexers of [chroma](https://github.com/alecthomas/chroma), a highlighting library written in Go, to programs beyond Go, with the same tokens and themes. The JavaScript version also runs in the browser, and languages such as Rust and Zig can call the C version. The Go version is 45 times faster than chroma, and the C version is 125 times faster.[^29]
 
-Every version is checked against chroma, token by token: on 29,770 files of real projects and on 57,882,935 texts made to take each way through the lexers. No output differed. [doc/checks.md](doc/checks.md) has the results, and one command repeats them.
+Every version is checked against chroma, token by token: on 29,770 files of real projects and on 57,882,935 texts made to follow each path through the lexers. No output differed. [doc/checks.md](doc/checks.md) has the results, and one command repeats the checks.
 
 You can [download the lexers](https://reglex.frans.sh/downloads.html) you need ready-made as JavaScript or C, or get them [as a Go module](https://github.com/unixfile/reglex-go). You can also generate them yourself with the command `reglex`, which makes the Python package and the Ruby gem as well.
 
@@ -57,11 +57,11 @@ If your program needs every language and runs on Linux with an amd64 processor, 
 
 Speed: 45 times faster than chroma when called the same way. A function that gives only the positions of the tokens is 133 times faster than chroma. Its lexers come from the C version and are compiled to machine code.
 
-If your program needs every language on any other system, or has to stay small, use [reglex-compact](https://github.com/unixfile/reglex-compact). It too has the functions of chroma's `lexers`, so you change one import, to `github.com/unixfile/reglex-compact`. The program is over 1 MB smaller than with chroma's own lexers and builds as fast.
+If your program needs every language on any other system, or has to stay small, use [reglex-compact](https://github.com/unixfile/reglex-compact). It too has the functions of chroma's `lexers`, so you change one import, to `github.com/unixfile/reglex-compact`. The program is over 1 MB smaller than one with chroma's own lexers and builds as fast as that one.
 
-Speed: 23 times faster than chroma. It packs the rules as data and builds its automata as it lexes, where reglex-go has them as code.
+Speed: 23 times faster than chroma. reglex-compact packs the rules as data and builds its automata as it lexes. reglex-go has both as code.
 
-The command writes the packages of reglex-go into a module of yours, eg for rules of your own. `reglex compact` does the same for the package of reglex-compact:
+The command writes the packages of reglex-go into a module of yours, eg to include rules of your own. `reglex compact` does the same for the package of reglex-compact:
 
 ```sh
 reglex go lexers json
@@ -130,7 +130,7 @@ With [uv](https://docs.astral.sh/uv/) this writes a file as a web page, with not
 uvx reglex setup.py > setup.html
 ```
 
-`uv add reglex` adds the package, with every lexer, to a project. For a small one, this writes a package with the lexers you name and runs it, which takes a C compiler:
+`uv add reglex` adds the package, with every lexer, to a project. To have only the lexers you name, write a package of your own. This writes one and runs it, and needs a C compiler:
 
 ```sh
 reglex python out json python
@@ -213,7 +213,7 @@ Options:
 
 To use the lexers:
 
-- [examples](examples): small programs in C, Go, Python, Ruby, Rust and a web page, each run with `make`
+- [examples](examples): small programs in C, Go, Python, Ruby and Rust, and a web page, each run with `make`
 - [doc/go.md](doc/go.md): the generated Go, a program with it, and how large it is
 - [doc/c.md](doc/c.md): the generated C, its bounds, compiler flags, WebAssembly and fuzzing
 - [doc/js.md](doc/js.md): the generated JavaScript, in a page, and the runtime

@@ -44,7 +44,7 @@ import "github.com/unixfile/reglex-compact"
 tokens, err := lexers.Get("json").Tokenise(`{"tea": 2.5}`)
 ```
 
-It holds each rule as packed instructions instead of Go code. An automaton is built state by state as texts come to it, and kept for the next text. So the program is small and builds fast, and the lexers are slower than those of reglex-go:
+It holds each rule as packed instructions instead of Go code. Each state of an automaton is built when a text first reaches it, and kept for the next text. So the program is small and builds fast, and the lexers are slower than those of reglex-go:
 
 | | Times faster than chroma | Program with every language |
 |---|---|---|
@@ -52,7 +52,7 @@ It holds each rule as packed instructions instead of Go code. An automaton is bu
 | reglex-compact | 23 | 6.6 MB |
 | reglex-go | 45 | 334 MB |
 
-The command writes the package into a module of yours, with the languages you name or all, and with rules of your own:
+The command writes the package into a module of yours. It includes the languages you name, or all of them, and rules of your own:
 
 ```sh
 reglex compact lexers --all mine.xml
@@ -86,9 +86,9 @@ for _, s := range spans {
 }
 ```
 
-Take the text of a span from `src`, not from `text`. `src` is the text as the lexer reads it, with `\n` as its line ends and U+FFFD for each byte of bad UTF-8, so in a file with `\r\n` a span's positions are wrong for `text`. After it, `src` has any text that a lexer made, eg the newline some lexers add to a text without one.
+Take the text of a span from `src`, not from `text`. `src` is the text as the lexer reads it, with `\n` as its line ends and U+FFFD for each byte of bad UTF-8, so in a file with `\r\n` a span's positions are wrong for `text`. At its end, `src` also has any text that a lexer added, eg the newline that some lexers add to a text that does not end with one.
 
-A span is three 32-bit numbers: the type, and where the token starts and ends in `src`, in bytes. `s.TokenType()` gives the type as chroma's. `Spans` gives an error where chroma panics, apart from [the departures](departures.md), and on a text of 1 GiB or more. `Tokenise` gives an error for such a text and panics where chroma does.
+A span is three 32-bit numbers: the type, and where the token starts and ends in `src`, in bytes. `s.TokenType()` gives the type as a chroma token type. `Spans` gives an error on a text of 1 GiB or more. It also gives one where chroma panics, except in the cases that [the departures](departures.md) list. `Tokenise` gives an error for such a text and panics where chroma does.
 
 `Spans` makes a new list for each text. A program that lexes many texts can use one list again with `SpansAppend`, which appends to the list it is given:
 
@@ -119,7 +119,7 @@ import "github.com/unixfile/reglex/rt/html"
 page = html.Append(page[:0], l, text)
 ```
 
-The HTML is that of chroma's formatter with `WithClasses(true)`, byte for byte, with neighbouring tokens of one type merged: a `pre` with the class `chroma`, an element for each line and one for each token. The style sheets of [themes.md](themes.md) fit it. `AppendInline` leaves out the `pre` and the elements of the lines, as chroma does with `PreventSurroundingPre(true)`. `AppendSpans` and `AppendSpansInline` do the same for spans that the program already has. `Append` panics where `Spans` gives an error, so a program that wants the error calls `SpansAppend` and `AppendSpans`.
+The HTML is that of chroma's formatter with `WithClasses(true)`, byte for byte, except that neighbouring tokens of one type are merged. It has a `pre` with the class `chroma`, an element for each line and one for each token. The style sheets of [themes.md](themes.md) fit it. `AppendInline` leaves out the `pre` and the elements of the lines, as chroma does with `PreventSurroundingPre(true)`. `AppendSpans` and `AppendSpansInline` do the same for spans that the program already has. `Append` panics where `Spans` gives an error, so a program that wants the error calls `SpansAppend` and `AppendSpans`.
 
 `html.New` gives a writer for any other form that chroma's formatter has, eg with the colours in the elements themselves. It learns the form from the formatter once, so keep the writer. Many goroutines may use one. `formatter` is one from chroma's package `formatters/html`, and `style` one of its `styles`:
 
@@ -214,7 +214,7 @@ These are programs that print the tokens of an argument, built on 2026-12-29 wit
 
 The first language brings the runtime and a part of chroma with it. To check a figure, import the language in place of JSON in the program at the top of this page.
 
-With reglex-compact and all languages, a program that prints the tokens of a file has 4,919,456 bytes, against 6,287,520 with chroma's lexers, built the same way on 2026-12-31.
+With reglex-compact and all languages, a program that prints the tokens of a file is 4,919,456 bytes, against 6,287,520 with chroma's lexers, built the same way on 2026-12-31.
 
 All 320 lexers are 13.8 million lines of Go, 307 MB, on 2026-12-29. JSON alone is 6,106 lines. A program holds little of its lexers in memory, since the kernel reads in only the pages it touches; [speed.md](speed.md) has the figures.
 

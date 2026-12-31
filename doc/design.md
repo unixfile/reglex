@@ -25,18 +25,18 @@ A pattern means what regexp2, chroma's regex engine, matches. So reglex takes ea
 
 ## Failed splits
 
-A backtracking matcher can try the same text in exponentially many ways. A match therefore starts to remember where it has failed once it has taken 1,000 steps and 16 more for each character it has come past. The match of a long string goes on and never back, so it remembers nothing.
+A backtracking matcher can try the same text in exponentially many ways. After 1,000 steps, plus 16 for each character it has passed, a match therefore starts to remember where it has failed. The match of a long string only moves forward, so it remembers nothing.
 
-From most splits the outcome depends on the position alone, or on the position and the text of the groups that a backreference reads later. reglex marks these. A run that comes back to such a split at the same position, with the same text in those groups, fails at once.
+For most splits the outcome depends on the position alone, or on the position and the text of the groups that a backreference reads later. reglex marks these. A run that comes back to such a split at the same position, with the same text in those groups, fails at once.
 
-The text does not change while it is lexed, so what has failed once fails for all later matches of the rule too. The lexer keeps the failed splits of a rule until the text ends. After a match that took so many steps in vain, the matches of its rule remember from their start. Without that, a rule that reads to the end of the text and fails there would do so again at each position.
+The text does not change while it is lexed, so what has failed once fails for all later matches of the rule too. The lexer keeps the failed splits of a rule until the text ends. Once a match has reached that number of steps and failed, later matches of its rule remember failed splits from their first step. Without that, a rule that reads to the end of the text and fails there would do so again at each position.
 
 Four more things keep a text from taking time that grows with the square of its length:
 
-- Where every way to a match has to read a group's text again, the split fails at once if that text does not come any more, or not before a character that no way can pass, eg the end of the line
-- A loop that takes all it can remembers a long run, and does not read it again
+- Where every path to a match has to read a group's text again, the split fails at once if that text does not occur later. It also fails if the text occurs only after a character that no path can pass, eg the end of the line
+- When a loop takes all it can, it remembers a long run and does not read it again
 - An automaton that keeps reading far past the ends of its matches is given up for that text, and the state tries its rules in order
-- chroma stops a lexer that matches nothing 1,000 times in a row. Where those rounds repeat, reglex skips them
+- chroma stops a lexer after 1,000 empty matches in a row. Where those matches repeat, reglex skips them
 
 Three of chroma's rules stay slow even so, and [departures.md](departures.md) gives the form reglex writes instead.
 

@@ -36,7 +36,7 @@ The name says which instructions there are, not how they run. Pike's machine fol
 | `jmp X` | go to X |
 | `match` | succeed; inside `look` or `cut`, end the body |
 
-`split` may carry the flag `memo`: whether the rest of the run matches depends on the position alone. A run that comes back to this split at a position it has failed from therefore fails at once. A runtime may ignore the flag and still match the same; it only bounds the time.
+`split` may carry the flag `memo`. It means that the position alone decides whether the rest of the run matches. A run that comes back to this split at a position it has failed from therefore fails at once. A runtime may ignore the flag and still find the same matches. The flag only bounds the time.
 
 ## Pike
 

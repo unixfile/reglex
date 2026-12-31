@@ -18,6 +18,6 @@ make
 
 `make` in this directory lists the examples, and `make test` runs them all and compares what they print. The four that write HTML give [the same page](tea.html).
 
-`go-terminal` takes the lexer from the module [reglex-go](https://github.com/unixfile/reglex-go). The others write their lexers with the command `reglex` into `out/`. The command is built from this checkout, which takes Go. To use one that you have installed, run `make REGLEX=reglex`.
+`go-terminal` takes the lexer from the module [reglex-go](https://github.com/unixfile/reglex-go). The others write their lexers with the command `reglex` into `out/`. The command is built from this checkout, so you need Go. To use one that you have installed, run `make REGLEX=reglex`.
 
 A new example is a directory with a Makefile that sets a few variables and includes [example.mk](example.mk), which describes them.

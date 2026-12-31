@@ -5,16 +5,16 @@
 - `Spans` and `SpansAppend` in Go give an error as a third result, where they panicked before. Each call has to change: `src, spans, err := l.Spans(text)`. The calls are now the same in reglex-go and reglex-ludicrous
 - The Python package is on PyPI and has a command: `uvx reglex setup.py > setup.html` writes a file as a web page, with nothing installed first
 - `bench/calls.sh` times reglex-ludicrous, the JavaScript, the Python package and the gem beside chroma, and [doc/bench.md](doc/bench.md) has the speed of each
-- `bench/run.sh` records whether the CPU was slowed down for heat while it timed
+- `bench/run.sh` records whether heat slowed the CPU down during the timing
 - Two builds of the Python package for Windows give the same file
 - `examples/` has six small programs that use reglex, each run with `make`
 - The homepage shows how to start in Python and Ruby, and says why there is no command for macOS
-- The Go module [reglex-compact](https://github.com/unixfile/reglex-compact) has every language in a program smaller than with chroma's own lexers, and is 23 times faster than they are. A program that uses chroma changes one import. `reglex compact` writes the same package, with rules of your own too
+- The Go module [reglex-compact](https://github.com/unixfile/reglex-compact) has every language. A program that uses it is smaller than one with chroma's own lexers, and it lexes 23 times faster than they do. A program that uses chroma changes one import. `reglex compact` writes the same package, with rules of your own too
 - The search on the downloads page now accepts a whole file name, eg `main.rs`
-- The C lexers and reglex-ludicrous read the name of an embedded language past a NUL, as chroma does. `typescript` with a NUL after it was lexed as TypeScript
-- Small texts made to be slow no longer hold a CPU for minutes. A file of 4 KB in LilyPond took over a minute. Of 845 such texts that fuzzing found, each now takes under two seconds in every version
-- The C lexers leave out the empty tokens of a state that goes round without reading, which took 500 MB of memory for a file of 64 KB in Jungle
-- `Span.TokenType` in Go gives the type of a span as chroma's
+- The C lexers and reglex-ludicrous read the name of an embedded language past a NUL, as chroma does. Before, they lexed `typescript` followed by a NUL as TypeScript
+- Small texts made to be slow no longer hold a CPU for minutes. A file of 4 KB in LilyPond took over a minute. Fuzzing found 845 such texts. Each now takes under two seconds in every version
+- The C lexers leave out the empty tokens of a state that loops without reading any text. Those tokens took 500 MB of memory for a file of 64 KB in Jungle
+- `Span.TokenType` in Go gives the type of a span as a chroma token type
 
 ## v0.3.0
 

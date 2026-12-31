@@ -23,11 +23,11 @@ The package is called `lexers`, as chroma's is. Styles and formatters stay chrom
 
 The speed is the median of 25 languages, on about 1 MB of real files for each. A program with reglex-compact builds as fast as one with chroma. The rules are packed in one file, and a lexer is made the first time that a text needs it.
 
-reglex-go has each rule as Go code. It is the faster one for a program that needs only a few languages, at a few MB for each.
+reglex-go has each rule as Go code. It is the faster one for a program that needs only a few languages. Each language adds a few MB.
 
 ## Positions instead of strings
 
-Most lexers are an `*rt.Lexer` of [reglex](https://github.com/unixfile/reglex). `SpansAppend` gives where each token starts and ends, in a list that you can use again, and is 38 times faster than chroma's call:
+Most lexers have the type `*rt.Lexer` from [reglex](https://github.com/unixfile/reglex). `SpansAppend` gives the start and end of each token in a list that you can reuse. It is 38 times faster than chroma's call:
 
 ```go
 import "github.com/unixfile/reglex/rt"
@@ -40,10 +40,10 @@ if l, ok := lexers.Get("json").(*rt.Lexer); ok {
 ## Versions of chroma
 
 - The lexers are made from those of chroma CHROMA, and their tokens are compared with that version's
-- The module needs chroma CHROMA or a later v3. The lexers stay those of CHROMA then
+- The module needs chroma CHROMA or a later v3. With a later v3, the lexers are still those of CHROMA
 - Raku and Plan 9 rc run as chroma's own Go code, at chroma's speed
 
-Two things differ from chroma's tokens: empty ones are left out, and some runs of one-character tokens of one type come as one.
+Two things differ from chroma's tokens: empty tokens are left out, and some runs of single-character tokens of the same type are merged into one token.
 
 ## Changes
 

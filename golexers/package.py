@@ -96,7 +96,7 @@ go build ./... &
 
 - In CI, keep the directory that `go env GOCACHE` names between runs
 
-If you need every language, a small program and quick builds more than the last bit of speed, use [reglex-compact](https://github.com/unixfile/reglex-compact). It is still 23 times faster than chroma.
+If every language, a small program and quick builds matter more to you than the last bit of speed, use [reglex-compact](https://github.com/unixfile/reglex-compact). It is still 23 times faster than chroma.
 
 ## Versions of chroma
 
