@@ -34,6 +34,32 @@ A package has the name of its directory, except that Go's is `golexer`, since `g
 
 `json.Lexer` is an `rt.Lexer`. A program that uses chroma can take it as a `chroma.Lexer` and keep its styles and formatters. `rt` is reglex's runtime package, `github.com/unixfile/reglex/rt`: chroma's loop of states, its delegation and emitters, and the state a matcher works in. `rt.Version()` gives its version, as Go recorded it in the program.
 
+## Every language in a small program
+
+The module [reglex-compact](https://github.com/unixfile/reglex-compact) has every language in one package, `lexers`, with the functions of chroma's package of that name. A program that uses chroma changes one import:
+
+```go
+import "github.com/unixfile/reglex-compact"
+
+tokens, err := lexers.Get("json").Tokenise(`{"tea": 2.5}`)
+```
+
+It holds each rule as packed instructions instead of Go code. An automaton is built state by state as texts come to it, and kept for the next text. So the program is small and builds fast, and the lexers are slower than those of reglex-go:
+
+| | Times faster than chroma | Program with every language |
+|---|---|---|
+| chroma | 1 | 7.9 MB |
+| reglex-compact | 23 | 6.6 MB |
+| reglex-go | 45 | 334 MB |
+
+The command writes the package into a module of yours, with the languages you name or all, and with rules of your own:
+
+```sh
+reglex compact lexers --all mine.xml
+```
+
+Raku and Plan 9 rc are chroma's own lexers there, since chroma has them as Go code. `--all` brings them along. Haxe and HTTP, which chroma has as Go code too, are reglex's.
+
 ## Lexers of your own
 
 The command writes the same packages into a module of yours, eg from an XML file with rules of your own:
@@ -187,6 +213,8 @@ These are programs that print the tokens of an argument, built on 2026-12-29 wit
 | chroma v3.1.1, all its languages | 6,275,232 |
 
 The first language brings the runtime and a part of chroma with it. To check a figure, import the language in place of JSON in the program at the top of this page.
+
+With reglex-compact and all languages, a program that prints the tokens of a file has 4,919,456 bytes, against 6,287,520 with chroma's lexers, built the same way on 2026-12-31.
 
 All 320 lexers are 13.8 million lines of Go, 307 MB, on 2026-12-29. JSON alone is 6,106 lines. A program holds little of its lexers in memory, since the kernel reads in only the pages it touches; [speed.md](speed.md) has the figures.
 

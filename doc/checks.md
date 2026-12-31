@@ -4,7 +4,7 @@ reglex's one test of correctness is that its tokens are chroma's. The tests comp
 
 ## Running them
 
-[bench/check.sh](../bench/check.sh) runs every check on a commit, from a clone of the repository: on the instructions, the generated Go, C and JavaScript, with chroma's samples, with files of real projects and with texts made from the automata. It needs Go, git, node, a C compiler and 7.5 GB for the files, which it fetches into `CORPUS`.
+[bench/check.sh](../bench/check.sh) runs every check on a commit, from a clone of the repository: on the instructions, the generated Go, C and JavaScript and the compact Go, with chroma's samples, with files of real projects and with texts made from the automata. It needs Go, git, node, a C compiler and 7.5 GB for the files, which it fetches into `CORPUS`.
 
 ```sh
 bench/check.sh CORPUS OUT

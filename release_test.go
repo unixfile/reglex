@@ -255,6 +255,35 @@ func TestReleaseGo(t *testing.T) {
 	}
 }
 
+// TestReleaseCompact writes the module reglex-compact and runs its own test.
+func TestReleaseCompact(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 is not installed")
+	}
+	dir := releaseRepo(t)
+	if got, want := run(t, dir, "./release.sh", "compact"), "release/reglex-compact\n"; got != want {
+		t.Fatalf("release.sh wrote %q, want %q", got, want)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "release/SHA256SUMS")); err == nil {
+		t.Error("release.sh compact wrote SHA256SUMS")
+	}
+	at := filepath.Join(dir, "release/reglex-compact")
+	version := strings.TrimSpace(run(t, dir, "git", "describe", "--tags", "--always"))
+	if b, err := os.ReadFile(filepath.Join(at, "VERSION")); err != nil || string(b) != releaseVersion(t, dir, version) {
+		t.Errorf("VERSION, %v, is\n%s", err, b)
+	}
+	readme, err := os.ReadFile(filepath.Join(at, "README.md"))
+	if err != nil || strings.Contains(string(readme), "CHROMA") {
+		t.Errorf("README.md, %v, does not name chroma's version", err)
+	}
+	sums, err := os.ReadFile("go.sum")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(at, "go.sum"), sums)
+	run(t, at, "go", "test", "./...")
+}
+
 // TestReleaseLexers unpacks the archives of the lexers as C and as
 // JavaScript and runs the docs' example with each.
 func TestReleaseLexers(t *testing.T) {

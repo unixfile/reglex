@@ -57,7 +57,11 @@ If your program needs every language and runs on Linux with an amd64 processor, 
 
 Speed: 45 times faster than chroma when called the same way. A function that gives only the positions of the tokens is 133 times faster than chroma. Its lexers come from the C version and are compiled to machine code.
 
-The command writes the same packages into a module of yours, eg for rules of your own:
+If your program needs every language on any other system, or has to stay small, use [reglex-compact](https://github.com/unixfile/reglex-compact). It too has the functions of chroma's `lexers`, so you change one import, to `github.com/unixfile/reglex-compact`. The program is over 1 MB smaller than with chroma's own lexers and builds as fast.
+
+Speed: 23 times faster than chroma. It packs the rules as data and builds its automata as it lexes, where reglex-go has them as code.
+
+The command writes the packages of reglex-go into a module of yours, eg for rules of your own. `reglex compact` does the same for the package of reglex-compact:
 
 ```sh
 reglex go lexers json

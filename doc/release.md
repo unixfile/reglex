@@ -71,9 +71,9 @@ The package `reglex-wasm` comes from [wasm/](../wasm) in the same way. It is not
 
 ## The Go modules
 
-Two Go modules hold finished lexers, each in a git repository of its own with one commit and one tag for a version. Both need `rt` of the same version, so reglex's tag must be public before `go mod tidy` can write their `go.sum`.
+Three Go modules hold finished lexers, each in a git repository of its own with one commit and one tag for a version. All need `rt` of the same version, so reglex's tag must be public before `go mod tidy` can write their `go.sum`.
 
-`./release.sh go` writes `reglex-go`, every lexer as Go code, into `release/reglex-go`. The other files of a release do not include it.
+`./release.sh go` writes `reglex-go`, every lexer as Go code, into `release/reglex-go`. `./release.sh compact` writes `reglex-compact`, every lexer as packed rules, into `release/reglex-compact`. The other files of a release include neither.
 
 `reglex-ludicrous`, every lexer as machine code, takes gcc over an hour. [ludicrous.md](ludicrous.md) has the commands.
 

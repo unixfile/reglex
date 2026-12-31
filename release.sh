@@ -1,7 +1,7 @@
 #!/bin/sh
 # release.sh: pack reglex into a tarball per platform, and every lexer as C,
 # as JavaScript, as WebAssembly and as Python and Ruby packages, and write the
-# page or the Go module reglex-go.
+# page or one of the Go modules reglex-go and reglex-compact.
 # doc/release.md describes it.
 set -eu
 
@@ -42,6 +42,8 @@ of the files it wrote. An ARTIFACT is:
   go       reglex-go/, the Go module with every lexer finished, for its own
            repository; it is not among the files built by default, and
            SHA256SUMS leaves it out
+  compact  reglex-compact/, the Go module with every lexer as packed rules, for
+           its own repository, in the same way
   site     site/, the page that offers all of these, and each lexer alone;
            it brings the others along
 
@@ -169,18 +171,19 @@ pack_npm() {
 	archive "$stage" "reglex-$version-npm.tgz"
 }
 
-# write_go SOURCE VERSION: write the Go module reglex-go, which needs reglex at
-# VERSION, or in this directory if that is no tag.
-write_go() {
-	local source="$1" version="$2" root="$PWD" local_dir=yes
+# write_module NAME DIR SOURCE VERSION: write the Go module NAME with the
+# package.py in DIR of SOURCE. It needs reglex at VERSION, or in this directory
+# if that is no tag.
+write_module() {
+	local name="$1" dir="$2" source="$3" version="$4" root="$PWD" local_dir=yes
 	! git describe --tags --exact-match >/dev/null 2>&1 || local_dir=
-	rm -rf -- release/reglex-go.part
-	"$source/golexers/package.py" ${local_dir:+"--reglex-dir=$root"} "$tmp/reglex" release/reglex-go.part \
+	rm -rf -- "release/${name:?}.part"
+	"$source/$dir/package.py" ${local_dir:+"--reglex-dir=$root"} "$tmp/reglex" "release/$name.part" \
 		"$([ -n "$local_dir" ] && echo v0.0.0 || echo "$version")" ||
-		error 5 'the module reglex-go does not build'
-	rm -rf -- release/reglex-go
-	mv -- release/reglex-go.part release/reglex-go
-	echo release/reglex-go
+		error 5 "the module $name does not build"
+	rm -rf -- "release/${name:?}"
+	mv -- "release/$name.part" "release/$name"
+	echo "release/$name"
 }
 
 # pack_wasm SOURCE VERSION: write every lexer as WebAssembly as an npm package.
@@ -261,9 +264,9 @@ main() {
 		shift
 	done
 	for artifact in "$@"; do
-		case " $platforms c js npm wasm python ruby go site " in
+		case " $platforms c js npm wasm python ruby go compact site " in
 		*" $artifact "*) ;;
-		*) usage_error "not one of $platforms c js npm wasm python ruby go site: $artifact" ;;
+		*) usage_error "not one of $platforms c js npm wasm python ruby go compact site: $artifact" ;;
 		esac
 	done
 	for cmd in go git tar gzip xz sha256sum; do
@@ -319,7 +322,8 @@ main() {
 	for artifact in "$@"; do
 		case $artifact in
 		site) write_site "$source" ;;
-		go) write_go "$source" "$version" ;;
+		go) write_module reglex-go golexers "$source" "$version" ;;
+		compact) write_module reglex-compact compact "$source" "$version" ;;
 		*/*) pack_command "$artifact" "$source" "$version" "$flags" ;;
 		npm) pack_npm "$source" "$version" ;;
 		wasm) pack_wasm "$source" "$version" ;;
