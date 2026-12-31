@@ -148,7 +148,10 @@ func main() {
 	}
 	var out [][]chroma.Token
 	for _, c := range calls {
-		src, spans := rt.Registered(c.Lexer).Spans(c.Text)
+		src, spans, err := rt.Registered(c.Lexer).Spans(c.Text)
+		if err != nil {
+			panic(err)
+		}
 		toks := []chroma.Token{}
 		for _, s := range spans {
 			toks = append(toks, chroma.Token{Type: chroma.TokenType(s.Type), Value: src[s.Start:s.End]})

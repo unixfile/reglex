@@ -51,7 +51,10 @@ Here `l` is a lexer, eg `json.Lexer`. Its `Tokenise` gives chroma's tokens one a
 A chroma token holds its text as a string, so the garbage collector follows a pointer for every token of a list. `Spans` gives the same tokens without strings:
 
 ```go
-src, spans := l.Spans(text)
+src, spans, err := l.Spans(text)
+if err != nil {
+	return err
+}
 for _, s := range spans {
 	use(s.TokenType(), src[s.Start:s.End])
 }
@@ -59,7 +62,7 @@ for _, s := range spans {
 
 Take the text of a span from `src`, not from `text`. `src` is the text as the lexer reads it, with `\n` as its line ends and U+FFFD for each byte of bad UTF-8, so in a file with `\r\n` a span's positions are wrong for `text`. After it, `src` has any text that a lexer made, eg the newline some lexers add to a text without one.
 
-A span is three 32-bit numbers: the type, and where the token starts and ends in `src`, in bytes. `s.TokenType()` gives the type as chroma's. `Spans` panics where chroma does, apart from [the departures](departures.md), and on a text of 1 GiB or more, for which `Tokenise` gives an error.
+A span is three 32-bit numbers: the type, and where the token starts and ends in `src`, in bytes. `s.TokenType()` gives the type as chroma's. `Spans` gives an error where chroma panics, apart from [the departures](departures.md), and on a text of 1 GiB or more. `Tokenise` gives an error for such a text and panics where chroma does.
 
 `Spans` makes a new list for each text. A program that lexes many texts can use one list again with `SpansAppend`, which appends to the list it is given:
 
@@ -67,7 +70,11 @@ A span is three 32-bit numbers: the type, and where the token starts and ends in
 var spans []rt.Span
 for _, text := range texts {
 	var src string
-	src, spans = l.SpansAppend(spans[:0], text)
+	var err error
+	src, spans, err = l.SpansAppend(spans[:0], text)
+	if err != nil {
+		return err
+	}
 	use(src, spans)
 }
 ```
@@ -86,7 +93,7 @@ import "github.com/unixfile/reglex/rt/html"
 page = html.Append(page[:0], l, text)
 ```
 
-The HTML is that of chroma's formatter with `WithClasses(true)`, byte for byte, with neighbouring tokens of one type merged: a `pre` with the class `chroma`, an element for each line and one for each token. The style sheets of [themes.md](themes.md) fit it. `AppendInline` leaves out the `pre` and the elements of the lines, as chroma does with `PreventSurroundingPre(true)`. `AppendSpans` and `AppendSpansInline` do the same for spans that the program already has.
+The HTML is that of chroma's formatter with `WithClasses(true)`, byte for byte, with neighbouring tokens of one type merged: a `pre` with the class `chroma`, an element for each line and one for each token. The style sheets of [themes.md](themes.md) fit it. `AppendInline` leaves out the `pre` and the elements of the lines, as chroma does with `PreventSurroundingPre(true)`. `AppendSpans` and `AppendSpansInline` do the same for spans that the program already has. `Append` panics where `Spans` gives an error, so a program that wants the error calls `SpansAppend` and `AppendSpans`.
 
 `html.New` gives a writer for any other form that chroma's formatter has, eg with the colours in the elements themselves. It learns the form from the formatter once, so keep the writer. Many goroutines may use one. `formatter` is one from chroma's package `formatters/html`, and `style` one of its `styles`:
 

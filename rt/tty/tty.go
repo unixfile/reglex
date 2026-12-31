@@ -129,10 +129,13 @@ const maxKept = 1 << 16
 var lists = sync.Pool{New: func() any { return new([]rt.Span) }}
 
 // Append lexes text with l and appends it to dst. It panics where SpansAppend
-// does. What dst has room for past its end may be written over.
+// gives an error. What dst has room for past its end may be written over.
 func (w *Writer) Append(dst []byte, l *rt.Lexer, text string) []byte {
 	list := lists.Get().(*[]rt.Span)
-	src, spans := l.SpansAppend((*list)[:0], text)
+	src, spans, err := l.SpansAppend((*list)[:0], text)
+	if err != nil {
+		panic(err)
+	}
 	dst = w.AppendSpans(dst, src, spans)
 	if cap(spans) <= maxKept {
 		*list = spans

@@ -81,7 +81,7 @@ func benchCorpus(b *testing.B, p *pair, byName map[string]*pair, texts []sample,
 	if p.gen != nil {
 		sides = append(sides, lexer("gen", p.gen),
 			side{"spans", func(_ *testing.B, i int) { p.gen.Spans(texts[i].text) }},
-			side{"append", func(_ *testing.B, i int) { _, used = p.gen.SpansAppend(used[:0], texts[i].text) }})
+			side{"append", func(_ *testing.B, i int) { _, used, _ = p.gen.SpansAppend(used[:0], texts[i].text) }})
 	}
 	if p.nat != nil {
 		var runs []func() int

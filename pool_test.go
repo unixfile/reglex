@@ -26,15 +26,10 @@ func TestPool(t *testing.T) {
 		t.Fatal(err)
 	}
 	bad := l.runtime(vm)
-	// With a registry, a call that finds nothing panics.
+	// With a registry, a call that finds nothing panics in chroma.
 	bad.SetRegistry(chroma.NewLexerRegistry())
-	panics := func() (e any) {
-		defer func() { e = recover() }()
-		bad.Spans("ababac!ab")
-		return nil
-	}
-	if e := panics(); e == nil {
-		t.Fatal("a call of a lexer that is not there gives no panic")
+	if _, _, err := bad.Spans("ababac!ab"); err == nil {
+		t.Fatal("a call of a lexer that is not there gives no error")
 	}
 
 	type sample struct {
@@ -66,7 +61,10 @@ func TestPool(t *testing.T) {
 				// Each worker goes through them from another place.
 				s := samples[(i+w*len(samples)/4)%len(samples)]
 				var src string
-				src, spans = s.l.SpansAppend(spans[:0], s.text)
+				var err error
+				if src, spans, err = s.l.SpansAppend(spans[:0], s.text); err != nil {
+					t.Errorf("%s: %v", s.file, err)
+				}
 				var toks []chroma.Token
 				for _, x := range spans {
 					toks = append(toks, chroma.Token{Type: chroma.TokenType(x.Type), Value: src[x.Start:x.End]})
@@ -83,7 +81,7 @@ func TestPool(t *testing.T) {
 					break
 				}
 				if i%16 == w {
-					panics()
+					bad.Spans("ababac!ab")
 				}
 				if got := merge(slices.Collect(it)); !slices.Equal(got, s.want) {
 					t.Errorf("%s: the tokens of %d bytes differ from those with new memory", s.file, len(s.text))

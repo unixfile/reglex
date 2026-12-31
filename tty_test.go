@@ -55,7 +55,11 @@ func TestTTY(t *testing.T) {
 			if _, r, trouble := mineOf(l, text, 0); trouble != "" || len(r.Slow) > 0 {
 				continue
 			}
-			src, spans := l.Spans(text)
+			src, spans, err := l.Spans(text)
+			if err != nil {
+				t.Errorf("%s: %v", p.file, err)
+				continue
+			}
 			for i, f := range ttyForms {
 				want := chromaTTY(t, f.ref, style, spanTokens(src, spans))
 				dst = writers[i].AppendSpans(append(dst[:0], "before"...), src, spans)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Spans` and `SpansAppend` in Go give an error as a third result, where they panicked before. Each call has to change: `src, spans, err := l.Spans(text)`. The calls are now the same in reglex-go and reglex-ludicrous
 - `bench/calls.sh` times reglex-ludicrous, the JavaScript, the Python package and the gem beside chroma, and [doc/bench.md](doc/bench.md) has the speed of each
 - `bench/run.sh` records whether the CPU was slowed down for heat while it timed
 - Two builds of the Python package for Windows give the same file

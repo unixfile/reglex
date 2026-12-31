@@ -155,10 +155,13 @@ func New(f chroma.Formatter, style *chroma.Style) (*Writer, error) {
 var errForm = errors.New("html: the formatter does not write all lines alike")
 
 // Append lexes text with l and appends it to dst. It panics where SpansAppend
-// does. What dst has room for past its end may be written over.
+// gives an error. What dst has room for past its end may be written over.
 func (w *Writer) Append(dst []byte, l *rt.Lexer, text string) []byte {
 	list := lists.Get().(*[]rt.Span)
-	src, spans := l.SpansAppend((*list)[:0], text)
+	src, spans, err := l.SpansAppend((*list)[:0], text)
+	if err != nil {
+		panic(err)
+	}
 	dst = w.AppendSpans(dst, src, spans)
 	if cap(spans) <= maxKept {
 		*list = spans
@@ -169,7 +172,7 @@ func (w *Writer) Append(dst []byte, l *rt.Lexer, text string) []byte {
 
 // Append lexes text with l and appends it to dst as a pre element with
 // the class chroma, which holds an element for each line. It panics where
-// SpansAppend does. What dst has room for past its end may be written over.
+// SpansAppend gives an error. What dst has room for past its end may be written over.
 func Append(dst []byte, l *rt.Lexer, text string) []byte {
 	return block().Append(dst, l, text)
 }

@@ -27,8 +27,11 @@ func TestPoolAllocs(t *testing.T) {
 	}
 	mine := l.runtime(vm)
 	const text = "ab (a (b)) \"\"\"x\\\"y\"\"\" abc\n"
-	_, spans := mine.Spans(text)
-	if n := testing.AllocsPerRun(1000, func() { _, spans = mine.SpansAppend(spans[:0], text) }); n != 0 {
+	_, spans, err := mine.Spans(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := testing.AllocsPerRun(1000, func() { _, spans, _ = mine.SpansAppend(spans[:0], text) }); n != 0 {
 		t.Errorf("SpansAppend allocates %v times for %d bytes", n, len(text))
 	}
 	var dst []byte

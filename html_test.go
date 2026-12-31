@@ -67,7 +67,11 @@ func TestHTML(t *testing.T) {
 			if _, r, trouble := mineOf(l, text, 0); trouble != "" || len(r.Slow) > 0 {
 				continue
 			}
-			src, spans := l.Spans(text)
+			src, spans, err := l.Spans(text)
+			if err != nil {
+				t.Errorf("%s: %v", p.file, err)
+				continue
+			}
 			for _, f := range htmlForms {
 				want := chromaHTML(t, f.ref, spanTokens(src, spans))
 				dst = f.lex(append(dst[:0], "before"...), l, text)

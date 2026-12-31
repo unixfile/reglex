@@ -128,17 +128,28 @@ func (r *Run) place(out []Span, toks []chroma.Token, text string) []Span {
 // made follows it, eg the newline that some lexers add to a text without
 // one. The token of span s is
 // chroma.Token{Type: s.TokenType(), Value: src[s.Start:s.End]}.
-// It panics with a Trouble where chroma panics and on a text of MaxText
-// bytes or more.
-func (l *Lexer) Spans(text string) (src string, spans []Span) {
+// It gives an error where chroma panics and on a text of MaxText bytes or
+// more.
+func (l *Lexer) Spans(text string) (src string, spans []Span, err error) {
 	return l.SpansAppend(nil, text)
 }
 
 // SpansAppend does what Spans does and appends the spans to out, so a
 // caller that lexes many texts can use one list again, as out[:0]. The
-// spans already in out are left as they are. Where it panics, out keeps
-// its length, and what lies past it is not defined.
-func (l *Lexer) SpansAppend(out []Span, text string) (src string, spans []Span) {
+// spans already in out are left as they are. With an error it gives text and
+// out, and what lies past the end of out is not defined.
+func (l *Lexer) SpansAppend(out []Span, text string) (src string, spans []Span, err error) {
+	defer func() {
+		switch e := recover().(type) {
+		case nil:
+		case Trouble:
+			src, spans, err = text, out, e
+		case failed:
+			src, spans, err = text, out, e.error
+		default:
+			panic(e)
+		}
+	}()
 	r := newRun()
 	n := len(out)
 	src = ensureLF(text)
@@ -160,5 +171,5 @@ func (l *Lexer) SpansAppend(out []Span, text string) (src string, spans []Span) 
 		src += strings.Join(r.made.texts, "")
 	}
 	r.done()
-	return src, spans
+	return src, spans, nil
 }

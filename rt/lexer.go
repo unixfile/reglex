@@ -96,6 +96,8 @@ type Emitter struct {
 // Trouble is a lexing that ends in a panic, as chroma's does.
 type Trouble string
 
+func (t Trouble) Error() string { return "reglex: " + string(t) }
+
 // Slow is a match that ran out of steps.
 type Slow struct {
 	Lexer, State, Pattern string
@@ -251,6 +253,7 @@ func callOf(o chroma.Lexer) call {
 		return q.called
 	}
 	return func(r *Run, out []Span, text string, nested bool) []Span {
+		defer wrap(o)
 		var opts []chroma.TokeniseOption
 		if nested {
 			opts = append(opts, nestedOption)
@@ -267,6 +270,22 @@ func callOf(o chroma.Lexer) call {
 		}
 		return r.place(out, toks, text)
 	}
+}
+
+// failed is what a lexer that is not reglex's panicked with or gave as its
+// error.
+type failed struct{ error }
+
+// wrap makes a panic of o one with a failed.
+func wrap(o chroma.Lexer) {
+	e := recover()
+	if e == nil {
+		return
+	}
+	if err, ok := e.(error); ok {
+		panic(failed{fmt.Errorf("reglex: the lexer %s: %w", o.Config().Name, err)})
+	}
+	panic(failed{fmt.Errorf("reglex: the lexer %s: %v", o.Config().Name, e)})
 }
 
 func nestedOption(o *chroma.TokeniseOptions) {
@@ -416,13 +435,13 @@ func sourceLen(text string) int {
 // tokens end, before a newline the lexer adds. It panics on a text that is
 // too long.
 func (l *Lexer) source(text string, nested bool) (src string, end int) {
+	if sourceLen(text) >= MaxText {
+		panic(tooLong)
+	}
 	// regexp2 reads the text as characters, each byte of bad UTF-8 as
 	// U+FFFD, so the tokens hold U+FFFD there too.
 	if !utf8.ValidString(text) {
 		text = string([]rune(text))
-	}
-	if len(text) >= MaxText {
-		panic(tooLong)
 	}
 	return l.ended(text, nested)
 }
