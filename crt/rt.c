@@ -549,16 +549,20 @@ static size_t put_utf8(char *p, uint32_t c) {
 	return n;
 }
 
-/* utf8 writes text as a NUL-terminated string of its own. */
+/* utf8 writes text as a NUL-terminated string of its own. A NUL in the text
+   is C0 80, bytes that no UTF-8 holds, so that it does not end the string. */
 static char *utf8(const int32_t *t, int32_t n) {
 	size_t size = 1;
 	for (int32_t i = 0; i < n; i++)
-		size += (size_t)utf8_len((uint32_t)t[i]);
+		size += t[i] ? (size_t)utf8_len((uint32_t)t[i]) : 2;
 	char *s = malloc(size), *p = s;
 	if (!s)
 		abort();
 	for (int32_t i = 0; i < n; i++)
-		p += put_utf8(p, (uint32_t)t[i]);
+		if (t[i])
+			p += put_utf8(p, (uint32_t)t[i]);
+		else
+			*p++ = (char)0xC0, *p++ = (char)0x80;
 	*p = 0;
 	return s;
 }

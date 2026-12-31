@@ -69,7 +69,7 @@ A token is a type, chroma's `TokenType` number, and a span of a buffer. Buffer 0
 
 A caller that has code points already gives them to `rx_tokens`, which leaves `\r` as it is. The text of a token `t` is `r.bufs[t.buf].text` from `t.start` to `t.end`.
 
-A call to a lexer goes through `rx_run.resolve`, which gives a lexer of the library or a host's lexer by a number of its own. Without a resolver, `rx_find_lexer` finds a lexer of the library by its name or an alias, as it is or else in lower case, as chroma's registry does. It does not go on to match file names, as the registry does last: `rx_match_filename` does that. The host lexes its texts through `rx_run.hostlex`, eg chroma's lexers written in Go.
+A call to a lexer goes through `rx_run.resolve`, which gives a lexer of the library or a host's lexer by a number of its own. Without a resolver, `rx_find_lexer` finds a lexer of the library by its name or an alias, as it is or else in lower case, as chroma's registry does. It does not go on to match file names, as the registry does last: `rx_match_filename` does that. A resolver gets a NUL in a name as the bytes C0 80. The host lexes its texts through `rx_run.hostlex`, eg chroma's lexers written in Go.
 
 `rx_match_filename("src/main.go")` gives the lexer for a file by its name, or `NULL`. It follows chroma's `lexers.Match`: it takes the name after the last `/`, passes over the suffix of a backup, eg `.orig`, and where several lexers match, eg on `*.h`, takes the one of the higher priority. The name is UTF-8. It never reads the file, and it knows only the lexers written to `OUT`, so with fewer of them a name can give another lexer than chroma does.
 

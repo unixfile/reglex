@@ -8,6 +8,7 @@
 - The homepage shows how to start in Python and Ruby, and says why there is no command for macOS
 - A Go package can hold chroma's lexers as packed rules and build its automata as it lexes, so that a program with all languages is smaller than with chroma's lexers. It is on trial and has no documentation yet
 - The search of the downloads takes a whole file name, eg `main.rs`
+- The C lexers and reglex-ludicrous read the name of an embedded language past a NUL, as chroma does. `typescript` with a NUL after it was lexed as TypeScript
 
 ## v0.3.0
 

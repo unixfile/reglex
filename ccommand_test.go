@@ -203,14 +203,15 @@ func TestCCommandCodeStates(t *testing.T) {
 
 // TestCCallNames checks that the C alone, with no resolver, finds a lexer
 // that a call names by another case or an alias: HTML calls JavaScript by
-// "Javascript", and Markdown a code block's lexer by its text.
+// "Javascript", and Markdown a code block's lexer by its text. In Org mode
+// that text may hold a NUL, which is part of the name and finds no lexer.
 func TestCCallNames(t *testing.T) {
 	cc, err := exec.LookPath("cc")
 	if err != nil {
 		t.Skip("no cc")
 	}
 	out := t.TempDir()
-	if code := cAll(inputsOf(t, filepath.Join(chromaXML(t), "html.xml"), filepath.Join(chromaXML(t), "markdown.xml"), filepath.Join(chromaXML(t), "json.xml")), out, 0); code != 0 {
+	if code := cAll(inputsOf(t, filepath.Join(chromaXML(t), "html.xml"), filepath.Join(chromaXML(t), "markdown.xml"), filepath.Join(chromaXML(t), "json.xml"), filepath.Join(chromaXML(t), "org_mode.xml")), out, 0); code != 0 {
 		t.Fatalf("errno %d", code)
 	}
 	main := filepath.Join(t.TempDir(), "main.c")
@@ -218,11 +219,11 @@ func TestCCallNames(t *testing.T) {
 #include <stdio.h>
 
 /* numbers counts the number tokens of text, which only the called lexer
-   gives. */
+   gives. A \1 in the text stands for a NUL. */
 static int numbers(const char *name, const char *s) {
 	int32_t text[128], n = 0;
 	for (; s[n]; n++)
-		text[n] = s[n];
+		text[n] = s[n] == 1 ? 0 : s[n];
 	rx_run r = {0};
 	if (rx_tokens(&r, rx_find_lexer(name), text, n, 0) != 0) {
 		printf("%s: %s\n", name, r.trouble);
@@ -238,7 +239,9 @@ static int numbers(const char *name, const char *s) {
 int main(void) {
 	int html = numbers("html", "<script>let x = 1</script>\n");
 	int md = numbers("md", "`+"```JSON\\n[1, 2]\\n```\\n"+`");
-	printf("%d %d\n", html, md);
+	int org = numbers("org", "#+begin_src json\n[1, 2]\n#+end_src\n");
+	int nul = numbers("org", "#+begin_src json\1\n[1, 2]\n#+end_src\n");
+	printf("%d %d %d %d\n", html, md, org, nul);
 	return 0;
 }
 `), 0o644)
@@ -254,7 +257,7 @@ int main(void) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.TrimSpace(string(b)); got != "1 2" {
-		t.Errorf("numbers in HTML's script and Markdown's JSON: got %s, want 1 2", got)
+	if got := strings.TrimSpace(string(b)); got != "1 2 2 0" {
+		t.Errorf("numbers in HTML's script, Markdown's JSON, Org mode's json and json with a NUL: got %s, want 1 2 2 0", got)
 	}
 }

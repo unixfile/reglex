@@ -19,6 +19,7 @@ import (
 	"math"
 	"runtime/cgo"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"unsafe"
@@ -104,7 +105,7 @@ type call struct {
 //export goResolve
 func goResolve(name *C.char, ctx unsafe.Pointer, lexer **C.rx_lexer, host *C.int32_t) C.int {
 	c := (*(*cgo.Handle)(ctx)).Value().(*call)
-	l, h := c.find(C.GoString(name))
+	l, h := c.find(strings.ReplaceAll(C.GoString(name), "\xc0\x80", "\x00"))
 	switch {
 	case l != nil:
 		*lexer = l.p

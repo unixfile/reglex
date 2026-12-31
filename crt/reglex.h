@@ -367,7 +367,8 @@ typedef struct rx_slow {
 struct rx_run;
 
 /* A resolver gives the lexer a call names: a lexer here, or a lexer of
-   the host as a number of its own. It returns 0 when there is none. */
+   the host as a number of its own. It returns 0 when there is none. The name
+   is UTF-8, with a NUL in it as the bytes C0 80. */
 typedef int (*rx_resolver)(const char *name, void *ctx, const rx_lexer **lexer, int32_t *host);
 
 /* A host lexer lexes text and gives its tokens with rx_add_values. It
