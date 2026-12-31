@@ -17,8 +17,9 @@ import (
 // they set it: the start of a loop's round, the rule's own start, or the text
 // of a group that they match again. The end of a group reads where it began,
 // but that decides what is captured and not whether the run fails, so it
-// counts only where something matches the group again. A split that depends on
-// the text of groups alone gets them as of.
+// counts only where something matches the group again. The start of a round
+// does not count where settledRounds says that it decides nothing. A split that
+// depends on the text of groups alone gets them as of.
 func (p *prog) markMemo() {
 	// One register more stands for the rule's start.
 	regs := p.regs + 1
@@ -86,6 +87,7 @@ func (p *prog) markMemo() {
 			}
 		}
 	}
+	settled := p.settledRounds()
 	for pc := range p.code {
 		in := &p.code[pc]
 		if in.op != opSplit {
@@ -94,7 +96,7 @@ func (p *prog) markMemo() {
 		in.memo, in.of = true, nil
 		for r := range regs {
 			switch {
-			case !has(live[pc], r):
+			case !has(live[pc], r) || settled(pc, r):
 			case r >= 2*p.groups:
 				in.memo = false
 			case r%2 == 0:
@@ -109,6 +111,103 @@ func (p *prog) markMemo() {
 	p.markOpen(must)
 	p.markAll()
 	p.markYes()
+}
+
+// settledRounds gives a function that reports whether the start of a loop's
+// round, in register r, decides nothing at pc: opMoved alone reads it, and on
+// all ways to pc either something was taken since the round began, so that the
+// round has moved, or nothing was, so that it began at the position itself.
+//
+// Where some ways to a split took something and others nothing, a run can come
+// back to it at a position in the next round, with the first visit not done. So
+// such a split must not have memo.
+func (p *prog) settledRounds() func(pc, r int) bool {
+	const (
+		still   = 1 << iota // nothing was taken since the round began
+		moved               // something was
+		unknown             // the round began elsewhere, or not at all
+	)
+	round := make([]bool, p.regs+1)
+	for _, in := range p.code {
+		if in.op == opMoved {
+			round[in.x] = true
+		}
+	}
+	for _, in := range p.code {
+		if in.op == opCap {
+			round[in.y] = false
+		}
+	}
+	// at holds what may be so of each register before each instruction.
+	at := make([][]uint8, len(p.code))
+	for pc := range at {
+		at[pc] = make([]uint8, p.regs+1)
+	}
+	todo := []int{}
+	to := func(pc int, now []uint8) {
+		changed := false
+		for r, s := range now {
+			if at[pc][r]|s != at[pc][r] {
+				at[pc][r] |= s
+				changed = true
+			}
+		}
+		if changed {
+			todo = append(todo, pc)
+		}
+	}
+	start := slices.Repeat([]uint8{unknown}, p.regs+1)
+	to(0, start)
+	for len(todo) > 0 {
+		pc := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		in, now := &p.code[pc], slices.Clone(at[pc])
+		// take has what may be still move too, and surely says that it does.
+		take := func(surely bool) {
+			for r, s := range now {
+				if s&still != 0 {
+					now[r] |= moved
+					if surely {
+						now[r] &^= still
+					}
+				}
+			}
+		}
+		switch in.op {
+		case opMatch:
+		case opChar:
+			take(true)
+			to(pc+1, now)
+		case opSame:
+			take(false)
+			to(pc+1, now)
+		case opSave:
+			now[in.x] = still
+			to(pc+1, now)
+		case opSplit:
+			to(in.x, now)
+			to(in.y, now)
+		case opJmp:
+			to(in.x, now)
+		case opMoved:
+			to(pc+1, now)
+			to(in.y, now)
+		case opLook, opCut:
+			to(in.x, start)
+			for _, q := range p.within(in.x) {
+				if b := &p.code[q]; b.op == opSave {
+					now[b.x] = unknown
+				}
+			}
+			if in.op == opCut {
+				take(false)
+			}
+			to(in.y, now)
+		default:
+			to(pc+1, now)
+		}
+	}
+	return func(pc, r int) bool { return round[r] && (at[pc][r] == still || at[pc][r] == moved) }
 }
 
 // markYes sets yes on the splits and the match of the body of each look of

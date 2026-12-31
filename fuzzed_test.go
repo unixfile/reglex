@@ -31,6 +31,8 @@ var slowTexts = []struct{ lexer, head, part, tail string }{
 	{"mason", "<%_></%>H<%%", "!<%def  ></%j%>;", "\n"},
 	{"myghty", "<%_></%>H<%%", "!<%def  ></%j%>;", "\n"},
 	{"v", "$if $glcr}c\\clan:", "  000000e", "\n"},
+	{"v", "", "b/*@\ntrim_str pre7t_", ""},
+	{"v_shell", "", "\re\x14wo/*si\xeaa\nrm\nrmdi#\np\xeaa@M\x14wo$", ""},
 }
 
 // fuzzNames gives the lexers by the names that the texts of the fuzzing go by:
