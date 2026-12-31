@@ -18,6 +18,14 @@
 #define RX_MEMO_AFTER 1000
 #define RX_MEMO_PER_CHAR 16
 
+/* RX_INLINED is for the small functions that run for each token: gcc puts them
+   in line only where the function around them is small too. */
+#ifdef __GNUC__
+#define RX_INLINED static inline __attribute__((always_inline))
+#else
+#define RX_INLINED static inline
+#endif
+
 /* How far past the end of a match an automaton reads before the loop takes
    note, and how much a loop of a matcher takes. */
 #define RX_FAR_AHEAD 1024
@@ -49,7 +57,7 @@ static inline int rx_in_span(const rx_span *s, int32_t c) { return (uint32_t)c <
    saves the count and the test for the end at three of them. A test of
    four at once without branches was slower: what follows would wait for
    its result, which the CPU else predicts. */
-static inline int64_t rx_span_end(const rx_span *s, const int32_t *t, int64_t pos, int64_t n) {
+RX_INLINED int64_t rx_span_end(const rx_span *s, const int32_t *t, int64_t pos, int64_t n) {
 	for (; n - pos >= 4; pos += 4) {
 		if (!rx_in_span(s, t[pos]))
 			return pos;
@@ -277,9 +285,8 @@ typedef struct rx_sink {
 void rx_waste(const rx_sink *g, int64_t n);
 
 static inline void rx_far(const rx_sink *g, int64_t at, int64_t end, int64_t pos) {
-	int64_t n = pos - (end > at ? end : at);
-	if (n > RX_FAR_AHEAD)
-		rx_waste(g, n);
+	if (pos - at > RX_FAR_AHEAD && pos - end > RX_FAR_AHEAD)
+		rx_waste(g, pos - (end > at ? end : at));
 }
 
 /* An automaton written as code: it gives what rx_dfa_run_end gives, and
@@ -472,7 +479,7 @@ void rx_run_free(rx_run *r);
 void rx_tok(rx_toks *out, int32_t type, int32_t buf, int32_t start, int32_t end);
 
 /* rx_put adds a token of type for g's text from start to end. */
-static inline void rx_put(const rx_sink *g, int32_t type, int32_t start, int32_t end) {
+RX_INLINED void rx_put(const rx_sink *g, int32_t type, int32_t start, int32_t end) {
 	rx_toks *v = g->out;
 	if (v->n == v->cap) {
 		rx_tok(v, type, g->buf, g->base + start, g->base + end);

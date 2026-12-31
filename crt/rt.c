@@ -1054,7 +1054,7 @@ static rx_frame *frame_of(rx_run *r, int32_t depth) {
 	return r->frames[depth];
 }
 
-static void tok(rx_toks *v, int32_t type, int32_t buf, int32_t start, int32_t end) {
+RX_INLINED void tok(rx_toks *v, int32_t type, int32_t buf, int32_t start, int32_t end) {
 	if (v->n == v->cap)
 		v->t = grow(v->t, &v->cap, sizeof *v->t);
 	rx_token *t = &v->t[v->n++];
@@ -1273,27 +1273,21 @@ static inline uint16_t dfa_class(const rx_dfa *d, const int32_t *t, int32_t n, i
 /* A place in an automaton in tables or rows: the flags of its state, in the
    low byte of f, and the state. In rows s is where the row of the state
    starts, unless the state is settled. rows is a constant to the functions
-   below, and INLINED has gcc compile each caller for one form. */
+   below, and RX_INLINED has gcc compile each caller for one form. */
 typedef struct place {
 	uint32_t s, f;
 } place;
 
-#ifdef __GNUC__
-#define INLINED static inline __attribute__((always_inline))
-#else
-#define INLINED static inline
-#endif
+RX_INLINED place dfa_place(const rx_dfa *d, uint32_t s) { return (place){s, d->flags[s]}; }
 
-INLINED place dfa_place(const rx_dfa *d, uint32_t s) { return (place){s, d->flags[s]}; }
+RX_INLINED place dfa_cell(uint32_t cell) { return (place){cell >> 8, cell}; }
 
-INLINED place dfa_cell(uint32_t cell) { return (place){cell >> 8, cell}; }
-
-INLINED place dfa_first(const rx_dfa *d, const int32_t *t, int32_t pos, int rows) {
+RX_INLINED place dfa_first(const rx_dfa *d, const int32_t *t, int32_t pos, int rows) {
 	int32_t i = pos == 0 ? d->nstart - 1 : rx_dfa_class(d, t[pos - 1]);
 	return rows ? dfa_cell(d->rowed[i]) : dfa_place(d, d->start[i]);
 }
 
-INLINED place dfa_next(const rx_dfa *d, uint32_t s, uint16_t c, int rows) {
+RX_INLINED place dfa_next(const rx_dfa *d, uint32_t s, uint16_t c, int rows) {
 	if (rows)
 		return dfa_cell(d->rows[s + c]);
 	uint16_t to = d->dense[d->tmpl[s] + c];
@@ -1305,7 +1299,7 @@ INLINED place dfa_next(const rx_dfa *d, uint32_t s, uint16_t c, int rows) {
 	return dfa_place(d, d->next[i]);
 }
 
-INLINED uint32_t dfa_state(const rx_dfa *d, place p, int rows) {
+RX_INLINED uint32_t dfa_state(const rx_dfa *d, place p, int rows) {
 	return rows && !(p.f & RX_SETTLED) ? d->rows[p.s + d->nclasses] : p.s;
 }
 
@@ -1325,7 +1319,7 @@ uint16_t rx_dfa_wide(const rx_dfa *d, int32_t c) {
 	return d->other;
 }
 
-INLINED int32_t run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int32_t *far, int rows) {
+RX_INLINED int32_t run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int32_t *far, int rows) {
 	place p = dfa_first(d, t, pos, rows);
 	for (; !(p.f & RX_NAMED); pos++)
 		p = dfa_next(d, p.s, dfa_class(d, t, n, pos), rows);
@@ -1355,7 +1349,7 @@ static inline const uint8_t *note(const uint8_t *l, int32_t *e, int32_t pos) {
 
 /* run_end is rx_dfa_run_end, and with groups rx_dfa_run_groups. Most states
    on the way through a long word have no flag, so they cost one test. */
-INLINED rx_hit run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g, int groups, int rows) {
+RX_INLINED rx_hit run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g, int groups, int rows) {
 	/* give reads all it needs of e before it calls a lexer, which may then
 	   write there, so all calls share the slots and take no stack for them. */
 	int32_t *e = groups ? g->r->slots : NULL;
@@ -1561,14 +1555,14 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 			for (;;) {
 				rx_hit h = st->follow(st->dfa, t, n, pos, &sink);
 				pos = (int32_t)h.pos;
+				w = (int32_t)(uint32_t)h.what, wend = (int32_t)(h.what >> 32);
 				/* A state that is left gives no rule for that. */
-				if (pos >= end || (h.what >> 32 == UINT32_MAX && !sink.more)) {
+				if (pos >= end || (wend < 0 && !sink.more)) {
 					stepped = 1;
 					if (pos == last)
 						stuck--;
 					break;
 				}
-				w = (int32_t)(uint32_t)h.what, wend = (int32_t)(h.what >> 32);
 				if (wend <= pos)
 					break;
 				const rx_step *s = &st->steps[w];
@@ -1602,7 +1596,7 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 					sink.state = state;
 					stepped = pos >= end || !st->steps || left(m, state);
 				} else
-					stepped = pos >= end || !sink.more;
+					stepped = pos >= sink.more; /* end, or 0 where it is left */
 				if (stepped)
 					break;
 			}

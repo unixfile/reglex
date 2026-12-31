@@ -1393,7 +1393,7 @@ func (g *generator) writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays 
 		b.WriteString(to(s, def))
 	}
 	for _, l := range endNames {
-		fmt.Fprintf(b, "%s:\nif pos-max(end, at) > rt.FarAhead {\ng.Waste(pos - max(end, at))\n}\n%s", l, ends[l])
+		fmt.Fprintf(b, "%s:\nif pos-at > rt.FarAhead && pos-end > rt.FarAhead {\ng.Waste(pos - max(end, at))\n}\n%s", l, ends[l])
 	}
 	// A match of rule i whose step is only a token goes on here with the
 	// next one: wIc where c is the class of the character at end.
