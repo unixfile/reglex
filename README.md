@@ -4,6 +4,8 @@ reglex is a syntax highlighting library for JavaScript, C, Go, Python and Ruby. 
 
 reglex brings the lexers of [chroma](https://github.com/alecthomas/chroma), a highlighting library written in Go, to programs beyond Go, with the same tokens and themes. The JavaScript version also runs in the browser, and languages such as Rust and Zig can call the C version. The Go version is 45 times faster than chroma, and the C version is 125 times faster.[^29]
 
+Every version is checked against chroma, token by token: on 29,770 files of real projects and on 57,882,935 texts made to take each way through the lexers. No output differed. [doc/checks.md](doc/checks.md) has the results, and one command repeats them.
+
 You can [download the lexers](https://reglex.frans.sh/downloads.html) you need ready-made as JavaScript or C, or get them [as a Go module](https://github.com/unixfile/reglex-go). You can also generate them yourself with the command `reglex`, which makes the Python package and the Ruby gem as well.
 
 [reglex.frans.sh](https://reglex.frans.sh/) has a demo of each language and nearly every theme.
@@ -12,7 +14,7 @@ The rules for each language come from chroma, which is used by the site generato
 
 The lexers that reglex generates do far less work than chroma's to produce the same tokens. At the median of 25 common languages, the Go version uses 29 times fewer CPU cycles than chroma v3.1.1, and the C version uses 170 times fewer. The price is a larger program, because each pattern becomes code. Take only the languages you need. [doc/go.md](doc/go.md#size-and-build-time) has figures.
 
-The tokens are chroma's, with two exceptions: empty tokens are left out, and some runs of single-character tokens of the same type are merged into one. reglex translates all 320 XML files. Apart from those exceptions, no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. Haxe, HTTP and Raku are missing, because chroma defines them in Go code and not in XML files. [doc/departures.md](doc/departures.md) lists every difference from chroma.
+The tokens are chroma's, with two exceptions: empty tokens are left out, and some runs of single-character tokens of the same type are merged into one. reglex translates all 320 XML files. Haxe, HTTP and Raku are missing, because chroma defines them in Go code and not in XML files. [doc/departures.md](doc/departures.md) lists every difference from chroma.
 
 ## Install
 

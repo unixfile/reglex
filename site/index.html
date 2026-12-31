@@ -65,6 +65,7 @@
 	<li>Every version is many times faster than chroma. <a href="{{.URL}}/blob/master/doc/bench.md#each-way-to-use-it">The figures</a> are on GitHub.</li>
 	<li>The price is size. Each language adds a few MB to a Go program, so take only <a href="{{.URL}}/blob/master/doc/go.md#size-and-build-time">the languages you need</a>.</li>
 	<li>reglex covers <a href="downloads.html#languages">{{.Languages}} languages and file formats</a>, and you can take each one separately. Haxe, HTTP and Raku are missing, because chroma defines them in Go code and not in rule files.</li>
+	<li>Every version is checked against chroma, token by token, on 29,770 files of real projects and on nearly 58 million generated texts. No output differed. <a href="{{.URL}}/blob/master/doc/checks.md">The results, and how to repeat them</a>, are on GitHub.</li>
 	<li>The tokens are chroma’s, so its themes and formatters work with them. <a href="{{.URL}}/blob/master/doc/departures.md">The few differences from chroma</a> are listed.</li>
 	<li>The lexers need no regex engine. reglex works out every pattern in advance, when it generates the lexers.</li>
 </ul>
