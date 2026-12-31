@@ -58,7 +58,7 @@ step vet go vet . ./rt ./site
 step 'vet small' go vet -composites=false ./small
 step build go build -o reglex .
 step instructions go test -count=1 -skip '^(TestCross|TestRules|TestDepartures)$' .
-step 'check the packed rules' go test -tags small -count=1 -run '^(TestSamples|TestSmallTogether|TestChromasFiles)$' . ./small
+step 'check the packed rules' go test -tags small -count=1 -run '^(TestSamples|TestSmallTogether|TestFallback|TestChromasFiles|TestRulesByHand)$' . ./small
 for cc in gcc clang; do
 	step "write C, $cc" write_c "$cc"
 	step "check C, $cc" env CC="$cc" REGLEX_LANGS="$langs" go test -tags c -count=1 -run '^(TestSamples|TestNativeHTML.*)$' .

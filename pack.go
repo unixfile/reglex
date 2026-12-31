@@ -257,6 +257,7 @@ func (p *rulePacker) rule(out *packed, ru *rule) error {
 		out.string(mv.state)
 		out.uint(mv.pop)
 		out.bool(mv.check)
+		out.uint(int(mv.saved))
 	}
 	out.bool(ru.emit != nil)
 	if ru.emit != nil {

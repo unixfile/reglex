@@ -12,25 +12,6 @@ import (
 // chromasFiles are the lexers that chroma writes in Go and small takes over
 // as they are, but for how they register and find another lexer.
 var chromasFiles = map[string]*strings.Replacer{
-	"haxe.go": strings.NewReplacer(
-		"var _ = Register(MustNewLexer(", "// Haxe gives chroma's lexer for Haxe.\nfunc Haxe() Lexer {\n\treturn MustNewLexer(",
-		"\n\thaxeRules,\n))\n", "\n\thaxeRules,\n)\n}\n"),
-	"http.go": strings.NewReplacer(
-		"var _ = Register(httpBodyContentTypeLexer(", "// HTTP gives chroma's lexer for HTTP.\nfunc HTTP() Lexer {\n\treturn httpBodyContentTypeLexer(",
-		"\n\thttpRules,\n)))\n", "\n\thttpRules,\n))\n}\n",
-		"&httpBodyContentTyper{lexer}", "&httpBodyContentTyper{Lexer: lexer}",
-		"type httpBodyContentTyper struct{ Lexer }", `type httpBodyContentTyper struct {
-	Lexer
-	registry *LexerRegistry
-}
-
-func (d *httpBodyContentTyper) SetRegistry(registry *LexerRegistry) Lexer {
-	d.registry = registry
-	d.Lexer.SetRegistry(registry)
-	return d
-}`,
-		"lexer := MatchMimeType(", "lexer := d.registry.MatchMimeType(",
-		"lexer = MatchMimeType(", "lexer = d.registry.MatchMimeType("),
 	"plan9rc.go": strings.NewReplacer(
 		"var _ = Register(&plan9RCLexer{", "// Plan9RC gives chroma's lexer for the shell rc of Plan 9.\nfunc Plan9RC() Lexer {\n\treturn &plan9RCLexer{",
 		"\n})\n\ntype plan9RCLexer", "\n}\n}\n\ntype plan9RCLexer"),

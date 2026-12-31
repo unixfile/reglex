@@ -127,6 +127,7 @@ func generatedJobs(pairs []*pair) []job {
 				s += generate(ru.prog, rnd)
 				for _, mv := range ru.moves {
 					switch {
+					case mv.saved != 0:
 					case mv.pop > 0:
 						stack = stack[:max(1, len(stack)-mv.pop)]
 					case mv.state == "":

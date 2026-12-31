@@ -33,7 +33,7 @@ var withErrors = map[string]string{
 // site/examples: its tokens are chroma's, none is an error, and it shows at
 // least three types of token. fewTypes and withErrors hold the exceptions.
 func TestExamples(t *testing.T) {
-	pairs, _ := load()
+	pairs := fromXML()
 	files, err := filepath.Glob("site/examples/*")
 	if err != nil {
 		t.Fatal(err)

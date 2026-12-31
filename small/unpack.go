@@ -201,7 +201,7 @@ func (r *reader) prog(sets []*rt.Set) *rt.Prog {
 func (r *reader) rule(p *rt.Prog, sets []*rt.Set) *rt.Rule {
 	ru := &rt.Rule{Match: p.Match, Regs: r.uint(), Groups: r.uint(), First: sets[r.uint()], One: sets[r.uint()]}
 	for range r.uint() {
-		ru.Moves = append(ru.Moves, rt.Move{State: r.string(), Pop: r.uint(), Check: r.bool()})
+		ru.Moves = append(ru.Moves, rt.Move{State: r.string(), Pop: r.uint(), Check: r.bool(), Saved: rt.Saved(r.uint())})
 	}
 	if r.bool() {
 		ru.Emit = r.emitter()

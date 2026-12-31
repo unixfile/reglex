@@ -25,6 +25,9 @@ func isBuiltin(file string) bool { return strings.HasPrefix(file, builtin) }
 // openInput opens an XML file, on disk or built in.
 func openInput(file string) (fs.File, error) {
 	if name, ok := strings.CutPrefix(file, builtin); ok {
+		if strings.HasPrefix(name, "small/") {
+			return smallFiles.Open(name)
+		}
 		return chromaFiles.Open("chroma/" + name)
 	}
 	return os.Open(file)

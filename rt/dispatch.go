@@ -13,7 +13,8 @@ type compiled struct {
 	names  []string
 	index  map[string]int
 	states []*cstate
-	root   int // the state that most texts start in
+	root   int  // the state that most texts start in
+	saves  bool // whether a move keeps the stack
 }
 
 // start gives the number of the state name, or moveUnknown.
@@ -87,7 +88,7 @@ const (
 )
 
 // cmove is a Move with its state as a number: -1 for the state the rule
-// is in, -2 for a state the lexer lacks.
+// is in, -2 for a state the lexer lacks, and less for a Saved.
 type cmove struct {
 	state int
 	pop   int
@@ -135,6 +136,8 @@ func (l *Lexer) compile() *compiled {
 						m := cmove{state: moveSame, pop: mv.Pop, check: mv.Check}
 						if mv.State != "" {
 							m.state = c.start(mv.State)
+						} else if mv.Saved != 0 {
+							m.state, c.saves = mv.Saved.stateOf(), true
 						}
 						cr.moves = append(cr.moves, m)
 					}
@@ -170,7 +173,7 @@ func (s *cstate) makeSteps(self int) {
 			switch {
 			case len(cr.moves) == 0:
 				a.kind = stepStay
-			case len(cr.moves) > 1 || cr.moves[0].pop > 1:
+			case len(cr.moves) > 1 || cr.moves[0].pop > 1 || cr.moves[0].state < moveUnknown:
 			case cr.moves[0].pop == 1:
 				a.kind = stepPop
 			case cr.moves[0].check:

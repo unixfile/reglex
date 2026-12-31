@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,27 +18,17 @@ import (
 	"github.com/unixfile/reglex/small"
 )
 
-// smallRegistry holds every lexer of chroma's XML files, packed and opened.
+// smallRegistry holds every lexer that reglex packs, opened. The package that
+// reglex small writes has chroma's own for Raku and Plan 9 rc too.
 var smallRegistry = sync.OnceValue(func() *chroma.LexerRegistry {
-	files := builtins("lexers")
-	imp := fileImporter(func() ([]string, error) { return files, nil })
+	files := slices.Concat(builtins("lexers"), smallInputs())
+	imp := fileImporter(func() ([]string, error) { return builtins("lexers"), nil })
 	packed := make([]*packedLexer, len(files))
 	var wg sync.WaitGroup
 	for i, f := range files {
 		wg.Go(func() {
-			l, _, err := readLexerFile(f, imp)
-			if err != nil {
-				panic(err)
-			}
-			b, err := readInput(f)
-			if err != nil {
-				panic(err)
-			}
-			conf, err := readConfigOf(b)
-			if err != nil {
-				panic(err)
-			}
-			if packed[i], err = packLexer(l, conf); err != nil {
+			var err error
+			if packed[i], err = packFile(f, imp); err != nil {
 				panic(err)
 			}
 		})
@@ -45,6 +36,25 @@ var smallRegistry = sync.OnceValue(func() *chroma.LexerRegistry {
 	wg.Wait()
 	return small.Open(string(packLexers(packed)))
 })
+
+// unpacked gives the tokens of text from the lexer p was packed from, or from
+// chroma for HTTP, whose rules alone do not lex the body.
+func unpacked(p *pair, text string) []chroma.Token {
+	if p.mine.name == "HTTP" {
+		return merge(chromaTokens(p.ref, text, false))
+	}
+	return merge(p.vm.Tokens(&rt.Run{}, lf(text), false))
+}
+
+// noEmpty is c with nil for each empty list, which chroma's Go has at places.
+func noEmpty(c chroma.Config) *chroma.Config {
+	for _, list := range []*[]string{&c.Aliases, &c.Filenames, &c.AliasFilenames, &c.MimeTypes} {
+		if len(*list) == 0 {
+			*list = nil
+		}
+	}
+	return &c
+}
 
 // TestSmall compares the packed lexers with the ones they are packed from, on
 // chroma's samples. With the tag small, every check runs on the packed ones.
@@ -57,7 +67,7 @@ func TestSmall(t *testing.T) {
 			t.Errorf("%s: no packed lexer", p.mine.name)
 			continue
 		}
-		if got, want := l.Config(), p.ref.Config(); !reflect.DeepEqual(got, want) {
+		if got, want := l.Config(), noEmpty(*p.ref.Config()); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: config\n%+v\nwant\n%+v", p.mine.name, got, want)
 		}
 		analysed := p.ref
@@ -71,7 +81,7 @@ func TestSmall(t *testing.T) {
 		}
 		for _, text := range p.texts {
 			texts++
-			want := merge(p.vm.Tokens(&rt.Run{}, lf(text), false))
+			want := unpacked(p, text)
 			if got := merge(chromaTokens(l, text, false)); !slices.Equal(got, want) {
 				t.Errorf("%s: %d tokens, want %d", p.mine.name, len(got), len(want))
 			}
@@ -135,4 +145,58 @@ func chromaSamples(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return filepath.Join(strings.TrimSpace(string(out)), "lexers", "testdata")
+}
+
+// TestSmallHaxe compares the packed lexer for Haxe with chroma's on texts full
+// of the preprocessor's branches, whose rules chroma has in Go.
+func TestSmallHaxe(t *testing.T) {
+	pieces := []string{
+		"#if", "#elseif", "#else", "#end", "#error", " flash", " (js && !debug)", " \"x\"", "\n", "\n", " ", "{", "}", "(", ")", "[", "]",
+		"class A", " extends B<Int>", "function f", "var x", ":Int", " = ", "1.5", "'a ${b", "}c'", "\"s", "\"", "if", "else", "switch", "case 1:",
+		"// c", "/* d */", "~/r/g", "@:meta", "->", ";", ",", "import a.b", "typedef T", "enum E", "é",
+	}
+	mine, want := smallRegistry().Get("Haxe"), lexers.Get("Haxe")
+	rnd := rand.New(rand.NewPCG(1, 2))
+	kept := 0
+	for range 20_000 {
+		var b strings.Builder
+		for range 1 + rnd.IntN(60) {
+			b.WriteString(pieces[rnd.IntN(len(pieces))])
+			if rnd.IntN(3) == 0 {
+				b.WriteByte(' ')
+			}
+		}
+		text := b.String()
+		if strings.Contains(text, "#if") && strings.Contains(text, "#else") {
+			kept++
+		}
+		if got, want := merge(chromaTokens(mine, text, false)), merge(chromaTokens(want, text, false)); !slices.Equal(got, want) {
+			t.Fatalf("%q:\n%v\nwant\n%v", text, got, want)
+		}
+	}
+	t.Logf("%d of the texts go back to a kept stack", kept)
+}
+
+// TestSmallHTTP compares the packed lexer for HTTP with chroma's on messages
+// with bodies of many types.
+func TestSmallHTTP(t *testing.T) {
+	bodies := []string{"{\"a\": [1, null]}\n", "<p class=\"a\">b</p>\n<script>let x = 1</script>", "a: b\n- c", "\r\nx\r\n", "body { color: red }", "", "\xff\x00é"}
+	headers := []string{
+		"Content-Type: application/json", "content-TYPE:text/html; charset=utf-8", "Content-Type: application/problem+json",
+		"Content-Type: image/svg+xml", "Content-Type: a+css", "Content-Type: text/css", "Content-Type: nothing/known", "Content-Type: ;x", "Content-Type:  ",
+		"Content-Type: text/html\r\nContent-Type: application/json", "Content-Type: application/json\n\tcontinued", "Host: a", "Content-Type\nX: text/css", "Content-Type: text/http",
+	}
+	mine, want := smallRegistry().Get("HTTP"), lexers.Get("HTTP")
+	for _, start := range []string{"GET /a HTTP/1.1\n", "HTTP/2 200 OK\r\n", "HTTP/1.1 404\n", "no message\n"} {
+		for _, h := range headers {
+			for _, body := range bodies {
+				for _, end := range []string{"\n\n", "\r\n\r\n"} {
+					text := start + h + end + body
+					if got, want := merge(chromaTokens(mine, text, false)), merge(chromaTokens(want, text, false)); !slices.Equal(got, want) {
+						t.Errorf("%q:\n%v\nwant\n%v", text, got, want)
+					}
+				}
+			}
+		}
+	}
 }

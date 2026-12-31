@@ -31,11 +31,20 @@ type pair struct {
 	natStates map[string][]*rt.Rule
 	ref       chroma.Lexer
 	texts     []string // its samples
+	inGo      bool     // one of inGo
 }
 
 // generated gives the generated lexer of a name. It is set when the
 // build has the generated lexers, and then every check runs on them.
 var generated func(file string) *rt.Lexer
+
+// selfContained says that generated lexers find those they call themselves,
+// where the build has them so.
+var selfContained bool
+
+// inGo are the XML files of lexers that chroma writes in Go, for a build whose
+// generated lexers have them.
+var inGo []string
 
 // lexer is the side of p the checks compare with chroma, of those Go runs.
 func (p *pair) lexer() *rt.Lexer {
@@ -75,6 +84,12 @@ func (p *pair) states() map[string][]*rt.Rule {
 	return p.lexer().States
 }
 
+// fromXML are the pairs whose lexers chroma has as XML, as every build has.
+func fromXML() []*pair {
+	pairs, _ := load()
+	return slices.DeleteFunc(slices.Clone(pairs), func(p *pair) bool { return p.inGo })
+}
+
 type sample struct{ file, text string }
 
 // embeddedXML gives the path of chroma's XML file of a language, once load
@@ -92,6 +107,7 @@ var load = sync.OnceValues(func() ([]*pair, []sample) {
 	dir := filepath.Join(strings.TrimSpace(string(out)), "lexers")
 	embeddedXML = func(file string) string { return filepath.Join(dir, "embedded", file+".xml") }
 	files, _ := filepath.Glob(filepath.Join(dir, "embedded", "*.xml"))
+	files = append(files, inGo...)
 	imp := dirImporter(filepath.Join(dir, "embedded"))
 	if v := os.Getenv("REGLEX_LANGS"); v != "" {
 		x, err := indexLangs(files)
@@ -118,7 +134,11 @@ var load = sync.OnceValues(func() ([]*pair, []sample) {
 		if err != nil {
 			panic(err)
 		}
-		mine, err := readLexer(r, imp)
+		read, fromGo := readLexer, slices.Contains(inGo, f)
+		if fromGo {
+			read = readSaving
+		}
+		mine, err := read(r, imp)
 		r.Close()
 		if err != nil {
 			fmt.Printf("%s: not translated: %v\n", filepath.Base(f), err)
@@ -127,9 +147,12 @@ var load = sync.OnceValues(func() ([]*pair, []sample) {
 		if os.Getenv("REGLEX_PARSED") != "" {
 			mine = reparse(mine)
 		}
-		ref := chroma.MustNewXMLLexer(os.DirFS(dir), "embedded/"+filepath.Base(f))
-		ref.SetRegistry(lexers.GlobalLexerRegistry)
-		p := &pair{file: strings.TrimSuffix(filepath.Base(f), ".xml"), mine: mine, vm: mine.runtime(vm), ref: ref}
+		ref := lexers.Get(mine.name)
+		if !fromGo {
+			ref = chroma.MustNewXMLLexer(os.DirFS(dir), "embedded/"+filepath.Base(f))
+			ref.SetRegistry(lexers.GlobalLexerRegistry)
+		}
+		p := &pair{file: strings.TrimSuffix(filepath.Base(f), ".xml"), mine: mine, vm: mine.runtime(vm), ref: ref, inGo: fromGo}
 		if generated != nil {
 			if p.gen = generated(mine.name); p.gen == nil {
 				panic("no generated lexer for " + p.file)
@@ -166,7 +189,7 @@ var load = sync.OnceValues(func() ([]*pair, []sample) {
 		}
 		p.vm.Find = finder(byName, func(q *pair) *rt.Lexer { return q.vm })
 		p.vm.FindLexer = lexerFinder(byName, func(q *pair) *rt.Lexer { return q.vm })
-		if p.gen != nil {
+		if p.gen != nil && !selfContained {
 			p.gen.Find = finder(byName, func(q *pair) *rt.Lexer { return q.gen })
 			p.gen.FindLexer = lexerFinder(byName, func(q *pair) *rt.Lexer { return q.gen })
 		}

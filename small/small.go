@@ -32,6 +32,9 @@ func Open(rules string, more ...chroma.Lexer) *chroma.LexerRegistry {
 			Name: conf.Name, Delegate: conf.Delegate, EnsureNL: conf.EnsureNL, Conf: conf,
 			Load: func(l *rt.Lexer) { unpack(l, inflate(packed), sets) },
 		}
+		if conf.Name == "HTTP" {
+			l.Body = httpBody
+		}
 		if f := analyser(conf, patterns, sets); f != nil {
 			l.SetAnalyser(f)
 		}

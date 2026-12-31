@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -59,6 +60,7 @@ type move struct {
 	state string
 	pop   int
 	check bool
+	saved rt.Saved // what the move does with a kept stack instead
 }
 
 type emitter struct {
@@ -311,6 +313,29 @@ func readConfig(e *element) (config, error) {
 
 // readLexer translates one of chroma's XML lexer files.
 func readLexer(r io.Reader, imp importer) (*lexer, error) {
+	l, err := readSaving(r, imp)
+	if err == nil && l.saves() {
+		return nil, errors.New("save, restore and drop are not among chroma's elements")
+	}
+	return l, err
+}
+
+// saves reports whether a rule keeps the stack of states.
+func (l *lexer) saves() bool {
+	for _, rules := range l.states {
+		for _, ru := range rules {
+			if slices.ContainsFunc(ru.moves, func(mv move) bool { return mv.saved != 0 }) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// readSaving is readLexer, but a rule may also keep the stack of states with
+// save, go back to it with restore and forget it with drop, as the one that
+// chroma's lexer for Haxe has in Go. Only the packed lexers know these.
+func readSaving(r io.Reader, imp importer) (*lexer, error) {
 	conf, raw, err := readStates(r, imp)
 	if err != nil {
 		return nil, err
@@ -393,7 +418,7 @@ func readRule(e *element) (*rule, error) {
 			ru.include = k.attr("state")
 		case "combined":
 			ru.combine = k.attrs("state")
-		case "push", "pop", "mutators":
+		case "push", "pop", "mutators", "save", "restore", "drop":
 			if err := ru.readMoves(k); err != nil {
 				return nil, err
 			}
@@ -432,6 +457,12 @@ func (ru *rule) readMoves(e *element) error {
 			}
 		}
 		ru.moves = append(ru.moves, move{pop: n, check: true})
+	case "save":
+		ru.moves = append(ru.moves, move{saved: rt.SaveStack})
+	case "restore":
+		ru.moves = append(ru.moves, move{saved: rt.RestoreStack})
+	case "drop":
+		ru.moves = append(ru.moves, move{saved: rt.DropStack})
 	case "mutators":
 		for i := range e.Kids {
 			if err := ru.readMoves(&e.Kids[i]); err != nil {
@@ -563,7 +594,7 @@ func (l *lexer) runtime(match func(*rule) func(*rt.M, int) bool) *rt.Lexer {
 					r.One = &rt.Set{ASCII: o.ascii, Ranges: o.ranges}
 				}
 				for _, mv := range ru.moves {
-					r.Moves = append(r.Moves, rt.Move{State: mv.state, Pop: mv.pop, Check: mv.check})
+					r.Moves = append(r.Moves, rt.Move{State: mv.state, Pop: mv.pop, Check: mv.check, Saved: mv.saved})
 				}
 				done[ru] = r
 			}

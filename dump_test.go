@@ -64,6 +64,9 @@ func sameLexer(a, b *lexer) string {
 func TestDump(t *testing.T) {
 	pairs, _ := load()
 	each(pairs, func(p *pair) {
+		if p.mine.saves() {
+			return // a listing has no form for these moves
+		}
 		var first, second bytes.Buffer
 		if err := writeDump(&first, p.mine); err != nil {
 			t.Errorf("%s: %v", p.file, err)

@@ -1,132 +1,38 @@
-// From chroma's package lexers, edited by TestChromasFiles. DO NOT EDIT.
-
 package small
 
 import (
-	"iter"
 	"strings"
 
-	. "github.com/alecthomas/chroma/v3" // nolint
+	"github.com/alecthomas/chroma/v3"
+
+	"github.com/unixfile/reglex/rt"
 )
 
-// HTTP gives chroma's lexer for HTTP.
-func HTTP() Lexer {
-	return httpBodyContentTypeLexer(MustNewLexer(
-		&Config{
-			Name:         "HTTP",
-			Aliases:      []string{"http"},
-			Filenames:    []string{},
-			MimeTypes:    []string{},
-			NotMultiline: true,
-			DotAll:       true,
-		},
-		httpRules,
-	))
-}
-
-func httpRules() Rules {
-	return Rules{
-		"root": {
-			{`(GET|POST|PUT|DELETE|HEAD|OPTIONS|TRACE|PATCH|CONNECT)( +)([^ ]+)( +)(HTTP)(/)([123](?:\.[01])?)(\r?\n|\Z)`, ByGroups(NameFunction, Text, NameNamespace, Text, KeywordReserved, Operator, LiteralNumber, Text), Push("headers")},
-			{`(HTTP)(/)([123](?:\.[01])?)( +)(\d{3})( *)([^\r\n]*)(\r?\n|\Z)`, ByGroups(KeywordReserved, Operator, LiteralNumber, Text, LiteralNumber, Text, NameException, Text), Push("headers")},
-		},
-		"headers": {
-			{`([^\s:]+)( *)(:)( *)([^\r\n]+)(\r?\n|\Z)`, EmitterFunc(httpHeaderBlock), nil},
-			{`([\t ]+)([^\r\n]+)(\r?\n|\Z)`, EmitterFunc(httpContinuousHeaderBlock), nil},
-			{`\r?\n`, Text, Push("content")},
-		},
-		"content": {
-			{`.+`, EmitterFunc(httpContentBlock), nil},
-		},
-	}
-}
-
-func httpContentBlock(groups []string, state *LexerState) iter.Seq[Token] {
-	return Literator(Token{Generic, groups[0]})
-}
-
-func httpHeaderBlock(groups []string, state *LexerState) iter.Seq[Token] {
-	return Literator(
-		Token{Name, groups[1]},
-		Token{Text, groups[2]},
-		Token{Operator, groups[3]},
-		Token{Text, groups[4]},
-		Token{Literal, groups[5]},
-		Token{Text, groups[6]},
-	)
-}
-
-func httpContinuousHeaderBlock(groups []string, state *LexerState) iter.Seq[Token] {
-	return Literator(
-		Token{Text, groups[1]},
-		Token{Literal, groups[2]},
-		Token{Text, groups[3]},
-	)
-}
-
-func httpBodyContentTypeLexer(lexer Lexer) Lexer { return &httpBodyContentTyper{Lexer: lexer} }
-
-type httpBodyContentTyper struct {
-	Lexer
-	registry *LexerRegistry
-}
-
-func (d *httpBodyContentTyper) SetRegistry(registry *LexerRegistry) Lexer {
-	d.registry = registry
-	d.Lexer.SetRegistry(registry)
-	return d
-}
-
-func (d *httpBodyContentTyper) Tokenise(text string, options ...TokeniseOption) (iter.Seq[Token], error) { // nolint: gocognit
-	it, err := d.Lexer.Tokenise(text, options...)
-	if err != nil {
-		return nil, err
-	}
-
-	return func(yield func(Token) bool) {
-		var contentType string
-		var isContentType bool
-
-		for token := range it {
-			switch {
-			case token.Type == Name && strings.ToLower(token.Value) == "content-type":
-				isContentType = true
-
-			case token.Type == Literal && isContentType:
-				isContentType = false
-				contentType = strings.TrimSpace(token.Value)
-				if pos := strings.Index(contentType, ";"); pos > 0 {
-					contentType = strings.TrimSpace(contentType[:pos])
+// httpBody gives the lexer for the body of an HTTP message by the header
+// Content-Type, as httpBodyContentTyper of chroma's http.go does. Where the
+// header names no type, ok is false.
+func httpBody(reg *chroma.LexerRegistry, text string, headers []rt.Span) (lexer chroma.Lexer, ok bool) {
+	kind, isType := "", false
+	for _, s := range headers {
+		switch value := text[s.Start:s.End]; chroma.TokenType(s.Type) {
+		case chroma.Name:
+			isType = isType || strings.ToLower(value) == "content-type"
+		case chroma.Literal:
+			if isType {
+				isType, kind = false, strings.TrimSpace(value)
+				if i := strings.Index(kind, ";"); i > 0 {
+					kind = strings.TrimSpace(kind[:i])
 				}
-
-			case token.Type == Generic && contentType != "":
-				lexer := d.registry.MatchMimeType(contentType)
-
-				if lexer == nil && strings.Contains(contentType, "+") {
-					slashPos := strings.Index(contentType, "/")
-					plusPos := strings.LastIndex(contentType, "+")
-					contentType = contentType[:slashPos+1] + contentType[plusPos+1:]
-					lexer = d.registry.MatchMimeType(contentType)
-				}
-
-				if lexer == nil {
-					token.Type = Text
-				} else {
-					subIt, err := lexer.Tokenise(token.Value)
-					if err != nil {
-						panic(err)
-					}
-					for subToken := range subIt {
-						if !yield(subToken) {
-							return
-						}
-					}
-					continue
-				}
-			}
-			if !yield(token) {
-				return
 			}
 		}
-	}, nil
+	}
+	if kind == "" {
+		return nil, false
+	}
+	lexer = reg.MatchMimeType(kind)
+	if i := strings.LastIndex(kind, "+"); lexer == nil && i >= 0 {
+		// eg application/problem+json, which is JSON.
+		lexer = reg.MatchMimeType(kind[:strings.Index(kind, "/")+1] + kind[i+1:])
+	}
+	return lexer, true
 }

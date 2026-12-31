@@ -13,6 +13,7 @@ import (
 
 // With the tag small, every check runs on the packed lexers.
 func init() {
+	selfContained, inGo = true, []string{"small/haxe.xml", "small/http.xml"}
 	generated = func(name string) *rt.Lexer {
 		l := smallRegistry().Get(name).(*rt.Lexer)
 		l.Spans("") // the checks of rules read States, which the first use fills
@@ -36,7 +37,7 @@ func TestSmallTogether(t *testing.T) {
 	var wg sync.WaitGroup
 	for _, p := range pairs {
 		for _, text := range p.texts {
-			want := merge(p.vm.Tokens(&rt.Run{}, lf(text), false))
+			want := unpacked(p, text)
 			for range 6 {
 				wg.Go(func() {
 					if got := merge(p.gen.Tokens(&rt.Run{}, lf(text), false)); !slices.Equal(got, want) {

@@ -25,7 +25,7 @@ func TestLangNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pairs, _ := load()
+	pairs := fromXML()
 	var written []cEntry
 	ident := map[string]string{}
 	for _, p := range pairs {

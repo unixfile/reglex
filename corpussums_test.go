@@ -64,6 +64,9 @@ var corpusSums = sync.OnceValues(func() (map[string]map[string]corpusSum, error)
 // so.
 func checkCorpusSum(t testing.TB, selection, lang string, texts []sample) {
 	t.Helper()
+	if slices.Contains(inGo, "small/"+lang+".xml") {
+		return // SUMS holds the languages that every build has
+	}
 	sums, err := corpusSums()
 	if err != nil {
 		t.Fatal(err)

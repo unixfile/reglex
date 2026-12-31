@@ -137,7 +137,7 @@ func (l *Lexer) SpansAppend(out []Span, text string) (src string, spans []Span) 
 	r := newRun()
 	n := len(out)
 	src = ensureLF(text)
-	if l.Delegate == "" {
+	if l.streams() {
 		var end int
 		src, end = l.source(src, false)
 		spans = l.run(r, slices.Grow(out, len(src)/8+16), src, end, "root", false, nil)

@@ -34,6 +34,8 @@ type Lexer struct {
 	// Load, when not nil, fills States and Automata at the lexer's first
 	// use.
 	Load func(l *Lexer)
+	// Body, when not nil, picks the lexers of tokens of Generic.
+	Body BodyLexer
 	// Conf is the config chroma's registry matches names and files by.
 	Conf *chroma.Config
 
@@ -72,11 +74,12 @@ type Rule struct {
 // Move changes the stack of states: it pushes State, pushes the state
 // the rule is in again when State is empty, or drops Pop states, as many
 // as there are. A move from a pop element, Check, panics on an empty
-// stack.
+// stack. One with Saved does that alone.
 type Move struct {
 	State string
 	Pop   int
 	Check bool
+	Saved Saved
 }
 
 // Emitter gives the groups of a match their tokens.
@@ -201,6 +204,11 @@ func (l *Lexer) callee(name string) call {
 	if o == nil {
 		return nil
 	}
+	return callOf(o)
+}
+
+// callOf gives the call of a lexer of chroma's or reglex's.
+func callOf(o chroma.Lexer) call {
 	if q, ok := o.(*Lexer); ok {
 		return q.called
 	}
@@ -250,6 +258,9 @@ func ensureLF(text string) string {
 // all lexes text from the root state, as chroma's registry gives the
 // lexer: through the delegate when the file names one.
 func (l *Lexer) all(r *Run, out []Span, text string, nested bool) []Span {
+	if l.Body != nil {
+		return l.withBody(r, out, text, "root", nested)
+	}
 	if l.Delegate == "" {
 		return l.nest(r, out, text, "root", nested)
 	}
@@ -436,12 +447,17 @@ func (l *Lexer) run(r *Run, out []Span, t string, end int, first string, nested 
 	if first != "root" {
 		top = c.start(first)
 	}
-	if !nested && ChunkMin > 0 && len(t) >= ChunkMin && top >= 0 {
+	// The stacks a text has kept lie outside what a chunk notes.
+	if !nested && !c.saves && ChunkMin > 0 && len(t) >= ChunkMin && top >= 0 {
 		if chunked, ok := l.lexChunks(c, r, m, &s.g, t, end, top, out, flush); ok {
 			return chunked
 		}
 	}
-	out, _, s.stack = l.loop(c, r, m, &s.g, t, 0, end, top, append(s.stack[:0], top), -1, flush, out)
+	stack := append(s.stack[:0], top)
+	if c.saves {
+		stack = []int{top}
+	}
+	out, _, s.stack = l.loop(c, r, m, &s.g, t, 0, end, top, stack, -1, flush, out)
 	r.free = append(r.free, s)
 	return out
 }
@@ -451,6 +467,7 @@ func (l *Lexer) run(r *Run, out []Span, t string, end int, first string, nested 
 // tokens appended to out, and the position and the stack it stopped at.
 func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top int, stack []int, stop int, flush func([]Span) bool, out []Span) ([]Span, int, []int) {
 	last, stuck := -1, 0
+	var saved savedStacks
 	limit := end
 	if stop >= 0 {
 		limit = min(end, stop)
@@ -576,7 +593,11 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top
 		}
 		if !matched {
 			if next == '\n' && state != top {
-				stack = append(stack[:0], top)
+				if c.saves {
+					stack = []int{top}
+				} else {
+					stack = append(stack[:0], top)
+				}
 				r.low = 0
 				continue
 			}
@@ -600,6 +621,8 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top
 			case mv.check:
 			case mv.state == moveSame:
 				stack = append(stack, state)
+			case mv.state < moveUnknown:
+				stack = saved.move(mv.state, stack)
 			default:
 				stack = append(stack, mv.state)
 			}
@@ -733,7 +756,7 @@ func (l *Lexer) Config() *chroma.Config {
 // Tokens gives the tokens of text from the root state, as chroma's
 // registry gives the lexer: through the delegate when the file names one.
 func (l *Lexer) Tokens(r *Run, text string, nested bool) []chroma.Token {
-	if l.Delegate == "" {
+	if l.streams() {
 		return l.Lex(r, text, "root", nested)
 	}
 	src, _ := l.source(text, true)
@@ -790,13 +813,17 @@ func (l *Lexer) Tokenise(text string, opts ...chroma.TokeniseOption) (iter.Seq[c
 			}
 			return true
 		}
-		if o.State != "root" || l.Delegate == "" {
+		if l.Body == nil && o.State != "root" || l.streams() {
 			l.lex(r, text, o.State, o.Nested, give)
 			r.done()
 			return
 		}
 		src, _ := l.source(text, true)
-		give(src, l.all(r, nil, src, o.Nested))
+		if l.Body != nil {
+			give(src, l.withBody(r, nil, src, o.State, o.Nested))
+		} else {
+			give(src, l.all(r, nil, src, o.Nested))
+		}
 		r.done()
 	}, nil
 }
