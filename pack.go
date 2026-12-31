@@ -296,6 +296,10 @@ func (b *packedBlock) prog(p *prog) (packed, error) {
 					out.string(in.need.Pre)
 					out.string(in.need.Post)
 					out.uint(in.need.From)
+					for _, w := range in.need.Stop {
+						out.uint(int(uint32(w)))
+						out.uint(int(uint32(w >> 32)))
+					}
 				}
 			}
 		case opMoved:

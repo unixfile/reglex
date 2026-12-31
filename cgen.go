@@ -563,7 +563,7 @@ func (g *cgen) dep(in *inst) string {
 	}
 	key := fmt.Sprint(in.of)
 	if in.need != nil {
-		key += fmt.Sprintf(" %d %q %q %d", in.need.Group, in.need.Pre, in.need.Post, in.need.From)
+		key += fmt.Sprintf(" %d %q %q %d %x", in.need.Group, in.need.Pre, in.need.Post, in.need.From, in.need.Stop)
 	}
 	name, ok := g.deps[key]
 	if !ok {
@@ -586,7 +586,7 @@ func (g *cgen) dep(in *inst) string {
 				return fmt.Sprintf("%s_%s, %d", name, field, len(chars))
 			}
 			pre, post := text("pre", n.Pre), text("post", n.Post)
-			fmt.Fprintf(&g.defs, "static const rx_need %s_need = {%d, %s, %s, %d};\n", name, n.Group, pre, post, n.From)
+			fmt.Fprintf(&g.defs, "static const rx_need %s_need = {%d, %s, %s, %d, {%#xu, %#xu}};\n", name, n.Group, pre, post, n.From, n.Stop[0], n.Stop[1])
 			need = "&" + name + "_need"
 		}
 		var of []string

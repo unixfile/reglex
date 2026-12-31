@@ -198,6 +198,10 @@ func (r *reader) prog(sets []*rt.Set) *rt.Prog {
 				}
 				if r.bool() {
 					in.Need = &rt.Need{Group: r.uint(), Pre: r.string(), Post: r.string(), From: r.uint()}
+					for i := range in.Need.Stop {
+						in.Need.Stop[i] = uint64(uint32(r.uint()))
+						in.Need.Stop[i] |= uint64(uint32(r.uint())) << 32
+					}
 				}
 			}
 		case rt.OpMoved:

@@ -188,6 +188,9 @@ func (g *jsgen) rule(ru *rule) {
 				g.n(0)
 			} else {
 				g.n(in.need.Group+1, g.str(in.need.Pre), g.str(in.need.Post), in.need.From)
+				for _, w := range in.need.Stop {
+					g.n(int(uint32(w)), int(uint32(w>>32)))
+				}
 			}
 		}
 	}

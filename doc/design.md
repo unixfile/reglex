@@ -33,7 +33,7 @@ The text does not change while it is lexed, so what has failed once fails for al
 
 Four more things keep a text from taking time that grows with the square of its length:
 
-- Where every way to a match has to read a group's text again, the split fails at once if that text does not come any more
+- Where every way to a match has to read a group's text again, the split fails at once if that text does not come any more, or not before a character that no way can pass, eg the end of the line
 - A loop that takes all it can remembers a long run, and does not read it again
 - An automaton that keeps reading far past the ends of its matches is given up for that text, and the state tries its rules in order
 - chroma stops a lexer that matches nothing 1,000 times in a row. Where those rounds repeat, reglex skips them

@@ -45,21 +45,21 @@ typedef struct known {
 } known;
 
 /* A text of a group that a split depends on, by its number: the part of the
-   text it stands in first, and where it comes last, or -1 where that is not
-   known yet. */
+   text it stands in first, where it comes last, or -1 where that is not known
+   yet, and where it comes last up to end. */
 typedef struct word {
 	part at;
 	uint64_t hash;
-	int32_t last;
+	int32_t last, end, near;
 } word;
 
-/* The places of the pre of a need. at[k] is the last one that the first len
-   characters of the text from from on follow, or k is -1. */
+/* The places of the pre of a need. at[k] is the last one up to end that
+   the first len characters of the text from from on follow, or k is -1. */
 typedef struct pres {
 	const rx_need *need;
 	int32_t *at;
 	int32_t n, cap;
-	int32_t from, len, k;
+	int32_t from, end, len, k;
 } pres;
 
 /* The last long run of a loop. */
@@ -89,10 +89,16 @@ typedef struct rx_memory {
 	/* ahead holds, for each part past aheadat, how much of what starts there
 	   also comes from there on or later. */
 	int32_t *ahead;
-	int32_t nahead, aheadat;
-	/* The need asked for last, for the group at of, and where it comes last. */
+	int32_t nahead, aheadat, aheadend;
+	/* The need asked for last, for the group at of and up to end, and where it
+	   comes last there. */
 	const rx_need *need;
 	part of;
+	int32_t end;
+	/* The last part of the text that no way to a need with this stop can pass
+	   the end of. */
+	part reach;
+	uint64_t stop[2];
 	int32_t last;
 	pres *pres;
 	int32_t npres, cappres;
@@ -317,7 +323,7 @@ static int32_t word_of(rx_m *m, rx_memory *y, part of) {
 	if (y->nwords == y->capwords)
 		y->words = grow(y->words, &y->capwords, sizeof *y->words);
 	word *w = &y->words[y->nwords];
-	w->at = of, w->hash = h, w->last = -1;
+	w->at = of, w->hash = h, w->last = w->end = w->near = -1;
 	y->slots[i] = ++y->nwords;
 	return y->entry = y->nwords - 1;
 }
@@ -327,9 +333,9 @@ static int starts_with(const rx_m *m, int64_t pos, const int32_t *s, int32_t k) 
 	return pos + k <= m->n && (k == 0 || memcmp(m->text + pos, s, (size_t)k * sizeof *s) == 0);
 }
 
-/* last_need gives where need with the text of its group, of, comes last, or
-   -1. */
-static int32_t last_need(rx_m *m, rx_memory *y, const rx_need *need, part of) {
+/* last_need gives where need with the text of its group, of, comes last up to
+   end, or -1. */
+static int32_t last_need(rx_m *m, rx_memory *y, const rx_need *need, part of, int32_t end) {
 	/* A list of the places of pre spares a search for each text. */
 	pres *p = NULL;
 	for (int32_t i = 0; i < y->npres && !p; i++)
@@ -349,8 +355,18 @@ static int32_t last_need(rx_m *m, rx_memory *y, const rx_need *need, part of) {
 			}
 	}
 	int32_t n = of.to - of.from;
-	if (p->from != of.from || p->len > n)
-		p->from = of.from, p->len = 0, p->k = p->n - 1;
+	if (p->from != of.from || p->end != end || p->len > n) {
+		p->from = of.from, p->end = end, p->len = 0;
+		int32_t lo = 0, hi = p->n;
+		while (lo < hi) {
+			int32_t mid = lo + (hi - lo) / 2;
+			if (p->at[mid] <= end)
+				lo = mid + 1;
+			else
+				hi = mid;
+		}
+		p->k = lo - 1;
+	}
 	/* A longer text comes only where the shorter one did, so the search goes on
 	   from there, and what is known to match is not compared again. */
 	for (; p->k >= 0; p->k--) {
@@ -368,17 +384,17 @@ static int32_t last_need(rx_m *m, rx_memory *y, const rx_need *need, part of) {
 }
 
 /* ahead_of sets ahead for the text from from on, t: ahead[i] is how many of
-   its first characters come again at i or later. */
-static void ahead_of(rx_m *m, rx_memory *y, int32_t from) {
+   its first characters come again at i or later, up to end. */
+static void ahead_of(rx_m *m, rx_memory *y, int32_t from, int32_t end) {
 	const int32_t *t = m->text + from;
-	int32_t n = m->n - from;
+	int32_t n = m->n - from, l = end - from < n ? end - from + 1 : n;
 	if (!y->ahead)
 		y->ahead = zeroed((size_t)m->n + 1, sizeof *y->ahead);
 	int32_t *z = y->ahead;
 	z[0] = n;
 	/* lo and hi bound the part that is known to equal the start of t and that
 	   ends last. */
-	for (int32_t i = 1, lo = 0, hi = 0; i < n; i++) {
+	for (int32_t i = 1, lo = 0, hi = 0; i < l; i++) {
 		int32_t k = 0;
 		if (i < hi)
 			k = hi - i < z[i - lo] ? hi - i : z[i - lo];
@@ -388,25 +404,25 @@ static void ahead_of(rx_m *m, rx_memory *y, int32_t from) {
 			lo = i, hi = i + k;
 		z[i] = k;
 	}
-	for (int32_t i = n - 2; i >= 0; i--)
+	for (int32_t i = l - 2; i >= 0; i--)
 		if (z[i] < z[i + 1])
 			z[i] = z[i + 1];
-	y->nahead = n, y->aheadat = from;
+	y->nahead = l, y->aheadat = from, y->aheadend = end;
 }
 
-/* last_of gives where the text at of comes last. */
-static int32_t last_of(rx_m *m, rx_memory *y, part of) {
+/* last_of gives where the text at of comes last up to end. */
+static int32_t last_of(rx_m *m, rx_memory *y, part of, int32_t end) {
 	int32_t n = of.to - of.from;
 	if (n <= 64) {
-		int32_t at = m->n - n;
+		int32_t at = m->n - n < end ? m->n - n : end;
 		while (at > of.from && !(m->text[at] == m->text[of.from] && starts_with(m, at, m->text + of.from, n)))
 			at--;
 		return at;
 	}
 	/* A match asks for a long group again and again, a character shorter each
 	   time. */
-	if (y->nahead == 0 || y->aheadat != of.from)
-		ahead_of(m, y, of.from);
+	if (y->nahead == 0 || y->aheadat != of.from || y->aheadend != end)
+		ahead_of(m, y, of.from, end);
 	int32_t lo = 0, hi = y->nahead;
 	while (lo < hi) {
 		int32_t mid = lo + (hi - lo) / 2;
@@ -416,6 +432,44 @@ static int32_t last_of(rx_m *m, rx_memory *y, part of) {
 			hi = mid;
 	}
 	return of.from + lo - 1;
+}
+
+/* last_word gives where the text at of comes last, if that is at end or
+   before, and else the last place up to end where it comes. */
+static int32_t last_word(rx_m *m, rx_memory *y, part of, int32_t end) {
+	int32_t id = word_of(m, y, of); /* which may move the words */
+	word *w = &y->words[id];
+	if (w->last < 0 && (end == m->n || of.to - of.from <= 64))
+		w->last = last_of(m, y, of, m->n);
+	if (w->last >= 0 && w->last <= end)
+		return w->last;
+	if (w->end != end)
+		w->end = end, w->near = last_of(m, y, of, end);
+	return w->near;
+}
+
+/* stop_of gives where the first character from pos on is that no way to need
+   can take, or the end of the text. */
+static int32_t stop_of(const rx_m *m, rx_memory *y, const rx_need *need, int32_t pos) {
+	if (!need->stop[0] && !need->stop[1])
+		return m->n;
+	/* The part before the one that is known has to be read, and no more. */
+	int32_t to = m->n, end = m->n;
+	if (y->stop[0] == need->stop[0] && y->stop[1] == need->stop[1] && pos <= y->reach.to) {
+		if (pos >= y->reach.from)
+			return y->reach.to;
+		to = y->reach.from, end = y->reach.to;
+	}
+	for (int32_t i = pos; i < to; i++) {
+		uint32_t c = (uint32_t)m->text[i];
+		if (c < 128 && need->stop[c >> 6] >> (c & 63) & 1) {
+			end = i;
+			break;
+		}
+	}
+	y->reach.from = pos, y->reach.to = end;
+	y->stop[0] = need->stop[0], y->stop[1] = need->stop[1];
+	return end;
 }
 
 /* comes reports whether the text of need comes from pos on. */
@@ -428,18 +482,15 @@ static int comes(rx_m *m, rx_memory *y, const rx_need *need, int32_t pos) {
 	}
 	if (of.from < 0)
 		return 0;
-	if (y->need != need || y->of.from != of.from || y->of.to != of.to) {
-		y->need = need, y->of = of;
+	int32_t end = stop_of(m, y, need, pos);
+	if (y->need != need || y->of.from != of.from || y->of.to != of.to || y->end != end) {
+		y->need = need, y->of = of, y->end = end;
 		if (need->npre > 0)
-			y->last = last_need(m, y, need, of);
+			y->last = last_need(m, y, need, of, end);
 		else if (of.from == of.to)
 			y->last = m->n;
-		else {
-			int32_t w = word_of(m, y, of);
-			if (y->words[w].last < 0)
-				y->words[w].last = last_of(m, y, of);
-			y->last = y->words[w].last;
-		}
+		else
+			y->last = last_word(m, y, of, end);
 	}
 	return y->last >= pos;
 }
@@ -666,9 +717,17 @@ int32_t rx_same(rx_m *m, int32_t n, int back, int fold, int32_t pos) {
 	if (at < 0 || at + k > m->n)
 		return -1;
 	const int32_t *t = m->text;
+	if (!fold) {
+		/* Texts of different sums differ, so a long one need not be read. */
+		const rx_memory *y = m->memory;
+		if (k > 16 && y && y->sums &&
+			y->sums[to] - y->sums[from] * y->powers[k] != y->sums[at + k] - y->sums[at] * y->powers[k])
+			return -1;
+		return k == 0 || memcmp(t + from, t + at, (size_t)k * sizeof *t) == 0 ? next : -1;
+	}
 	for (int32_t i = 0; i < k; i++) {
 		int32_t a = t[from + i], b = t[at + i];
-		if (a != b && !(fold && rx_fold(a) == rx_fold(b)))
+		if (a != b && rx_fold(a) != rx_fold(b))
 			return -1;
 	}
 	return next;
@@ -1398,14 +1457,22 @@ typedef struct rounds {
 	int32_t round, state, depth, out;
 } rounds;
 
+/* no_text reports whether the tokens of out from from on are all empty. */
+static int no_text(const rx_toks *out, int32_t from) {
+	for (int32_t i = from; i < out->n; i++)
+		if (out->t[i].start != out->t[i].end)
+			return 0;
+	return out->n >= from;
+}
+
 /* skip is called at the start of round stuck at a position. What the loop does
    there depends on the top of the stack alone. So when the state noted is on
    top again, the loop has not gone below the depth noted, which low tells, and
-   it gave no token, then the rounds since repeat and leave what they pushed
-   each time. skip gives the round after as many repeats as there is room
-   for. */
+   it gave no text, then the rounds since repeat and leave what they pushed
+   each time. The empty tokens they would give are left out. skip gives the
+   round after as many repeats as there is room for. */
 static int32_t skip(rounds *o, int32_t stuck, int32_t **stack, int32_t *nstack, int32_t *capstack, int32_t *low, const rx_toks *out) {
-	if (stuck > FIRST_IDLE && stuck > o->round && (*stack)[*nstack - 1] == o->state && *low >= o->depth && out->n == o->out) {
+	if (stuck > FIRST_IDLE && stuck > o->round && (*stack)[*nstack - 1] == o->state && *low >= o->depth && no_text(out, o->out)) {
 		int32_t n = stuck - o->round, times = (MAX_STUCK - stuck) / n, pushed = *nstack - o->depth;
 		for (int32_t i = 0; i < times * pushed; i++) {
 			if (*nstack == *capstack)

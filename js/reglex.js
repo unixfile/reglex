@@ -191,19 +191,35 @@ class Memory {
 		this.words = null; // the texts of groups, by a sum and their length
 		this.count = 0;
 		this.sums = this.powers = null;
+		// The part asked for last, and its word.
+		this.oneFrom = this.oneTo = -1;
+		this.one = null;
 		this.ahead = null;
-		this.aheadAt = this.aheadLen = -1;
-		this.need = null; // the split asked for last, its group and the answer
-		this.from = this.to = this.last = -1;
+		this.aheadAt = this.aheadEnd = this.aheadLen = -1;
+		// The split asked for last, its group, up to where, and the answer.
+		this.need = null;
+		this.from = this.to = this.end = this.last = -1;
+		// The last part of the text that no way with this stop can pass the end of.
+		this.stop0 = null;
+		this.reachFrom = this.reachTo = -1;
 		this.pres = new Map();
 		this.took = null;
 		this.wasted = null;
 	}
 
-	// wordOf gives the word of the text from from to to: a number, and where
-	// the text comes last, or -1 while that is not known.
+	// sumOf gives the sum of the n units of the text from from on.
+	sumOf(from, n) {
+		return (this.sums[from + n] - Math.imul(this.sums[from], this.powers[n])) | 0;
+	}
+
+	// wordOf gives the word of the text from from to to: a number, where the
+	// text comes last, or -1 while that is not known, and where it comes last
+	// up to end.
 	wordOf(from, to) {
+		if (from === this.oneFrom && to === this.oneTo) return this.one;
 		const t = this.t, n = to - from;
+		this.oneFrom = from;
+		this.oneTo = to;
 		if (this.words === null) {
 			this.words = new Map();
 			const s = (this.sums = new Int32Array(this.n + 1)), p = (this.powers = new Int32Array(this.n + 1));
@@ -213,7 +229,7 @@ class Memory {
 				p[i + 1] = Math.imul(p[i], 16777619);
 			}
 		}
-		const sum = (this.sums[to] - Math.imul(this.sums[from], this.powers[n])) >>> 0;
+		const sum = this.sumOf(from, n) >>> 0;
 		const key = sum * 2 ** 20 + (n % 2 ** 20);
 		let list = this.words.get(key);
 		if (list === undefined) this.words.set(key, (list = []));
@@ -221,18 +237,51 @@ class Memory {
 			if (w.n !== n) continue;
 			let i = w.from === from ? n : 0;
 			while (i < n && t[w.from + i] === t[from + i]) i++;
-			if (i === n) return w;
+			if (i === n) return (this.one = w);
 		}
-		const w = { id: ++this.count, from, n, last: -1 };
+		const w = { id: ++this.count, from, n, last: -1, end: -1, near: -1 };
 		list.push(w);
-		return w;
+		return (this.one = w);
 	}
 
-	// lastOf gives where the n units at from come last.
-	lastOf(from, n) {
+	// stopOf gives where the first unit from pos on is that no way to dep's text
+	// can take, or the end of the text.
+	stopOf(dep, pos) {
+		const t = this.t, stop = dep.stop;
+		if (stop === null) return this.n;
+		// The part before the one that is known has to be read, and no more.
+		let to = this.n, end = to;
+		if (this.stop0 === stop && pos <= this.reachTo) {
+			if (pos >= this.reachFrom) return this.reachTo;
+			to = this.reachFrom;
+			end = this.reachTo;
+		}
+		let i = pos;
+		while (i < to && (t[i] > 127 || !((stop[t[i] >> 5] >> (t[i] & 31)) & 1))) i++;
+		if (i < to) end = i;
+		this.stop0 = stop;
+		this.reachFrom = pos;
+		return (this.reachTo = end);
+	}
+
+	// lastWord gives where the text from from to to comes last, if that is at
+	// end or before, and else the last place up to end where it comes.
+	lastWord(from, to, end) {
+		const w = this.wordOf(from, to);
+		if (w.last < 0 && (end === this.n || to - from <= 64)) w.last = this.lastOf(from, to - from, this.n);
+		if (w.last >= 0 && w.last <= end) return w.last;
+		if (w.end !== end) {
+			w.end = end;
+			w.near = this.lastOf(from, to - from, end);
+		}
+		return w.near;
+	}
+
+	// lastOf gives where the n units at from come last up to end.
+	lastOf(from, n, end) {
 		const t = this.t;
 		if (n <= 64) {
-			let at = this.n - n;
+			let at = Math.min(this.n - n, end);
 			for (; at > from; at--) {
 				let i = 0;
 				while (i < n && t[at + i] === t[from + i]) i++;
@@ -242,13 +291,13 @@ class Memory {
 		}
 		// A match asks for a long group again and again, a unit shorter each
 		// time. ahead has, for each place past from, how much of what starts
-		// there also comes from there on or later.
+		// there also comes from there on or later, up to end.
 		if (this.ahead === null) this.ahead = new Int32Array(this.n + 1);
 		const z = this.ahead;
-		if (this.aheadAt !== from) {
-			const m = this.n - from;
+		if (this.aheadAt !== from || this.aheadEnd !== end) {
+			const m = this.n - from, l = Math.min(m, end - from + 1);
 			z[0] = m;
-			for (let i = 1, lo = 0, hi = 0; i < m; i++) {
+			for (let i = 1, lo = 0, hi = 0; i < l; i++) {
 				let k = i < hi ? Math.min(hi - i, z[i - lo]) : 0;
 				while (i + k < m && t[from + k] === t[from + i + k]) k++;
 				if (i + k > hi) {
@@ -257,9 +306,10 @@ class Memory {
 				}
 				z[i] = k;
 			}
-			for (let i = m - 2; i >= 0; i--) if (z[i] < z[i + 1]) z[i] = z[i + 1];
+			for (let i = l - 2; i >= 0; i--) if (z[i] < z[i + 1]) z[i] = z[i + 1];
 			this.aheadAt = from;
-			this.aheadLen = m;
+			this.aheadEnd = end;
+			this.aheadLen = l;
 		}
 		let lo = 0, hi = this.aheadLen;
 		while (lo < hi) {
@@ -278,23 +328,30 @@ class Memory {
 	}
 
 	// lastNeed gives where the text from from to to comes last between dep's
-	// pre and post, or -1.
-	lastNeed(dep, from, to) {
+	// pre and post up to end, or -1.
+	lastNeed(dep, from, to, end) {
 		let p = this.pres.get(dep);
 		if (p === undefined) {
-			// at[k] is the last place that the first len units of the text from
-			// from on follow, or k is -1.
-			p = { at: [], from: -1, len: 0, k: -1 };
+			// at[k] is the last place up to end that the first len units of the
+			// text from from on follow, or k is -1.
+			p = { at: [], from: -1, end: -1, len: 0, k: -1 };
 			for (let i = 0; i < this.n; i++) if (this.holds(dep.pre, i)) p.at.push(i);
 			this.pres.set(dep, p);
 		}
 		const t = this.t, n = to - from, pre = dep.pre.length;
 		// A longer text comes only where the shorter one did, so the search goes
 		// on from there, and what is known to match is not compared again.
-		if (p.from !== from || p.len > n) {
+		if (p.from !== from || p.end !== end || p.len > n) {
 			p.from = from;
+			p.end = end;
 			p.len = 0;
-			p.k = p.at.length - 1;
+			let lo = 0, hi = p.at.length;
+			while (lo < hi) {
+				const mid = (lo + hi) >> 1;
+				if (p.at[mid] <= end) lo = mid + 1;
+				else hi = mid;
+			}
+			p.k = lo - 1;
 		}
 		const comes = (at, i) => {
 			if (at + n > this.n) return false;
@@ -316,17 +373,15 @@ class Memory {
 		const open = dep.from > 0;
 		const from = regs[open ? dep.from : 2 * dep.group], to = open ? pos : regs[2 * dep.group + 1];
 		if (from < 0) return open;
-		if (this.need !== dep || this.from !== from || this.to !== to) {
+		const end = this.stopOf(dep, pos);
+		if (this.need !== dep || this.from !== from || this.to !== to || this.end !== end) {
 			this.need = dep;
+			this.end = end;
 			this.from = from;
 			this.to = to;
-			if (dep.pre !== "") this.last = this.lastNeed(dep, from, to);
+			if (dep.pre !== "") this.last = this.lastNeed(dep, from, to, end);
 			else if (from === to) this.last = this.n;
-			else {
-				const w = this.wordOf(from, to);
-				if (w.last < 0) w.last = this.lastOf(from, to - from);
-				this.last = w.last;
-			}
+			else this.last = this.lastWord(from, to, end);
 		}
 		return this.last >= pos;
 	}
@@ -466,6 +521,8 @@ function same(t, n, g, flags, pos) {
 	if (!(flags & FOLD)) {
 		const at = flags & BACK ? pos - k : pos;
 		if (at < 0 || at + k > n) return -1;
+		// Texts of different sums differ, so a long one need not be read.
+		if (k > 16 && memory.sums !== null && memory.sumOf(from, k) !== memory.sumOf(at, k)) return -1;
 		for (let i = 0; i < k; i++) if (t[from + i] !== t[at + i]) return -1;
 		return flags & BACK ? at : at + k;
 	}
@@ -1007,6 +1064,13 @@ function call(job, c, t, base, nested, out) {
 const MAX_SPARE = 1 << 18;
 let spareText = null, spareSpans = null;
 
+// oneOf gives the list in all with the numbers of l, which is l the first time.
+function oneOf(all, l) {
+	const key = l.join();
+	if (!all.has(key)) all.set(key, l);
+	return all.get(key);
+}
+
 export class Lexer {
 	constructor(name, aliases, strings, data) {
 		this.name = name;
@@ -1018,7 +1082,7 @@ export class Lexer {
 
 	// load reads the lexer's data, at its first use.
 	load() {
-		const d = new Numbers(this.data), strings = this.strings;
+		const d = new Numbers(this.data), strings = this.strings, stops = new Map();
 		this.data = "";
 		this.ensureNL = d.n() === 1;
 		const delegate = d.n();
@@ -1059,12 +1123,15 @@ export class Lexer {
 				if ((op & 15) === SPLIT && op & DEPENDS) {
 					// The groups that a split depends on, and the one that every
 					// way on from it matches again, or -1, between pre and post, with
-					// the register of its start where it has not ended yet.
-					const dep = { of: d.list(() => d.n()), group: d.n() - 1, pre: "", post: "", from: 0 };
+					// the register of its start where it has not ended yet, and the
+					// units below 128 that no way there can take, as bits.
+					const dep = { of: d.list(() => d.n()), group: d.n() - 1, pre: "", post: "", from: 0, stop: null };
 					if (dep.group >= 0) {
 						dep.pre = strings[d.n()];
 						dep.post = strings[d.n()];
 						dep.from = d.n();
+						const stop = [d.n(), d.n(), d.n(), d.n()];
+						if (stop.some((w) => w !== 0)) dep.stop = oneOf(stops, stop);
 					}
 					if (r.deps === null) r.deps = new Map();
 					r.deps.set(i / 4, dep);

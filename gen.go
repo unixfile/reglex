@@ -447,6 +447,9 @@ func (g *generator) need(n *rt.Need) string {
 		if n.From > 0 {
 			from = fmt.Sprintf(", From: %d", n.From)
 		}
+		if n.Stop != [2]uint64{} {
+			from += fmt.Sprintf(", Stop: [2]uint64{%#x, %#x}", n.Stop[0], n.Stop[1])
+		}
 		fmt.Fprintf(&g.defs, "var %s = &rt.Need{Group: %d, Pre: %q, Post: %q%s}\n", name, n.Group, n.Pre, n.Post, from)
 	}
 	return name

@@ -104,7 +104,8 @@ enum { RX_CHAR, RX_SPLIT, RX_JMP, RX_MATCH, RX_SAVE, RX_CAP, RX_MOVED, RX_LOOK, 
 /* A text that a match has to come to: that of a group with pre before it and
    post after it. from, where it is not 0, is the register with the start of
    the group, which has not ended yet: then the text is what it has taken so
-   far. */
+   far. stop holds the characters below 128 that a match cannot take before it
+   comes to the text. */
 typedef struct rx_need {
 	int32_t group;
 	const int32_t *pre;
@@ -112,6 +113,7 @@ typedef struct rx_need {
 	const int32_t *post;
 	int32_t npost;
 	int32_t from;
+	uint64_t stop[2];
 } rx_need;
 
 /* What the outcome of a split depends on but its position: the text of the

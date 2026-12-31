@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math/rand"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -24,7 +25,9 @@ var slowTexts = []struct{ lexer, head, part, tail string }{
 	{"genshi_html", "< script W>GU< /ipt ><   ", "(<script ><   ", "/scri"},
 	{"html", "<!f><??></S    STyLE4   =3 /   ><      ", "/StYlE > < SCRipt ></ SCRIptH<S(Yle\"A6_  K2r-", "\n"},
 	{"janet", "l.(redull.(redu", "`", "g``thrthr"},
+	{"jungle", "kl", "\x01", ""},
 	{"lilypond", "^whed-----wwhePan\\Pa\n^-sit33ly-dR='''s0page", "--wlef", "\n"},
+	{"markless", "v,", strings.Repeat("`", 3400) + "\n", ""},
 	{"mason", "<%_></%>H<%%", "!<%def  ></%j%>;", "\n"},
 	{"myghty", "<%_></%>H<%%", "!<%def  ></%j%>;", "\n"},
 	{"v", "$if $glcr}c\\clan:", "  000000e", "\n"},
@@ -92,6 +95,37 @@ func TestSlowTexts(t *testing.T) {
 			t.Errorf("%s: %v, %d matches out of steps, %s", x.lexer, took, len(run.Slow), trouble)
 		}
 		t.Logf("%s: %v", x.lexer, took)
+	}
+}
+
+// In Markless a literal ends where the backticks that start it come again on the
+// line, and in Mason a block ends at its own name. Where that does not come before
+// the end of the line, no length of the start is tried. The tokens of texts with
+// many such starts, short and long, are chroma's.
+func TestStartsComeAgain(t *testing.T) {
+	byName := fuzzNames()
+	rnd := rand.New(rand.NewSource(216))
+	for lexer, parts := range map[string][]string{
+		"markless": {"a", " ", "b`", "\n", "\n\n", "é"},
+		"mason":    {"<%def x>", "</%def>", "<%method ", "</%method>", ">", "\n", " ", "a"},
+	} {
+		p := byName[lexer]
+		if p == nil {
+			t.Errorf("no lexer %s", lexer)
+			continue
+		}
+		for range 100 {
+			var b strings.Builder
+			for b.Len() < 1500 {
+				if lexer == "markless" && rnd.Intn(2) == 0 {
+					b.WriteString(strings.Repeat("`", 1+rnd.Intn(200)))
+				}
+				b.WriteString(parts[rnd.Intn(len(parts))])
+			}
+			if v, detail, _ := verdict(p, b.String()); v != "same" {
+				t.Fatalf("%s: %s: %s\n%q", lexer, v, detail, b.String())
+			}
+		}
 	}
 }
 

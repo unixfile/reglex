@@ -209,7 +209,8 @@ func (l *edgeLexer) traceDepth(t, first string, depth int) (fresh int, end strin
 	if depth > 0 {
 		m = &rt.M{Limit: l.m.Limit}
 	}
-	m.Text = t
+	// Another text starts with nothing noted, as in the loop of rt.
+	*m = rt.M{Text: t, Limit: m.Limit, Regs: m.Regs[:0], Stack: m.Stack[:0]}
 	last, stuck := -1, 0
 	var before *rule
 	for pos := 0; pos < len(t) && len(stack) > 0; {

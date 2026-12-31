@@ -49,12 +49,18 @@ type memory struct {
 	entry *word
 	// ahead holds, for each place past the start of a group, how much of what
 	// starts there also comes from there on or later. See aheadOf.
-	ahead   []int
-	aheadAt int
-	// The need asked for last, for the group at of, and where it comes last.
-	need *Need
-	of   place
-	last int
+	ahead    []int
+	aheadAt  int
+	aheadEnd int
+	// The need asked for last, for the group at of and up to end, and where it
+	// comes last there.
+	need      *Need
+	of        place
+	end, last int
+	// reach is the last part of the text that no way to a Need with this Stop
+	// can pass the end of.
+	reach place
+	stop  [2]uint64
 	// pres holds where the Pre of a Need is in the text.
 	pres map[*Need]*places
 	// took holds the last long run of each loop that takes all it can. Without
@@ -77,24 +83,27 @@ type tables struct {
 type Need struct {
 	Group     int
 	Pre, Post string
+	// Stop holds the characters below 128 that a match cannot take before it
+	// comes to the text.
+	Stop [2]uint64
 	// From, where it is not 0, is the register with the start of the group,
 	// which has not ended yet. Then the text is what it has taken so far.
 	From int
 }
 
-// places are where the Pre of a Need is in the text. at[k] is the last one that
-// the first n bytes of the text from from on follow, or k is -1.
+// places are where the Pre of a Need is in the text. at[k] is the last one up to
+// end that the first n bytes of the text from from on follow, or k is -1.
 type places struct {
-	at         []int
-	from, n, k int
+	at              []int
+	from, end, n, k int
 }
 
 // place is a part of the text.
 type place struct{ from, to int }
 
-// word is a text of a group: its number, and where it comes last in the text,
-// or -1 where that is not known yet.
-type word struct{ id, last int }
+// word is a text of a group: its number, where it comes last in the text, or -1
+// where that is not known yet, and where it comes last up to end.
+type word struct{ id, last, end, near int }
 
 // loop is a loop of a rule, by the instruction of its split.
 type loop struct {
@@ -314,7 +323,7 @@ func (m *M) wordOf(of place) *word {
 		if m.words == nil {
 			m.words = map[string]*word{}
 		}
-		w = &word{len(m.words), -1}
+		w = &word{len(m.words), -1, -1, -1}
 		m.words[text] = w
 	}
 	m.one, m.entry = of, w
@@ -365,23 +374,60 @@ func (m *M) comes(need *Need, pos int) bool {
 	if of.from < 0 {
 		return false
 	}
-	if m.need != need || m.of != of {
-		m.need, m.of = need, of
+	end := len(m.Text)
+	if need.Stop != [2]uint64{} {
+		end = m.stopOf(need, pos)
+	}
+	if m.need != need || m.of != of || m.end != end {
+		m.need, m.of, m.end = need, of, end
 		if need.Pre != "" {
-			m.last = m.lastNeed(need, of)
+			m.last = m.lastNeed(need, of, end)
 		} else {
-			w := m.wordOf(of)
-			if w.last < 0 {
-				w.last = m.lastOf(of)
-			}
-			m.last = w.last
+			m.last = m.lastWord(of, end)
 		}
 	}
 	return m.last >= pos
 }
 
-// lastNeed gives where need with the text at of comes last, or -1.
-func (m *M) lastNeed(need *Need, of place) int {
+// stopOf gives where the first character from pos on is that no way to need can
+// take, or the end of the text.
+func (m *M) stopOf(need *Need, pos int) int {
+	// The part before the one that is known has to be read, and no more.
+	to, end := len(m.Text), len(m.Text)
+	if m.stop == need.Stop && pos <= m.reach.to {
+		if pos >= m.reach.from {
+			return m.reach.to
+		}
+		to, end = m.reach.from, m.reach.to
+	}
+	for i := pos; i < to; i++ {
+		if c := m.Text[i]; c < 128 && need.Stop[c>>6]>>(c&63)&1 != 0 {
+			end = i
+			break
+		}
+	}
+	m.reach, m.stop = place{pos, end}, need.Stop
+	return end
+}
+
+// lastWord gives where the text at of comes last, if that is at end or before,
+// and else the last place up to end where it comes.
+func (m *M) lastWord(of place, end int) int {
+	w := m.wordOf(of)
+	if w.last < 0 && (end == len(m.Text) || of.to-of.from <= 64) {
+		w.last = m.lastOf(of, len(m.Text))
+	}
+	if 0 <= w.last && w.last <= end {
+		return w.last
+	}
+	if w.end != end {
+		w.end, w.near = end, m.lastOf(of, end)
+	}
+	return w.near
+}
+
+// lastNeed gives where need with the text at of comes last up to end, or -1.
+func (m *M) lastNeed(need *Need, of place, end int) int {
 	p := m.pres[need]
 	if p == nil {
 		p = &places{from: -1}
@@ -399,8 +445,12 @@ func (m *M) lastNeed(need *Need, of place) int {
 		m.pres[need] = p
 	}
 	text := m.Text[of.from:of.to]
-	if p.from != of.from || p.n > len(text) {
-		p.from, p.n, p.k = of.from, 0, len(p.at)-1
+	if p.from != of.from || p.end != end || p.n > len(text) {
+		p.from, p.end, p.n, p.k = of.from, end, 0, len(p.at)-1
+		if end < len(m.Text) {
+			k, _ := slices.BinarySearch(p.at, end+1)
+			p.k = k - 1
+		}
 	}
 	// A longer text comes only where the shorter one did, so the search goes
 	// on from there, and what is known to match is not compared again.
@@ -425,16 +475,16 @@ func (m *M) lastNeed(need *Need, of place) int {
 	return -1
 }
 
-// lastOf gives where the text at of comes last.
-func (m *M) lastOf(of place) int {
+// lastOf gives where the text at of comes last up to end.
+func (m *M) lastOf(of place, end int) int {
 	n := of.to - of.from
 	if n <= 64 {
-		return strings.LastIndex(m.Text, m.Text[of.from:of.to])
+		return of.from + strings.LastIndex(m.Text[of.from:min(end+n, len(m.Text))], m.Text[of.from:of.to])
 	}
 	// A match asks for a long group again and again, a character shorter each
 	// time.
-	if len(m.ahead) == 0 || m.aheadAt != of.from {
-		m.aheadOf(of.from)
+	if len(m.ahead) == 0 || m.aheadAt != of.from || m.aheadEnd != end {
+		m.aheadOf(of.from, end)
 	}
 	i, _ := slices.BinarySearchFunc(m.ahead, n, func(have, n int) int {
 		if have >= n {
@@ -446,13 +496,13 @@ func (m *M) lastOf(of place) int {
 }
 
 // aheadOf sets ahead for the text from from on, t: ahead[i] is how many of its
-// first bytes come again at i or later.
-func (m *M) aheadOf(from int) {
+// first bytes come again at i or later, up to end.
+func (m *M) aheadOf(from, end int) {
 	t := m.Text[from:]
 	z := append(m.ahead[:0], len(t))
 	// lo and hi bound the part that is known to equal the start of t and that
 	// ends last.
-	for i, lo, hi := 1, 0, 0; i < len(t); i++ {
+	for i, lo, hi := 1, 0, 0; i < len(t) && i <= end-from; i++ {
 		n := 0
 		if i < hi {
 			n = min(hi-i, z[i-lo])
@@ -468,7 +518,7 @@ func (m *M) aheadOf(from int) {
 	for i := len(z) - 2; i >= 0; i-- {
 		z[i] = max(z[i], z[i+1])
 	}
-	m.ahead, m.aheadAt = z, from
+	m.ahead, m.aheadAt, m.aheadEnd = z, from, end
 }
 
 // Take gives where the loop at pc ends that took all from from to to, and

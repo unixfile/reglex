@@ -192,11 +192,15 @@ func TestDepartureTime(t *testing.T) {
 		m := &rt.M{Text: w(1)}
 		m.Reset(ru.Regs, 0)
 		ru.Match(m, 0)
+		// The least of three times, since other work on the machine only adds.
 		m = &rt.M{Text: w(2000)}
-		m.Reset(ru.Regs, 0)
-		start := time.Now()
-		ru.Match(m, 0)
-		took := time.Since(start)
+		took := time.Hour
+		for range 3 {
+			m.Reset(ru.Regs, 0)
+			start := time.Now()
+			ru.Match(m, 0)
+			took = min(took, time.Since(start))
+		}
 		if m.Slow() || took > 100*time.Millisecond {
 			t.Errorf("%v: %v, out of steps: %v", d.lexers, took, m.Slow())
 		}

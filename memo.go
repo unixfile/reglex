@@ -200,6 +200,7 @@ func (p *prog) markNeed() []map[int]bool {
 			for _, g := range in.of {
 				if must[pc][g] {
 					in.need = p.needOf(g)
+					in.need.Stop = p.stopOf(pc, g)
 					break
 				}
 			}
@@ -312,6 +313,47 @@ func (p *prog) within(pc int) []int {
 		}
 	}
 	return out
+}
+
+// stopOf gives the characters below 128 that no way from pc can take before it
+// matches group g again.
+func (p *prog) stopOf(pc, g int) [2]uint64 {
+	var takes [2]uint64
+	for todo, seen := []int{pc}, map[int]bool{}; len(todo) > 0; {
+		pc := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		if seen[pc] {
+			continue
+		}
+		seen[pc] = true
+		switch in := &p.code[pc]; in.op {
+		case opChar:
+			if in.back {
+				return [2]uint64{}
+			}
+			takes[0] |= in.ascii[0]
+			takes[1] |= in.ascii[1]
+			todo = append(todo, pc+1)
+		case opSplit:
+			todo = append(todo, in.x, in.y)
+		case opJmp:
+			todo = append(todo, in.x)
+		case opMoved:
+			todo = append(todo, pc+1, in.y)
+		case opAt, opSave, opCap:
+			todo = append(todo, pc+1)
+		case opLook:
+			// A look takes nothing.
+			todo = append(todo, in.y)
+		case opSame:
+			if in.x != g || in.back || in.fold {
+				return [2]uint64{}
+			}
+		default:
+			return [2]uint64{}
+		}
+	}
+	return [2]uint64{^takes[0], ^takes[1]}
 }
 
 // needOf gives the text of group g with the characters that every way to an
