@@ -9,7 +9,10 @@ export { NAMES, CLASSES, VERSION } from "./tables.js";
 // The steps of one match, where chroma allows 2 s, and those added for each
 // character of the text, so that a long literal has the steps to reach its end.
 const MAX_STEPS = 5_000_000, STEPS_PER_CHAR = 64;
-const MEMO_AFTER = 1000; // steps a match takes before it notes where it was
+// The steps a match takes before it notes where it was, and those it takes more
+// for each unit it has come past. A match of a long string never goes back, so
+// notes would cost it time for nothing.
+const MEMO_AFTER = 1000, MEMO_PER_UNIT = 16;
 const FAR = 1024; // units read ahead in vain, or by a loop, that are noted
 const MAX_WASTE = 2 ** 20; // units a state's automaton may read in vain
 const MAX_TABLES = 2 ** 20, MAX_WORDS = 2 ** 24; // the bitmaps of a rule, and 32-bit words of all
@@ -331,6 +334,14 @@ class Memory {
 	// been tells what came of it when the rule that runs was at the split at
 	// pc at pos before, with the same text in the groups of dep, and notes it.
 	been(pc, pos, dep) {
+		if (after > 0) {
+			const most = MEMO_AFTER + MEMO_PER_UNIT * (pos - start);
+			if (steps <= most) {
+				after = most;
+				return NEW;
+			}
+			after = 0;
+		}
 		if (dep !== null && dep.group >= 0 && !this.comes(dep, pos)) return FAILS;
 		if (dep !== null && dep.from > 0) return NEW;
 		let at = pc;
@@ -344,8 +355,7 @@ class Memory {
 			}
 			at += (runs.code.length / 4) * id;
 		}
-		let r = this.rules.get(runs);
-		if (r === undefined) this.rules.set(runs, (r = { seen: [], good: [], kept: false }));
+		const r = this.bitsOf(runs);
 		const bits = this.bitmap(r.seen, at);
 		if (bits === undefined) return NEW;
 		const w = pos >> 5, bit = 1 << (pos & 31);
@@ -358,6 +368,13 @@ class Memory {
 		noted[nnoted++] = at;
 		noted[nnoted++] = pos;
 		return NEW;
+	}
+
+	// bitsOf gives the bitmaps of rule.
+	bitsOf(rule) {
+		let r = this.rules.get(rule);
+		if (r === undefined) this.rules.set(rule, (r = { seen: [], good: [], kept: false }));
+		return r;
 	}
 
 	// bitmap gives the bitmap at of list, or undefined where there is no room:
@@ -670,7 +687,11 @@ function match(rule, sets, t, n, pos) {
 	const known = memory.rules.size > 0 ? memory.rules.get(rule) : undefined;
 	after = known !== undefined && known.kept ? 0 : MEMO_AFTER;
 	nstack = ntrail = nnoted = 0;
-	return run(rule.code, sets, t, n, 0, pos) >= 0;
+	const end = run(rule.code, sets, t, n, 0, pos);
+	// After a match that took more steps than its length accounts for, the
+	// matches of the rule note from their start.
+	if (steps > MEMO_AFTER && !slow && steps > MEMO_AFTER + MEMO_PER_UNIT * (end < 0 ? 0 : end - pos)) memory.bitsOf(rule).kept = true;
+	return end >= 0;
 }
 
 // The automata. A cell holds the flags of a state, and above them where

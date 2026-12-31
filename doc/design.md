@@ -25,11 +25,11 @@ A pattern means what regexp2, chroma's regex engine, matches. So reglex takes ea
 
 ## Failed splits
 
-A backtracking matcher can try the same text in exponentially many ways. A match that has taken 1,000 steps therefore starts to remember where it has failed.
+A backtracking matcher can try the same text in exponentially many ways. A match therefore starts to remember where it has failed once it has taken 1,000 steps and 16 more for each character it has come past. The match of a long string goes on and never back, so it remembers nothing.
 
 From most splits the outcome depends on the position alone, or on the position and the text of the groups that a backreference reads later. reglex marks these. A run that comes back to such a split at the same position, with the same text in those groups, fails at once.
 
-The text does not change while it is lexed, so what has failed once fails for all later matches of the rule too. The lexer keeps the failed splits of a rule until the text ends. Without that, a rule that reads to the end of the text and fails there would do so again at each position.
+The text does not change while it is lexed, so what has failed once fails for all later matches of the rule too. The lexer keeps the failed splits of a rule until the text ends. After a match that took so many steps in vain, the matches of its rule remember from their start. Without that, a rule that reads to the end of the text and fails there would do so again at each position.
 
 Four more things keep a text from taking time that grows with the square of its length:
 

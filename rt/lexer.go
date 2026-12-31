@@ -647,6 +647,9 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top
 			} else {
 				m.begin(ru.Rule, pos)
 				matched = ru.Match(m, pos)
+				if m.steps > MemoAfter {
+					m.judge(matched)
+				}
 				if m.slow {
 					r.Slow = append(r.Slow, Slow{l.Name, c.names[state], ru.Pattern, t, pos})
 				}
@@ -659,6 +662,9 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top
 			ru, ri = st.rules[cands[i]], cands[i]
 			m.begin(ru.Rule, pos)
 			matched = ru.Match(m, pos)
+			if m.steps > MemoAfter {
+				m.judge(matched)
+			}
 			if m.slow {
 				r.Slow = append(r.Slow, Slow{l.Name, c.names[state], ru.Pattern, t, pos})
 			}

@@ -12,9 +12,11 @@
    to reach its end. */
 #define RX_MAX_STEPS 5000000
 #define RX_STEPS_PER_CHAR 64
-/* Steps a match takes before it notes the splits it comes to, unless a match
-   of its rule has failed after so many before. */
+/* Steps a match takes before it notes the splits it comes to, and those it
+   takes more for each character it has come past, unless a match of its rule
+   has taken more in vain before. */
 #define RX_MEMO_AFTER 1000
+#define RX_MEMO_PER_CHAR 16
 
 /* How far past the end of a match an automaton reads before the loop takes
    note, and how much a loop of a matcher takes. */

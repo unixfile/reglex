@@ -13,10 +13,14 @@ import (
 // noted for the rule until the text ends. Then each rule tries a split once at
 // each position, and the time grows with the text and not with its square.
 
-// MemoAfter is the steps a match takes before it notes where it was, unless a
-// match of the rule has failed after so many before. A match that ends sooner
-// pays nothing for it.
-const MemoAfter = 1000
+// MemoAfter is the steps a match takes before it notes where it was, and
+// memoPerChar those it takes more for each byte it has come past. A match of a
+// long string goes on and never back, so notes would cost it time for nothing.
+// One of a rule that has taken more in vain before notes from its start.
+const (
+	MemoAfter   = 1000
+	memoPerChar = 16
+)
 
 // maxMemory is the most words of bitmaps for a text, beyond two for each byte
 // of it. Past that, matches note nothing new.
@@ -100,7 +104,7 @@ type loop struct {
 
 // forget readies m for another text.
 func (m *memory) forget() {
-	if m.size > 0 || m.wasted != nil || m.took != nil || m.need != nil {
+	if m.size > 0 || m.known != nil || m.wasted != nil || m.took != nil || m.need != nil {
 		*m = memory{noted: m.noted[:0], key: m.key, ahead: m.ahead[:0]}
 	}
 }
@@ -145,6 +149,11 @@ func (m *M) keep(mark int) {
 		return
 	}
 	m.noted = m.noted[:mark]
+	m.retain()
+}
+
+// retain keeps the bitmaps in use for their rule until the text ends.
+func (m *M) retain() {
 	if m.seen.kept {
 		return
 	}
@@ -199,6 +208,9 @@ func (m *M) Been(pc, pos, n int, need *Need, of ...int) int {
 }
 
 func (m *M) been(pc, pos, n int, need *Need, of []int) int {
+	if m.after > 0 && m.early(pos) {
+		return New
+	}
 	if need != nil && !m.comes(need, pos) {
 		return Fails
 	}
@@ -229,6 +241,34 @@ func (m *M) been(pc, pos, n int, need *Need, of []int) int {
 	*w |= bit
 	m.noted = append(m.noted, uint64(at)<<32|uint64(pos))
 	return New
+}
+
+// early reports whether the match has taken few steps for a match that has come
+// to pos, and has it go on for more without notes. Else it notes from here on.
+func (m *M) early(pos int) bool {
+	if most := MemoAfter + memoPerChar*(pos-m.Start); m.steps <= most {
+		m.after = min(most, m.limit())
+		return true
+	}
+	m.after = 0
+	return false
+}
+
+// judge has the matches of the rule note their splits from their start for the
+// rest of the text, where the last one has taken many steps in vain: more than
+// the length of the match, if any, accounts for.
+func (m *M) judge(matched bool) {
+	n := 0
+	if matched {
+		n = max(m.Regs[1]-m.Start, 0)
+	}
+	if m.steps <= MemoAfter+memoPerChar*n || m.slow || m.rule == nil {
+		return
+	}
+	if m.seenOf != m.rule || m.seen == nil {
+		m.turn()
+	}
+	m.retain()
 }
 
 // room makes the bitmap at of list, and reports whether there is one.

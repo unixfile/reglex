@@ -187,6 +187,7 @@ void rx_forget(rx_m *m, int32_t mark) {
 	m->nnoted = mark;
 }
 
+static void retain(const rx_m *m, rx_memory *y);
 void rx_keep_slow(rx_m *m, int32_t mark) {
 	rx_memory *y = m->memory;
 	if (m->slow) {
@@ -194,6 +195,11 @@ void rx_keep_slow(rx_m *m, int32_t mark) {
 		return;
 	}
 	m->nnoted = mark;
+	retain(m, y);
+}
+
+/* retain keeps the bitmaps in use for the rule that runs until the text ends. */
+static void retain(const rx_m *m, rx_memory *y) {
 	if (y->kept)
 		return;
 	if (2 * (y->nknown + 1) > y->capknown) {
@@ -257,6 +263,19 @@ static void turn(rx_m *m, rx_memory *y) {
 	else
 		y->cur = y->spare, y->spare = none;
 	y->rule = m->rule;
+}
+
+/* judge has the matches of the rule note their splits from their start for the
+   rest of the text, where the last one has taken many steps in vain: more than
+   the length of the match, if any, accounts for. */
+static void judge(rx_m *m, int matched) {
+	int64_t n = matched && m->regs[1] > m->start ? m->regs[1] - m->start : 0;
+	if (m->slow || m->steps <= RX_MEMO_AFTER + RX_MEMO_PER_CHAR * n)
+		return;
+	rx_memory *y = memory_of(m);
+	if (y->rule != m->rule)
+		turn(m, y);
+	retain(m, y);
 }
 
 /* word_of gives the number of the word of the group at of. */
@@ -426,6 +445,15 @@ static int comes(rx_m *m, rx_memory *y, const rx_need *need, int32_t pos) {
 }
 
 int rx_been(rx_m *m, int32_t pc, int32_t pos, int32_t n, const rx_dep *dep) {
+	if (m->after > 0) {
+		/* A match that goes on and not back needs no notes. */
+		int64_t most = RX_MEMO_AFTER + RX_MEMO_PER_CHAR * ((int64_t)pos - m->start);
+		if (m->steps <= most) {
+			m->after = most < m->limit ? most : m->limit;
+			return 0;
+		}
+		m->after = 0;
+	}
 	rx_memory *y = memory_of(m);
 	if (dep && dep->need && !comes(m, y, dep->need, pos))
 		return RX_FAILS;
@@ -1538,6 +1566,8 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 			} else {
 				m_begin(m, ru, pos);
 				matched = ru->match(m, pos);
+				if (m->steps > RX_MEMO_AFTER)
+					judge(m, matched);
 				if (m->slow)
 					note_slow(r, l, state, w, pos, buf, base, n);
 				/* The rules before w cannot match; w did not. */
@@ -1553,6 +1583,8 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 			ru = st->rules[i];
 			m_begin(m, ru, pos);
 			matched = ru->match(m, pos);
+			if (m->steps > RX_MEMO_AFTER)
+				judge(m, matched);
 			if (m->slow)
 				note_slow(r, l, state, i, pos, buf, base, n);
 			if (matched)
