@@ -118,7 +118,13 @@ node main.mjs
 
 ## A package for Python
 
-This writes a package with the lexers you name and runs it with [uv](https://docs.astral.sh/uv/), which takes a C compiler:
+With [uv](https://docs.astral.sh/uv/) this writes a file as a web page, with nothing installed first:
+
+```sh
+uvx reglex setup.py > setup.html
+```
+
+`uv add reglex` adds the package, with every lexer, to a project. For a small one, this writes a package with the lexers you name and runs it, which takes a C compiler:
 
 ```sh
 reglex python out json python

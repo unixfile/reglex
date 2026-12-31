@@ -65,7 +65,7 @@ The npm package holds what `reglex js --all` writes, with the files of [npm/](..
 npm publish --access=public ./release/reglex-VERSION-npm.tgz
 ```
 
-The Python packages come from [python/wheel.py](../python/wheel.py), which compiles what `reglex python --all` writes. The gems hold the same library.
+The Python packages come from [python/wheel.py](../python/wheel.py), which compiles what `reglex python --all` writes. The gems hold the same library. For a tag, the workflow puts the Python packages on PyPI, whose settings name this repository and `release.yml` as the [trusted publisher](https://docs.pypi.org/trusted-publishers/). The gems are not on RubyGems, only among the files of a release.
 
 The package `reglex-wasm` comes from [wasm/](../wasm) in the same way. It is not on npm, only among the files of a release, and [c.md](c.md) says how its modules are built. It is 18.5 MB, and takes 6 minutes on 48 threads of a Xeon E5-2650 v4.
 

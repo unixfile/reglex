@@ -15,7 +15,7 @@ import (
 // are the same whatever the lexers.
 //
 //go:embed python/glue.c python/backend.py python/src/reglex/__init__.py
-//go:embed python/src/reglex/__init__.pyi python/src/reglex/py.typed
+//go:embed python/src/reglex/__init__.pyi python/src/reglex/__main__.py python/src/reglex/py.typed
 //go:embed ruby/extconf.rb ruby/lib/reglex.rb
 var packageFiles embed.FS
 
@@ -24,6 +24,7 @@ type packageForm struct {
 	c, themes string            // the directories of the C and the themes
 	files     map[string]string // of packageFiles, by their names in the package
 	manifest  string            // the name of the file that text gives
+	origin    string            // that of the file that says where it comes from, if any
 	text      func(version string) string
 }
 
@@ -35,9 +36,10 @@ var packageForms = map[string]packageForm{
 			"backend.py":          "python/backend.py",
 			"reglex/__init__.py":  "python/src/reglex/__init__.py",
 			"reglex/__init__.pyi": "python/src/reglex/__init__.pyi",
+			"reglex/__main__.py":  "python/src/reglex/__main__.py",
 			"reglex/py.typed":     "python/src/reglex/py.typed",
 		},
-		manifest: "pyproject.toml", text: pyproject,
+		manifest: "pyproject.toml", text: pyproject, origin: "reglex/version.txt",
 	},
 	"ruby": {
 		c: "ext/reglex", themes: "lib/reglex/themes",
@@ -68,6 +70,9 @@ func packageAll(form packageForm, in *inputs, out string) syscall.Errno {
 	}
 	version := built().version
 	files := map[string][]byte{form.manifest: []byte(form.text(version))}
+	if form.origin != "" {
+		files[form.origin] = []byte(versionText())
+	}
 	for to, from := range form.files {
 		b, err := packageFiles.ReadFile(from)
 		if err != nil {
@@ -131,6 +136,9 @@ name = "reglex"
 version = "%s"
 description = "%s"
 requires-python = ">=3.9"
+
+[project.scripts]
+reglex = "reglex.__main__:main"
 `, runtimeHeader("pyproject.toml"), packageVersion(version, "0.0.0.dev0+"), packageSummary())
 }
 

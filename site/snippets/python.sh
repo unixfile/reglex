@@ -1,2 +1,1 @@
-reglex python out json
-uv run --with ./out main.py
+uv run --with reglex main.py

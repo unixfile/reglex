@@ -20,6 +20,12 @@ print(reglex.html("x = 1\n", "python"))
 print(reglex.css("github"))
 ```
 
+The package has a command too, which writes a file as a web page:
+
+```sh
+uv run reglex --theme=dracula setup.py > setup.html
+```
+
 [python/README.md](../python/README.md) lists the calls.
 
 ## Ruby
@@ -54,4 +60,4 @@ Both are tested on Linux.
 
 ## Built packages
 
-[python/wheel.py](../python/wheel.py) and [ruby/gem.rb](../ruby/gem.rb) build packages with every lexer already compiled, which install without a compiler. `release.sh` makes them for a release.
+[python/wheel.py](../python/wheel.py) and [ruby/gem.rb](../ruby/gem.rb) build packages with every lexer already compiled, which install without a compiler. `release.sh` makes them for a release. The Python one is on [PyPI](https://pypi.org/project/reglex/), so `uv add reglex` installs it, and `uvx reglex setup.py > setup.html` runs its command with nothing installed first.

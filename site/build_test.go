@@ -214,6 +214,13 @@ func TestExamplesRun(t *testing.T) {
 				}
 				commands = strings.Replace(commands, "go mod tidy", "go mod edit -replace=github.com/unixfile/reglex="+repo+" -replace=github.com/unixfile/reglex-go="+module+"\ngo mod tidy", 1)
 			}
+			if name == "main.py" {
+				// PyPI has the package of a release, not of this tree.
+				if out, err := exec.Command(theCommand, "python", filepath.Join(dir, "out"), "json").CombinedOutput(); err != nil {
+					t.Fatalf("%v: %s", err, out)
+				}
+				commands = strings.Replace(commands, "--with reglex", "--with ./out", 1)
+			}
 			commands = strings.Replace(commands, "gem install", "gem install --local", 1)
 			cmd := exec.Command("sh", "-e", "-c", commands)
 			cmd.Dir = dir

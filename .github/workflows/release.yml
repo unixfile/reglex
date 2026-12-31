@@ -1,7 +1,7 @@
 # Builds the files of a release in the image of ci/Dockerfile and keeps them
 # with the run, when a version is tagged or when started by hand. Its
 # SHA256SUMS shows that the published files come from the tag. For a tag it
-# then puts the package reglex on npm.
+# then puts the package reglex on npm and on PyPI.
 name: Release
 
 on:
@@ -71,3 +71,28 @@ jobs:
             exit 0
           fi
           npm publish --access=public "./release/reglex-$GITHUB_REF_NAME-npm.tgz"
+
+  # PyPI takes the package the same way: its settings on pypi.org name this
+  # repository and this file as the trusted publisher.
+  pypi:
+    needs: release
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+
+      - name: Take the wheels
+        run: |
+          (cd release && sha256sum --quiet --check SHA256SUMS)
+          mkdir dist
+          cp "release/reglex-${GITHUB_REF_NAME#v}"-py3-none-*.whl dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true

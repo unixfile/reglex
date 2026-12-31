@@ -108,6 +108,7 @@ Description-Content-Type: text/markdown
         (f"reglex/{library.name}", library.read_bytes()),
         (f"{info}/METADATA", metadata.encode()),
         (f"{info}/WHEEL", f"Wheel-Version: 1.0\nGenerator: reglex\nRoot-Is-Purelib: false\n{tags}".encode()),
+        (f"{info}/entry_points.txt", b"[console_scripts]\nreglex = reglex.__main__:main\n"),
         (f"{info}/licenses/LICENSE", (root / "LICENSE.reglex").read_bytes()),
     ]
     out.mkdir(parents=True, exist_ok=True)

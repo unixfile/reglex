@@ -2,10 +2,18 @@
 
 Syntax highlighting for 320 languages in one call, compiled to C. The lexers are those of [chroma](https://github.com/alecthomas/chroma), and the output is HTML with the CSS classes of Pygments and chroma.
 
-The package is not on PyPI. Take the one for your system from [a release](https://github.com/unixfile/reglex/releases), from v0.3.0 on, and add it to a project of `uv`:
+With [uv](https://docs.astral.sh/uv/) this writes a file as a web page, with nothing installed first:
 
 ```sh
-uv add ./reglex-*.whl
+uvx reglex setup.py > setup.html
+```
+
+`--theme=dracula` gives other colours, and `--fragment` the `<pre>` alone. `uvx reglex -h` has the rest.
+
+In a project:
+
+```sh
+uv add reglex
 ```
 
 ```python
