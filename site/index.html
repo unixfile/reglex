@@ -77,7 +77,7 @@
 	<p>The module <a href="https://github.com/unixfile/reglex-go">reglex-go</a> has a package for each language. It needs Go 1.26 or later. Put this program in a new directory:</p>
 	<pre class="plate code" data-lang="go" data-name="main.go">{{.Snippets.main_go}}</pre>
 	<pre class="plate shell">{{range .Lines "go_sh"}}<kbd>{{.}}</kbd>{{"\n"}}{{end}}</pre>
-	<p>If you need each token’s position and not its text, <code>SpansAppend</code> is even faster.</p>
+	<p>If you need only where each token starts and ends, not its text, <a href="{{.URL}}/blob/master/doc/go.md#calling">another call</a> is even faster.</p>
 	<p><a href="{{.URL}}/blob/master/doc/go.md">More about the Go version</a>. Each lexer is also a <code>chroma.Lexer</code>, so you can use it wherever a chroma lexer is accepted. If you have rules of your own, <a href="downloads.html">the command <code>reglex</code></a> generates the same kind of Go code from them.</p>
 	<p>If your program needs every language and runs on Linux with an amd64 processor, use <a href="https://github.com/unixfile/reglex-ludicrous">reglex-ludicrous</a> instead. Its lexers are already compiled, so the program builds in seconds. It has the same functions as chroma’s package <code>lexers</code>, so in a program that uses chroma you change just one import, to <code>github.com/unixfile/reglex-ludicrous</code>. The finished program is 152 MB.</p>
 
