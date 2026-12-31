@@ -12,7 +12,8 @@
 - A Go package can hold chroma's lexers as packed rules and build its automata as it lexes, so that a program with all languages is smaller than with chroma's lexers. It is on trial and has no documentation yet
 - The search on the downloads page now accepts a whole file name, eg `main.rs`
 - The C lexers and reglex-ludicrous read the name of an embedded language past a NUL, as chroma does. `typescript` with a NUL after it was lexed as TypeScript
-- Small texts made to be slow no longer hold a CPU for minutes. A file of 4 KB in LilyPond took over a minute. Of 845 such texts that fuzzing found, each now takes under a second in the generated Go and in JavaScript
+- Small texts made to be slow no longer hold a CPU for minutes. A file of 4 KB in LilyPond took over a minute. Of 845 such texts that fuzzing found, each now takes under two seconds in every version
+- The C lexers leave out the empty tokens of a state that goes round without reading, which took 500 MB of memory for a file of 64 KB in Jungle
 - `Span.TokenType` in Go gives the type of a span as chroma's
 
 ## v0.3.0
