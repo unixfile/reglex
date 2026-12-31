@@ -6,6 +6,7 @@
 - Two builds of the Python package for Windows give the same file
 - `examples/` has six small programs that use reglex, each run with `make`
 - The homepage shows how to start in Python and Ruby, and says why there is no command for macOS
+- A Go package can hold chroma's lexers as packed rules and build its automata as it lexes, so that a program with all languages is smaller than with chroma's lexers. It is on trial and has no documentation yet
 - The search of the downloads takes a whole file name, eg `main.rs`
 
 ## v0.3.0

@@ -67,8 +67,9 @@ type args struct {
 	help, version bool
 }
 
-// commands are the commands, each of which writes into a directory.
-var commands = []string{"go", "c", "js", "python", "ruby", "dump"}
+// commands are the commands, each of which writes into a directory. The usage
+// text leaves out small, whose name is not settled.
+var commands = []string{"go", "small", "c", "js", "python", "ruby", "dump"}
 
 // parseArgs parses a command line after the program's name, as usage
 // describes it, or gives the trouble.
@@ -291,6 +292,8 @@ func writeAll(a args) syscall.Errno {
 		switch a.cmd {
 		case "go":
 			code = goAll(in, a.out)
+		case "small":
+			code = smallAll(in, a.all, a.out)
 		case "c":
 			code = cAll(in, a.out, a.codeStates)
 		case "js":

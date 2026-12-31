@@ -23,20 +23,16 @@ func releaseRepo(t *testing.T) string {
 	}
 	dir := filepath.Join(t.TempDir(), "repo")
 	run(t, ".", "git", "clone", "--quiet", "--shared", ".", dir)
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
+	var files []string
+	for _, pattern := range []string{"*.go", "rt/*.go", "small/*.*", "chroma/*/*.xml", "npm/*"} {
+		found, err := filepath.Glob(pattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, found...)
 	}
-	xml, err := filepath.Glob("chroma/*/*.xml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	npm, err := filepath.Glob("npm/*")
-	if err != nil {
-		t.Fatal(err)
-	}
-	files = append(append(append(files, xml...), npm...), "js/reglex.js", "crt/reglex.h", "crt/rt.c", "release.sh", ".gitignore", "LICENSE", "licenses/chroma", "licenses/pygments")
-	for _, sub := range []string{"licenses", "chroma/lexers", "chroma/styles", "npm", "js", "crt"} {
+	files = append(files, "js/reglex.js", "crt/reglex.h", "crt/rt.c", "release.sh", ".gitignore", "LICENSE", "licenses/chroma", "licenses/pygments")
+	for _, sub := range []string{"licenses", "chroma/lexers", "chroma/styles", "npm", "js", "crt", "rt", "small"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
 			t.Fatal(err)
 		}

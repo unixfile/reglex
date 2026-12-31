@@ -16,7 +16,7 @@ Usage:
 Takes reglex to chroma VERSION, eg v3.1.1, by default the latest stable
 release: updates go.mod, go.sum and the XML files in chroma/, compares the instructions of every
 lexer before and after, checks the departures and runs the tests on
-the instructions, the generated Go and the C. It writes update/report.txt
+the instructions, the packed rules, the generated Go and the C. It writes update/report.txt
 and stops at the first failure. It commits nothing.
 
 Options:
@@ -150,6 +150,8 @@ main() {
 	module=$(go list -m -f '{{.Dir}}' "$mod/$major")
 	renew "$module/lexers/embedded" chroma/lexers
 	renew "$module/styles" chroma/styles
+	# the lexers that chroma writes in Go, for the packed rules
+	REGLEX_UPDATE=1 go test -count=1 -run '^TestChromasFiles$' ./small >"$out/small.log" 2>&1 || error 5 "cannot renew small/, see $out/small.log"
 	dump new
 	compare
 	check departures '' -run '^TestDepartures$'
@@ -158,6 +160,7 @@ main() {
 		exit 0
 	fi
 	check instructions ''
+	check packed small
 	mkdir -p lexers clexers
 	REGLEX_GO=$PWD/lexers go test -count=1 -run '^TestWriteGo$' . >"$out/write.log" 2>&1 || error 5 "cannot write the Go, see $out/write.log"
 	check go gen

@@ -12,6 +12,9 @@ import (
 // state for each class: the row's default, except for its listed
 // classes.
 type DFA struct {
+	// lazy, when not nil, takes the place of all below but Named.
+	lazy *lazyDFA
+
 	ASCII      [128]uint16
 	Ranges     []rune   // sorted pairs of first and last past ASCII
 	RangeClass []uint16 // the class of each pair
@@ -229,6 +232,10 @@ func (d *DFA) classOf(r rune) uint16 {
 
 // Run gives the first rule that may match in t at pos, or -1.
 func (d *DFA) Run(t string, pos int) int {
+	if d.lazy != nil {
+		w, _ := d.lazy.runEnd(t, pos)
+		return w
+	}
 	s := d.Start[len(d.Start)-1]
 	if pos > 0 {
 		if c := t[pos-1]; c < utf8.RuneSelf {
@@ -262,6 +269,9 @@ func (d *DFA) Run(t string, pos int) int {
 // RunEnd gives the rule Win settles on from pos, as Run does, or -1. When
 // end is not -1, the rule matches from pos to end.
 func (d *DFA) RunEnd(t string, pos int) (w, end int) {
+	if d.lazy != nil {
+		return d.lazy.runEnd(t, pos)
+	}
 	d.loopOnce.Do(d.findLoops)
 	s := d.Start[len(d.Start)-1]
 	if pos > 0 {

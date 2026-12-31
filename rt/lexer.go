@@ -31,6 +31,9 @@ type Lexer struct {
 	// MakeAutomata, when Automata is nil, builds them at the lexer's
 	// first use.
 	MakeAutomata func() map[string]*DFA
+	// Load, when not nil, fills States and Automata at the lexer's first
+	// use.
+	Load func(l *Lexer)
 	// Conf is the config chroma's registry matches names and files by.
 	Conf *chroma.Config
 

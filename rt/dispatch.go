@@ -101,6 +101,9 @@ const (
 
 func (l *Lexer) compile() *compiled {
 	l.once.Do(func() {
+		if l.Load != nil {
+			l.Load(l)
+		}
 		if l.Automata == nil && l.MakeAutomata != nil {
 			l.Automata = l.MakeAutomata()
 		}

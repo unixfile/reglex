@@ -138,10 +138,11 @@ func ruleOf(pairs []*pair, d departure) *rt.Rule {
 		if p.mine.name != d.lexers[0] {
 			continue
 		}
-		for _, rs := range p.states() {
-			for _, r := range rs {
+		// The packed lexers keep no patterns, but the order of the rules.
+		for state, rs := range p.vm.States {
+			for i, r := range rs {
 				if strings.Contains(r.Pattern, d.mine) {
-					return r
+					return p.states()[state][i]
 				}
 			}
 		}

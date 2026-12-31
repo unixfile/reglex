@@ -3,7 +3,7 @@ WASM    = $(BUILD)/reglex-wasm
 SOURCES = go.mod go.sum LICENSE \
 	$(filter-out %_test.go,$(wildcard *.go rt/*.go rt/html/*.go)) \
 	$(wildcard crt/*.[ch] js/*.js python/*.* python/src/reglex/*.* ruby/*.* ruby/lib/*.* \
-	licenses/* chroma/lexers/*.xml chroma/styles/*.xml)
+	licenses/* small/*.* chroma/lexers/*.xml chroma/styles/*.xml)
 
 .DELETE_ON_ERROR:
 .PHONY: all test check packages wasm release bench clean
