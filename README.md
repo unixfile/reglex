@@ -10,7 +10,7 @@ You can [download the lexers](https://reglex.frans.sh/downloads.html) you need r
 
 The rules for each language come from chroma, which is used by the site generator Hugo, the Git forge Gitea and GitHub's command `gh`, among others. chroma keeps most of its lexers as XML files, many of them converted from the Python highlighter [Pygments](https://pygments.org). The rules are built on regular expressions, which chroma runs through a regex engine whenever it lexes a text. reglex reads the same files once and turns each into code that runs without one.
 
-The generated lexers do far less work for the same tokens. At the median of 25 common languages, the Go version uses 29 times fewer CPU cycles than chroma v3.1.1, and the C version uses 170 times fewer. The price is size, because each pattern becomes code. Take only the languages you need. [doc/go.md](doc/go.md#size-and-build-time) has figures.
+The lexers that reglex generates do far less work than chroma's to produce the same tokens. At the median of 25 common languages, the Go version uses 29 times fewer CPU cycles than chroma v3.1.1, and the C version uses 170 times fewer. The price is a larger program, because each pattern becomes code. Take only the languages you need. [doc/go.md](doc/go.md#size-and-build-time) has figures.
 
 The tokens are chroma's, with two exceptions: empty tokens are left out, and some runs of single-character tokens of the same type are merged into one. reglex translates all 320 XML files. Apart from those exceptions, no output differed from chroma's in the checks that [doc/checks.md](doc/checks.md) describes. Haxe, HTTP and Raku are missing, because chroma defines them in Go code and not in XML files. [doc/departures.md](doc/departures.md) lists every difference from chroma.
 
@@ -49,11 +49,11 @@ tokens, err := json.Lexer.Tokenise(`{"tea": 2.5}`)
 
 `Lexer` is a `chroma.Lexer`, so it works with chroma's styles and formatters.
 
-Speed: 45 times faster than chroma. If you need only the start and end of each token, not its text, [another call](doc/go.md#calling) is 119 times faster than chroma.
+Speed: 45 times faster than chroma. If you need only the start and end of each token, not its text, [a different function](doc/go.md#calling) is 119 times faster than chroma.
 
 If your program needs every language and runs on Linux with an amd64 processor, use [reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) instead. Its lexers are already compiled, so the program builds in seconds. It has the same functions as chroma's package `lexers`, so in a program that uses chroma you change just one import, to `github.com/unixfile/reglex-ludicrous`. The finished program is 152 MB.
 
-Speed: called the same way as chroma, it is 45 times faster. If you need only the positions of the tokens, it is 133 times faster than chroma. Its lexers are the C version, compiled to machine code.
+Speed: 45 times faster than chroma when called the same way. A function that gives only the positions of the tokens is 133 times faster than chroma. Its lexers come from the C version and are compiled to machine code.
 
 The command writes the same packages into a module of yours, eg for rules of your own:
 
@@ -240,4 +240,4 @@ Until then, nothing here has been tested on macOS or iOS. The downloads have no 
 
 reglex is under the MIT license, see [LICENSE](LICENSE). Pygments is under BSD, chroma and regexp2 under MIT. Pass on `LICENSE.reglex`, which reglex writes beside its code.
 
-[^29]: The Go version was measured through chroma's own call, `Tokenise`. The call that gives only positions takes 183 times fewer CPU cycles than chroma. All figures here are medians over the same 25 languages, with about 1 MB of real files for each, measured on one laptop. Speeds are in elapsed time, lexing one text at a time. The figures for C leave out the decoding of UTF-8. [doc/bench.md](doc/bench.md) has the figures for each language and explains how to repeat the benchmark.
+[^29]: The Go version was measured through chroma's own call, `Tokenise`. The call that gives only positions takes 183 times fewer CPU cycles than chroma. All figures here are medians over the same 25 languages, with about 1 MB of real files for each, measured on one laptop. Speeds are based on elapsed time, with one text lexed at a time. The figures for C leave out the decoding of UTF-8. [doc/bench.md](doc/bench.md) has the figures for each language and explains how to repeat the benchmark.
