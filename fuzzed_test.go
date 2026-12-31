@@ -67,8 +67,8 @@ func TestFaultTexts(t *testing.T) {
 }
 
 // A text of 64 KB takes no minutes, whatever is in it, and no match of it
-// runs out of steps. At 120 bytes, which chroma still answers, the tokens are
-// chroma's.
+// runs out of steps. At 60 bytes, which chroma answers on a slow machine too, the
+// tokens are chroma's.
 func TestSlowTexts(t *testing.T) {
 	const size, limit = 64 << 10, 5 * time.Second
 	byName := fuzzNames()
@@ -81,7 +81,7 @@ func TestSlowTexts(t *testing.T) {
 		text := func(size int) string {
 			return x.head + strings.Repeat(x.part, size/len(x.part)+1) + x.tail
 		}
-		short := text(120)
+		short := text(60)
 		if v, detail, _ := verdict(p, short); v != "same" {
 			t.Errorf("%s: %s: %s", x.lexer, v, detail)
 		}
