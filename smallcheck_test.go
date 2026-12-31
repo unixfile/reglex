@@ -14,6 +14,7 @@ import (
 // With the tag small, every check runs on the packed lexers.
 func init() {
 	selfContained, inGo = true, []string{"small/haxe.xml", "small/http.xml"}
+	notSummed = []string{"haxe", "http"}
 	generated = func(name string) *rt.Lexer {
 		l := smallRegistry().Get(name).(*rt.Lexer)
 		l.Spans("") // the checks of rules read States, which the first use fills

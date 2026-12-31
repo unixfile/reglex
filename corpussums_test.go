@@ -58,14 +58,19 @@ var corpusSums = sync.OnceValues(func() (map[string]map[string]corpusSum, error)
 	return out, sc.Err()
 })
 
+// notSummed are the languages that SUMS leaves out, since only some builds
+// have them. bench/run.sh copies this file into older commits, so it uses
+// nothing of the other tests that those may lack.
+var notSummed []string
+
 // checkCorpusSum fails when the texts a run takes for the language of the
 // XML file lang are not those testdata/corpus/SUMS has for the selection,
 // eg files=40. A selection SUMS does not have is not checked, and it says
 // so.
 func checkCorpusSum(t testing.TB, selection, lang string, texts []sample) {
 	t.Helper()
-	if slices.Contains(inGo, "small/"+lang+".xml") {
-		return // SUMS holds the languages that every build has
+	if slices.Contains(notSummed, lang) {
+		return
 	}
 	sums, err := corpusSums()
 	if err != nil {
