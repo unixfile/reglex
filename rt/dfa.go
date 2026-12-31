@@ -12,9 +12,6 @@ import (
 // state for each class: the row's default, except for its listed
 // classes.
 type DFA struct {
-	// lazy, when not nil, takes the place of all below but Named.
-	lazy *lazyDFA
-
 	ASCII      [128]uint16
 	Ranges     []rune   // sorted pairs of first and last past ASCII
 	RangeClass []uint16 // the class of each pair
@@ -61,6 +58,10 @@ type DFA struct {
 
 	loopOnce sync.Once
 	loops    []*[2]uint64 // the ASCII bytes after which each state stays, or nil
+
+	// lazy, when not nil, takes the place of all above but Named, which is
+	// not nil then.
+	lazy *lazyDFA
 }
 
 // Sink is where an automaton as code puts the tokens it can give itself,
@@ -232,9 +233,13 @@ func (d *DFA) classOf(r rune) uint16 {
 
 // Run gives the first rule that may match in t at pos, or -1.
 func (d *DFA) Run(t string, pos int) int {
-	if d.lazy != nil {
-		w, _ := d.lazy.runEnd(t, pos)
-		return w
+	win := d.Win
+	if d.Named != nil {
+		if d.lazy != nil {
+			w, _ := d.lazy.runEnd(t, pos)
+			return w
+		}
+		win = d.Named
 	}
 	s := d.Start[len(d.Start)-1]
 	if pos > 0 {
@@ -244,10 +249,6 @@ func (d *DFA) Run(t string, pos int) int {
 			r, _ := utf8.DecodeLastRuneInString(t[:pos])
 			s = d.Start[d.classOf(r)]
 		}
-	}
-	win := d.Win
-	if d.Named != nil {
-		win = d.Named
 	}
 	for {
 		if w := win[s]; w != -2 {

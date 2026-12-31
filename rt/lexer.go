@@ -118,6 +118,8 @@ type Run struct {
 	free []*scratch
 	// batch is an empty list for the spans that lex hands on.
 	batch []Span
+	// kept are the stacks that the text being lexed keeps, see Saved.
+	kept savedStacks
 }
 
 // scratch is what a lexer needs to lex a text, besides the text.
@@ -453,11 +455,12 @@ func (l *Lexer) run(r *Run, out []Span, t string, end int, first string, nested 
 			return chunked
 		}
 	}
-	stack := append(s.stack[:0], top)
+	stack, kept := append(s.stack[:0], top), r.kept
 	if c.saves {
-		stack = []int{top}
+		stack, r.kept = []int{top}, nil
 	}
 	out, _, s.stack = l.loop(c, r, m, &s.g, t, 0, end, top, stack, -1, flush, out)
+	r.kept = kept
 	r.free = append(r.free, s)
 	return out
 }
@@ -467,7 +470,6 @@ func (l *Lexer) run(r *Run, out []Span, t string, end int, first string, nested 
 // tokens appended to out, and the position and the stack it stopped at.
 func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top int, stack []int, stop int, flush func([]Span) bool, out []Span) ([]Span, int, []int) {
 	last, stuck := -1, 0
-	var saved savedStacks
 	limit := end
 	if stop >= 0 {
 		limit = min(end, stop)
@@ -619,10 +621,11 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top
 				stack = stack[:len(stack)-min(mv.pop, len(stack))]
 				r.low = min(r.low, len(stack))
 			case mv.check:
+				if mv.state < moveUnknown {
+					stack = r.kept.move(mv.state, stack)
+				}
 			case mv.state == moveSame:
 				stack = append(stack, state)
-			case mv.state < moveUnknown:
-				stack = saved.move(mv.state, stack)
 			default:
 				stack = append(stack, mv.state)
 			}

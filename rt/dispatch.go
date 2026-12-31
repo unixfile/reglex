@@ -88,7 +88,8 @@ const (
 )
 
 // cmove is a Move with its state as a number: -1 for the state the rule
-// is in, -2 for a state the lexer lacks, and less for a Saved.
+// is in, -2 for a state the lexer lacks, and less for a Saved, with check set
+// so that the loop finds it off its usual way.
 type cmove struct {
 	state int
 	pop   int
@@ -137,7 +138,7 @@ func (l *Lexer) compile() *compiled {
 						if mv.State != "" {
 							m.state = c.start(mv.State)
 						} else if mv.Saved != 0 {
-							m.state, c.saves = mv.Saved.stateOf(), true
+							m.state, m.check, c.saves = mv.Saved.stateOf(), true, true
 						}
 						cr.moves = append(cr.moves, m)
 					}
