@@ -187,7 +187,12 @@ func TestDepartureTime(t *testing.T) {
 			t.Errorf("%v: no rule has the departure", d.lexers)
 			continue
 		}
-		m := &rt.M{Text: w(2000)}
+		// A short text first, since the first match in node also starts it and
+		// loads the lexer.
+		m := &rt.M{Text: w(1)}
+		m.Reset(ru.Regs, 0)
+		ru.Match(m, 0)
+		m = &rt.M{Text: w(2000)}
 		m.Reset(ru.Regs, 0)
 		start := time.Now()
 		ru.Match(m, 0)
