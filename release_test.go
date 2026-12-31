@@ -24,7 +24,7 @@ func releaseRepo(t *testing.T) string {
 	dir := filepath.Join(t.TempDir(), "repo")
 	run(t, ".", "git", "clone", "--quiet", "--shared", ".", dir)
 	var files []string
-	for _, pattern := range []string{"*.go", "rt/*.go", "small/*.*", "chroma/*/*.xml", "npm/*"} {
+	for _, pattern := range []string{"*.go", "rt/*.go", "compact/*.*", "chroma/*/*.xml", "npm/*"} {
 		found, err := filepath.Glob(pattern)
 		if err != nil {
 			t.Fatal(err)
@@ -32,7 +32,7 @@ func releaseRepo(t *testing.T) string {
 		files = append(files, found...)
 	}
 	files = append(files, "js/reglex.js", "crt/reglex.h", "crt/rt.c", "release.sh", ".gitignore", "LICENSE", "licenses/chroma", "licenses/pygments")
-	for _, sub := range []string{"licenses", "chroma/lexers", "chroma/styles", "npm", "js", "crt", "rt", "small"} {
+	for _, sub := range []string{"licenses", "chroma/lexers", "chroma/styles", "npm", "js", "crt", "rt", "compact"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
 			t.Fatal(err)
 		}

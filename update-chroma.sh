@@ -151,7 +151,7 @@ main() {
 	renew "$module/lexers/embedded" chroma/lexers
 	renew "$module/styles" chroma/styles
 	# the lexers that chroma writes in Go, for the packed rules
-	REGLEX_UPDATE=1 go test -count=1 -run '^(TestChromasFiles|TestRulesByHand)$' ./small >"$out/small.log" 2>&1 || error 5 "cannot renew small/, see $out/small.log"
+	REGLEX_UPDATE=1 go test -count=1 -run '^(TestChromasFiles|TestRulesByHand)$' ./compact >"$out/compact.log" 2>&1 || error 5 "cannot renew compact/, see $out/compact.log"
 	dump new
 	compare
 	check departures '' -run '^TestDepartures$'
@@ -160,7 +160,7 @@ main() {
 		exit 0
 	fi
 	check instructions ''
-	check packed small
+	check packed compact
 	mkdir -p lexers clexers
 	REGLEX_GO=$PWD/lexers go test -count=1 -run '^TestWriteGo$' . >"$out/write.log" 2>&1 || error 5 "cannot write the Go, see $out/write.log"
 	check go gen

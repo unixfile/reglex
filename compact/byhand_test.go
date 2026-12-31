@@ -1,4 +1,4 @@
-package small
+package compact
 
 import (
 	"bytes"
@@ -68,7 +68,7 @@ func TestRulesByHand(t *testing.T) {
 			continue
 		}
 		if got, err := os.ReadFile(name + ".xml"); err != nil || !bytes.Equal(got, want) {
-			t.Errorf("%s.xml is not chroma's any more (%v): run REGLEX_UPDATE=1 go test -run TestRulesByHand ./small", name, err)
+			t.Errorf("%s.xml is not chroma's any more (%v): run REGLEX_UPDATE=1 go test -run TestRulesByHand ./compact", name, err)
 		}
 	}
 }

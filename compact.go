@@ -11,32 +11,32 @@ import (
 	"syscall"
 )
 
-// smallLexers is the Go of the package that brings the packed rules.
+// compactLexers is the Go of the package that brings the packed rules.
 //
-//go:embed small/lexers.go.txt
-var smallLexers string
+//go:embed compact/lexers.go.txt
+var compactLexers string
 
-// smallFiles are chroma's lexers for Haxe and HTTP, which it writes in Go, in
-// the form of its XML files. A test of the package small writes them.
+// compactFiles are chroma's lexers for Haxe and HTTP, which it writes in Go, in
+// the form of its XML files. A test of the package compact writes them.
 //
-//go:embed small/haxe.xml small/http.xml
-var smallFiles embed.FS
+//go:embed compact/haxe.xml compact/http.xml
+var compactFiles embed.FS
 
-// smallInputs gives the paths of smallFiles, in the order in which chroma
+// compactInputs gives the paths of compactFiles, in the order in which chroma
 // registers the lexers.
-func smallInputs() []string {
-	return []string{builtin + "small/haxe.xml", builtin + "small/http.xml"}
+func compactInputs() []string {
+	return []string{builtin + "compact/haxe.xml", builtin + "compact/http.xml"}
 }
 
-// smallInGo are the lexers that stay chroma's own code.
-const smallInGo = "small.Plan9RC(), small.Raku()"
+// compactInGo are the lexers that stay chroma's own code.
+const compactInGo = "compact.Plan9RC(), compact.Raku()"
 
-// smallAll writes the lexers of in as a Go package under out, their rules
+// compactAll writes the lexers of in as a Go package under out, their rules
 // packed in one file. With all, the lexers that chroma writes in Go come too.
-func smallAll(in *inputs, all bool, out string) syscall.Errno {
+func compactAll(in *inputs, all bool, out string) syscall.Errno {
 	files := in.lexers
 	if all {
-		files = slices.Concat(files, smallInputs())
+		files = slices.Concat(files, compactInputs())
 	}
 	lexers := make([]*packedLexer, len(files))
 	at := map[string]int{}
@@ -54,9 +54,9 @@ func smallAll(in *inputs, all bool, out string) syscall.Errno {
 	})
 	// Trouble with one is reported, and the rest are written.
 	lexers = slices.DeleteFunc(lexers, func(l *packedLexer) bool { return l == nil })
-	src := "// " + header("the XML files") + "\n\n" + smallLexers
+	src := "// " + header("the XML files") + "\n\n" + compactLexers
 	if all {
-		src = strings.Replace(src, "small.Open(rules)", "small.Open(rules, "+smallInGo+")", 1)
+		src = strings.Replace(src, "compact.Open(rules)", "compact.Open(rules, "+compactInGo+")", 1)
 	}
 	for name, b := range map[string][]byte{"lexers.go": []byte(src), "rules.bin": packLexers(lexers)} {
 		if err := os.WriteFile(filepath.Join(out, name), b, 0o644); err != nil {

@@ -1,4 +1,4 @@
-package small
+package compact
 
 import (
 	"slices"

@@ -21,7 +21,7 @@ step() {
 
 formatted() {
 	local files=''
-	files=$(gofmt -l -- *.go rt native site small)
+	files=$(gofmt -l -- *.go rt native site compact)
 	[ -z "$files" ] || {
 		printf 'not formatted: %s\n' "$files" >&2
 		return 1
@@ -55,10 +55,10 @@ esac
 step format formatted
 step vet go vet . ./rt ./site
 # chroma's own files there leave out the names of fields.
-step 'vet small' go vet -composites=false ./small
+step 'vet compact' go vet -composites=false ./compact
 step build go build -o reglex .
 step instructions go test -count=1 -skip '^(TestCross|TestRules|TestDepartures)$' .
-step 'check the packed rules' go test -tags small -count=1 -run '^(TestSamples|TestSmallTogether|TestFallback|TestChromasFiles|TestRulesByHand)$' . ./small
+step 'check the packed rules' go test -tags compact -count=1 -run '^(TestSamples|TestCompactTogether|TestFallback|TestChromasFiles|TestRulesByHand)$' . ./compact
 for cc in gcc clang; do
 	step "write C, $cc" write_c "$cc"
 	step "check C, $cc" env CC="$cc" REGLEX_LANGS="$langs" go test -tags c -count=1 -run '^(TestSamples|TestNativeHTML.*)$' .

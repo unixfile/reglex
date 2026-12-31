@@ -12,17 +12,17 @@ import (
 
 	"github.com/alecthomas/chroma/v3"
 
-	"github.com/unixfile/reglex/small"
+	"github.com/unixfile/reglex/compact"
 )
 
 //go:embed rules.bin
 var rules string
 
 // GlobalLexerRegistry holds the lexers of this package.
-var GlobalLexerRegistry = small.Open(rules)
+var GlobalLexerRegistry = compact.Open(rules)
 
 // Fallback is the lexer for a text that no other is found for.
-var Fallback chroma.Lexer = small.Fallback()
+var Fallback chroma.Lexer = compact.Fallback()
 
 // All gives the lexers, sorted by name.
 func All() []chroma.Lexer { return GlobalLexerRegistry.All() }

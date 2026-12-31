@@ -12,7 +12,7 @@ import (
 
 	"github.com/alecthomas/chroma/v3"
 
-	"github.com/unixfile/reglex/small"
+	"github.com/unixfile/reglex/compact"
 )
 
 // packed is a list of bytes with values appended.
@@ -74,9 +74,9 @@ func readConfigOf(xmlFile []byte) (*chroma.Config, error) {
 	return &file.Config, err
 }
 
-// packedLexer is a lexer in the packed form that the package small reads,
+// packedLexer is a lexer in the packed form that the package compact reads,
 // but for the numbers of its sets among those of all lexers. unpack.go of
-// small describes the form.
+// compact describes the form.
 type packedLexer struct {
 	conf     *chroma.Config
 	rules    packedBlock
@@ -123,7 +123,7 @@ func packLexers(lexers []*packedLexer) []byte {
 	}
 	var count, out packed
 	count.uint(len(numbers))
-	out.uint(small.Format)
+	out.uint(compact.Format)
 	out.string(string(index))
 	out.string(string(append(count, sets...)))
 	return append(out, blocks...)

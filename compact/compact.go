@@ -1,10 +1,10 @@
-// Package small gives chroma's lexers from rules that reglex has packed.
+// Package compact gives chroma's lexers from rules that reglex has packed.
 //
 // A program does not import it by itself: reglex writes a package lexers
 // with the packed rules of the languages asked for, and that package opens
 // them here. Each lexer unpacks its rules at its first use and builds its
 // automata as texts visit their states.
-package small
+package compact
 
 import (
 	"compress/flate"
@@ -22,7 +22,7 @@ import (
 func Open(rules string, more ...chroma.Lexer) *chroma.LexerRegistry {
 	r := &reader{rules}
 	if r.uint() != Format {
-		panic("small: the rules are of another version of reglex than this package")
+		panic("compact: the rules are of another version of reglex than this package")
 	}
 	index, sets, reg := reader{r.string()}, newSetList(r.string()), chroma.NewLexerRegistry()
 	for index.rest != "" {
@@ -49,7 +49,7 @@ func Open(rules string, more ...chroma.Lexer) *chroma.LexerRegistry {
 func inflate(packed string) string {
 	var b strings.Builder
 	if _, err := io.Copy(&b, flate.NewReader(strings.NewReader(packed))); err != nil {
-		panic("small: the rules are damaged: " + err.Error())
+		panic("compact: the rules are damaged: " + err.Error())
 	}
 	return b.String()
 }

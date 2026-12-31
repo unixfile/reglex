@@ -14,14 +14,14 @@ import (
 	"github.com/alecthomas/chroma/v3"
 	"github.com/alecthomas/chroma/v3/lexers"
 
+	"github.com/unixfile/reglex/compact"
 	"github.com/unixfile/reglex/rt"
-	"github.com/unixfile/reglex/small"
 )
 
-// smallRegistry holds every lexer that reglex packs, opened. The package that
-// reglex small writes has chroma's own for Raku and Plan 9 rc too.
-var smallRegistry = sync.OnceValue(func() *chroma.LexerRegistry {
-	files := slices.Concat(builtins("lexers"), smallInputs())
+// compactRegistry holds every lexer that reglex packs, opened. The package that
+// reglex compact writes has chroma's own for Raku and Plan 9 rc too.
+var compactRegistry = sync.OnceValue(func() *chroma.LexerRegistry {
+	files := slices.Concat(builtins("lexers"), compactInputs())
 	imp := fileImporter(func() ([]string, error) { return builtins("lexers"), nil })
 	packed := make([]*packedLexer, len(files))
 	var wg sync.WaitGroup
@@ -34,7 +34,7 @@ var smallRegistry = sync.OnceValue(func() *chroma.LexerRegistry {
 		})
 	}
 	wg.Wait()
-	return small.Open(string(packLexers(packed)))
+	return compact.Open(string(packLexers(packed)))
 })
 
 // unpacked gives the tokens of text from the lexer p was packed from, or from
@@ -56,13 +56,13 @@ func noEmpty(c chroma.Config) *chroma.Config {
 	return &c
 }
 
-// TestSmall compares the packed lexers with the ones they are packed from, on
-// chroma's samples. With the tag small, every check runs on the packed ones.
-func TestSmall(t *testing.T) {
+// TestCompact compares the packed lexers with the ones they are packed from, on
+// chroma's samples. With the tag compact, every check runs on the packed ones.
+func TestCompact(t *testing.T) {
 	pairs, samples := load()
 	texts := 0
 	for _, p := range pairs {
-		l, ok := smallRegistry().Get(p.mine.name).(*rt.Lexer)
+		l, ok := compactRegistry().Get(p.mine.name).(*rt.Lexer)
 		if !ok {
 			t.Errorf("%s: no packed lexer", p.mine.name)
 			continue
@@ -92,10 +92,10 @@ func TestSmall(t *testing.T) {
 	}
 }
 
-// TestSmallPackage writes the package of the packed lexers into a module and
+// TestCompactPackage writes the package of the packed lexers into a module and
 // runs the tests of golexers there, which hold it against chroma's package
 // lexers. The module does not take in chroma's XML files.
-func TestSmallPackage(t *testing.T) {
+func TestCompactPackage(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds a module")
 	}
@@ -104,8 +104,8 @@ func TestSmallPackage(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	if code := writeAll(args{cmd: "small", all: true, out: dir}); code != 0 {
-		t.Fatalf("reglex small gives E%d", code)
+	if code := writeAll(args{cmd: "compact", all: true, out: dir}); code != 0 {
+		t.Fatalf("reglex compact gives E%d", code)
 	}
 	copied := map[string]string{"go.sum": "go.sum", "golexers/lexers_test.go": "lexers_test.go"}
 	for from, to := range copied {
@@ -119,7 +119,7 @@ func TestSmallPackage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mod := strings.Replace(string(b), "module github.com/unixfile/reglex", "module example.com/small", 1)
+	mod := strings.Replace(string(b), "module github.com/unixfile/reglex", "module example.com/compact", 1)
 	writeFile(t, filepath.Join(dir, "go.mod"), []byte(mod+"\nrequire github.com/unixfile/reglex v0.0.0\n\nreplace github.com/unixfile/reglex => "+repo+"\n"))
 	run := func(arg ...string) string {
 		cmd := exec.Command("go", arg...)
@@ -147,15 +147,15 @@ func chromaSamples(t *testing.T) string {
 	return filepath.Join(strings.TrimSpace(string(out)), "lexers", "testdata")
 }
 
-// TestSmallHaxe compares the packed lexer for Haxe with chroma's on texts full
+// TestCompactHaxe compares the packed lexer for Haxe with chroma's on texts full
 // of the preprocessor's branches, whose rules chroma has in Go.
-func TestSmallHaxe(t *testing.T) {
+func TestCompactHaxe(t *testing.T) {
 	pieces := []string{
 		"#if", "#elseif", "#else", "#end", "#error", " flash", " (js && !debug)", " \"x\"", "\n", "\n", " ", "{", "}", "(", ")", "[", "]",
 		"class A", " extends B<Int>", "function f", "var x", ":Int", " = ", "1.5", "'a ${b", "}c'", "\"s", "\"", "if", "else", "switch", "case 1:",
 		"// c", "/* d */", "~/r/g", "@:meta", "->", ";", ",", "import a.b", "typedef T", "enum E", "é",
 	}
-	mine, want := smallRegistry().Get("Haxe"), lexers.Get("Haxe")
+	mine, want := compactRegistry().Get("Haxe"), lexers.Get("Haxe")
 	rnd := rand.New(rand.NewPCG(1, 2))
 	kept := 0
 	for range 20_000 {
@@ -177,16 +177,16 @@ func TestSmallHaxe(t *testing.T) {
 	t.Logf("%d of the texts go back to a kept stack", kept)
 }
 
-// TestSmallHTTP compares the packed lexer for HTTP with chroma's on messages
+// TestCompactHTTP compares the packed lexer for HTTP with chroma's on messages
 // with bodies of many types.
-func TestSmallHTTP(t *testing.T) {
+func TestCompactHTTP(t *testing.T) {
 	bodies := []string{"{\"a\": [1, null]}\n", "<p class=\"a\">b</p>\n<script>let x = 1</script>", "a: b\n- c", "\r\nx\r\n", "body { color: red }", "", "\xff\x00é"}
 	headers := []string{
 		"Content-Type: application/json", "content-TYPE:text/html; charset=utf-8", "Content-Type: application/problem+json",
 		"Content-Type: image/svg+xml", "Content-Type: a+css", "Content-Type: text/css", "Content-Type: nothing/known", "Content-Type: ;x", "Content-Type:  ",
 		"Content-Type: text/html\r\nContent-Type: application/json", "Content-Type: application/json\n\tcontinued", "Host: a", "Content-Type\nX: text/css", "Content-Type: text/http",
 	}
-	mine, want := smallRegistry().Get("HTTP"), lexers.Get("HTTP")
+	mine, want := compactRegistry().Get("HTTP"), lexers.Get("HTTP")
 	for _, start := range []string{"GET /a HTTP/1.1\n", "HTTP/2 200 OK\r\n", "HTTP/1.1 404\n", "no message\n"} {
 		for _, h := range headers {
 			for _, body := range bodies {

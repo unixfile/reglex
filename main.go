@@ -21,7 +21,7 @@ import (
 var atNames = []string{"line-start", "line-end", "text-start", "text-end", "last-line-end", "rule-start", "word-edge", "no-word-edge"}
 
 const usage = `Usage:
-  reglex (go | js | python | ruby | dump) [--all] [--] OUT [NAME...]
+  reglex (go | compact | js | python | ruby | dump) [--all] [--] OUT [NAME...]
   reglex c [--all] [--code-states=N] [--] OUT [NAME...]
   reglex [-C DIR] < FILE
   reglex -h | --help
@@ -32,12 +32,13 @@ a lexer, eg json, or a theme, eg styles/github. A NAME that ends in .xml
 is a file of your own in chroma's form. Give a NAME, --all or both.
 
 A lexer becomes:
-  go      the Go package OUT/NAME
-  c       OUT/NAME.c, with the runtime, so that OUT builds alone
-  js      the JavaScript module OUT/NAME.js, with the runtime
-  python  part of one Python package: uv add ./OUT
-  ruby    part of one Ruby gem: gem build, in OUT, then gem install
-  dump    OUT/NAME.rlx, a listing of its instructions
+  go       the Go package OUT/NAME
+  compact  part of the Go package OUT, for a small program
+  c        OUT/NAME.c, with the runtime, so that OUT builds alone
+  js       the JavaScript module OUT/NAME.js, with the runtime
+  python   part of one Python package: uv add ./OUT
+  ruby     part of one Ruby gem: gem build, in OUT, then gem install
+  dump     OUT/NAME.rlx, a listing of its instructions
 
 The lexers it calls by name, eg CSS from HTML, are written too. A theme
 becomes the style sheet OUT/NAME.css; the Python package and the gem hold
@@ -67,9 +68,8 @@ type args struct {
 	help, version bool
 }
 
-// commands are the commands, each of which writes into a directory. The usage
-// text leaves out small, whose name is not settled.
-var commands = []string{"go", "small", "c", "js", "python", "ruby", "dump"}
+// commands are the commands, each of which writes into a directory.
+var commands = []string{"go", "compact", "c", "js", "python", "ruby", "dump"}
 
 // parseArgs parses a command line after the program's name, as usage
 // describes it, or gives the trouble.
@@ -292,8 +292,8 @@ func writeAll(a args) syscall.Errno {
 		switch a.cmd {
 		case "go":
 			code = goAll(in, a.out)
-		case "small":
-			code = smallAll(in, a.all, a.out)
+		case "compact":
+			code = compactAll(in, a.all, a.out)
 		case "c":
 			code = cAll(in, a.out, a.codeStates)
 		case "js":

@@ -1,4 +1,4 @@
-package small
+package compact
 
 import (
 	"go/format"
@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// chromasFiles are the lexers that chroma writes in Go and small takes over
+// chromasFiles are the lexers that chroma writes in Go and compact takes over
 // as they are, but for how they register and find another lexer.
 var chromasFiles = map[string]*strings.Replacer{
 	"plan9rc.go": strings.NewReplacer(
@@ -34,7 +34,7 @@ func TestChromasFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 		want, err := format.Source([]byte(edit.Replace(strings.Replace(string(b), "package lexers\n",
-			"// From chroma's package lexers, edited by TestChromasFiles. DO NOT EDIT.\n\npackage small\n", 1))))
+			"// From chroma's package lexers, edited by TestChromasFiles. DO NOT EDIT.\n\npackage compact\n", 1))))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -45,7 +45,7 @@ func TestChromasFiles(t *testing.T) {
 			continue
 		}
 		if got, err := os.ReadFile(name); err != nil || string(got) != string(want) {
-			t.Errorf("%s is not chroma's any more (%v): run REGLEX_UPDATE=1 go test -run TestChromasFiles ./small", name, err)
+			t.Errorf("%s is not chroma's any more (%v): run REGLEX_UPDATE=1 go test -run TestChromasFiles ./compact", name, err)
 		}
 	}
 }

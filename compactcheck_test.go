@@ -1,4 +1,4 @@
-//go:build small
+//go:build compact
 
 package main
 
@@ -11,12 +11,12 @@ import (
 	"github.com/unixfile/reglex/rt"
 )
 
-// With the tag small, every check runs on the packed lexers.
+// With the tag compact, every check runs on the packed lexers.
 func init() {
-	selfContained, inGo = true, []string{"small/haxe.xml", "small/http.xml"}
+	selfContained, inGo = true, []string{"compact/haxe.xml", "compact/http.xml"}
 	notSummed = []string{"haxe", "http"}
 	generated = func(name string) *rt.Lexer {
-		l := smallRegistry().Get(name).(*rt.Lexer)
+		l := compactRegistry().Get(name).(*rt.Lexer)
 		l.Spans("") // the checks of rules read States, which the first use fills
 		return l
 	}
@@ -30,9 +30,9 @@ func setLazyStates(t *testing.T, n int) {
 	rt.LazyStates = n
 }
 
-// TestSmallTogether lexes from many goroutines at once, with automata that
+// TestCompactTogether lexes from many goroutines at once, with automata that
 // fill up, and compares with the tokens that one goroutine gives.
-func TestSmallTogether(t *testing.T) {
+func TestCompactTogether(t *testing.T) {
 	setLazyStates(t, 60)
 	pairs, _ := load()
 	var wg sync.WaitGroup
@@ -51,12 +51,12 @@ func TestSmallTogether(t *testing.T) {
 	wg.Wait()
 }
 
-// TestSmallCrowded lexes with one lexer from 64 goroutines and automata that
+// TestCompactCrowded lexes with one lexer from 64 goroutines and automata that
 // have room for one state. They must raise the limit until each goroutine
 // gets on. Goroutines that all raised it for the same generation made it
 // overflow to 0 once, and then none got on. It takes some 48 threads to
 // happen.
-func TestSmallCrowded(t *testing.T) {
+func TestCompactCrowded(t *testing.T) {
 	const limit = 200 * time.Second
 	setLazyStates(t, 1)
 	pairs, _ := load()

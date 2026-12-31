@@ -1,6 +1,6 @@
 // From chroma's package lexers, edited by TestChromasFiles. DO NOT EDIT.
 
-package small
+package compact
 
 import (
 	"iter"

@@ -82,7 +82,7 @@ func TestUsageIsDocopt(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(uv, "run", "--quiet", "--script", "testdata/docopt-check.py", path)
-	cmd.Stdin = strings.NewReader("\n-C x\ngo out a.xml\njs out a.xml b.xml\ndump out a.xml\nc out a.xml\nc -- -out a.xml\nc --code-states=max out a.xml b.xml\npython out a.xml\nruby --all out\njs --all out\nc out --all styles/github\n-h\n--help\n-V\n--version\n")
+	cmd.Stdin = strings.NewReader("\n-C x\ngo out a.xml\njs out a.xml b.xml\ndump out a.xml\nc out a.xml\nc -- -out a.xml\nc --code-states=max out a.xml b.xml\npython out a.xml\nruby --all out\ncompact --all out\njs --all out\nc out --all styles/github\n-h\n--help\n-V\n--version\n")
 	out, err := cmd.CombinedOutput()
 	var ee *exec.ExitError
 	switch {
