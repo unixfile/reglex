@@ -30,7 +30,12 @@ import sys
 MEDIAN_TOLERANCE = 0.03
 LANGUAGE_TOLERANCE = 0.10
 
-SIDES = {"gen": "Go", "spans": "Go, spans", "append": "Go, spans in a used list", "c": "C"}
+SIDES = {"gen": "Go", "spans": "Go, spans", "append": "Go, spans in a used list", "compact": "compact Go",
+         "compactappend": "compact Go, spans in a used list", "c": "C"}
+# SPANS are the sides that give no tokens of chroma's.
+SPANS = ("spans", "append", "compactappend")
+# LATER came after v0.1.0, so an old record may lack them.
+LATER = ("append", "compact", "compactappend")
 CHECKS = {
     "TestSamples": "each language on its own samples",
     "TestCross": "each language on every language's samples",
@@ -113,9 +118,8 @@ class Record:
         return all((build, collector, x, side, unit) in self.times for x in self.texts)
 
     def sides(self):
-        """SIDES without those the record lacks: "append" came after
-        v0.1.0."""
-        return {s: n for s, n in SIDES.items() if s != "append" or self.has("new", "on", s)}
+        """SIDES without those of LATER that the record lacks."""
+        return {s: n for s, n in SIDES.items() if s not in LATER or self.has("new", "on", s)}
 
     def median(self, lang, side, unit="ns/B", build="new", collector="on"):
         return statistics.median(self.times[build, collector, lang, side, unit])
@@ -175,7 +179,7 @@ def speeds(r, unit, collector, first, rows=True):
     misses = first and r.has("new", collector, "c", "misses/kB")
     over = {s: r.over(s, unit, collector) for s in sides}
     head = ["Language"] + (["kB"] if first else []) + [f"chroma, {unit}"] + list(sides.values())
-    head += [f"chroma over {n}" for s, n in sides.items() if s not in ("spans", "append")]
+    head += [f"chroma over {n}" for s, n in sides.items() if s not in SPANS]
     if misses:
         head += ["chroma, misses/kB", "Go", "C"]
     lines = []
@@ -183,7 +187,7 @@ def speeds(r, unit, collector, first, rows=True):
         ((size, _),) = r.texts[x]
         row = [x] + ([f"{size / 1000:,.0f}"] if first else [])
         row += [num(r.median(x, s, unit, collector=collector)) for s in ("chroma", *sides)]
-        row += [f"{over[s][x]:.0f}" for s in sides if s not in ("spans", "append")]
+        row += [f"{over[s][x]:.0f}" for s in sides if s not in SPANS]
         if misses:
             row += [num(r.median(x, s, "misses/kB", collector=collector)) for s in ("chroma", "gen", "c")]
         lines.append(row)

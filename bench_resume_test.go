@@ -153,9 +153,9 @@ func readLines(t *testing.T, path string) []string {
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 }
 
-// TestCheckResumes stops check.sh in one of its 16 runs of the tests and
+// TestCheckResumes stops check.sh in one of its 20 runs of the tests and
 // goes on with it: those that passed do not run again, and the record holds
-// all 16.
+// all 20.
 func TestCheckResumes(t *testing.T) {
 	repo, fake, env := benchRepo(t, map[string]string{"testdata/corpus/fetch.sh": "#!/bin/sh\n"},
 		map[string]string{"go": fakeGo, "node": "#!/bin/sh\n"})
@@ -181,11 +181,11 @@ func TestCheckResumes(t *testing.T) {
 	if msg, code := runScript(t, env, script, "--resume", "corpus", out); code != 0 {
 		t.Fatalf("--resume gave %d\n%s", code, msg)
 	}
-	if again := len(readLines(t, filepath.Join(fake, "calls"))) - before; again != 16-len(passed) {
-		t.Errorf("%d runs after the stop, want %d", again, 16-len(passed))
+	if again := len(readLines(t, filepath.Join(fake, "calls"))) - before; again != 20-len(passed) {
+		t.Errorf("%d runs after the stop, want %d", again, 20-len(passed))
 	}
 	s := strings.Join(readLines(t, record), "\n") + "\n"
-	if n := strings.Count(s, "\nrun: "); n != 16 || strings.Count(s, "TestFake.differ: 0") != 16 || !strings.HasSuffix(s, "\nresult: ok\n") {
+	if n := strings.Count(s, "\nrun: "); n != 20 || strings.Count(s, "TestFake.differ: 0") != 20 || !strings.HasSuffix(s, "\nresult: ok\n") {
 		t.Errorf("%d runs in the record:\n%s", n, s)
 	}
 	if left, _ := filepath.Glob(filepath.Join(out, "*.passed")); len(left) > 0 {

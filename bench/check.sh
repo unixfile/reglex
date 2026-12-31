@@ -97,7 +97,7 @@ stopped() {
 }
 
 main() {
-	local rev=HEAD corpus='' resume='' arg='' args='' tree='' failed='' vm='' go='' c='' js='' f='' n=''
+	local rev=HEAD corpus='' resume='' arg='' args='' tree='' failed='' vm='' go='' c='' js='' small='' f='' n=''
 	for arg in "$@"; do
 		[ "$arg" = --resume ] || args="$args${args:+ }$arg"
 	done
@@ -161,7 +161,7 @@ main() {
 	fi
 	step="run the tests"
 	cd -- "$tree"
-	# The four at once save most of the time, but under their load chroma
+	# The five at once save most of the time, but under their load chroma
 	# gives up on some more texts, which are then left out.
 	side instructions '' "$corpus" "$out" &
 	vm=$!
@@ -171,11 +171,14 @@ main() {
 	c=$!
 	side JavaScript node "$corpus" "$out" &
 	js=$!
+	side compact compact "$corpus" "$out" &
+	small=$!
 	wait "$vm" || failed='the tests on the instructions'
 	wait "$go" || failed="$failed${failed:+, }the tests on the Go"
 	wait "$c" || failed="$failed${failed:+, }the tests on the C"
 	wait "$js" || failed="$failed${failed:+, }the tests on the JavaScript"
-	for f in instructions Go C JavaScript; do
+	wait "$small" || failed="$failed${failed:+, }the tests on the compact Go"
+	for f in instructions Go C JavaScript compact; do
 		for n in '' -corpus-40 -corpus-600 -edges; do
 			cat -- "$out/$f$n.log.record" >>"$record"
 			rm -f -- "$out/$f$n.log.record" "$out/$f$n.log.passed"

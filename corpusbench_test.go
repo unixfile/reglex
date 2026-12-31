@@ -83,6 +83,11 @@ func benchCorpus(b *testing.B, p *pair, byName map[string]*pair, texts []sample,
 			side{"spans", func(_ *testing.B, i int) { p.gen.Spans(texts[i].text) }},
 			side{"append", func(_ *testing.B, i int) { _, used, _ = p.gen.SpansAppend(used[:0], texts[i].text) }})
 	}
+	if p.gen != nil {
+		l := compactRegistry().Get(p.mine.name).(*rt.Lexer)
+		sides = append(sides, lexer("compact", l),
+			side{"compactappend", func(_ *testing.B, i int) { _, used, _ = l.SpansAppend(used[:0], texts[i].text) }})
+	}
 	if p.nat != nil {
 		var runs []func() int
 		for _, t := range texts {

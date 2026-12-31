@@ -20,8 +20,9 @@ Usage:
   run.sh -V | --version
 
 Times chroma, the generated Go, its spans, each file's in a new list and
-in one used again, and the C of a commit of reglex on the files of published projects, and writes the result to the new
-directory OUT: record.txt, which says what ran, on what and each round's
+in one used again, the compact Go, its spans in a list used again, and the C of
+a commit of reglex on the files of published projects, and writes the result to
+the new directory OUT: record.txt, which says what ran, on what and each round's
 times, and build.log. It fetches the projects into CORPUS, 7.5 GB, where
 they are missing, and fails if a file it times is not the one summed in
 testdata/corpus/SUMS. bench/table.py makes tables of the record.
