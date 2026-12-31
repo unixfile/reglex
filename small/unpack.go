@@ -185,6 +185,21 @@ func (r *reader) prog(sets []*rt.Set) *rt.Prog {
 			in.Set = sets[r.uint()]
 		case rt.OpSplit, rt.OpLook, rt.OpCut:
 			in.X, in.Y = pc+r.int(), pc+r.int()
+			if in.Op != rt.OpSplit {
+				break
+			}
+			// A split has its own use for three of the flags.
+			of := in.Not
+			in.All, in.Yes, in.Back, in.Not, in.Fold = in.Back, in.Fold, false, false, false
+			if of {
+				in.Of = make([]int, r.uint())
+				for i := range in.Of {
+					in.Of[i] = r.uint()
+				}
+				if r.bool() {
+					in.Need = &rt.Need{Group: r.uint(), Pre: r.string(), Post: r.string(), From: r.uint()}
+				}
+			}
 		case rt.OpMoved:
 			in.X, in.Y = r.uint(), pc+r.int()
 		case rt.OpCap:
@@ -193,6 +208,8 @@ func (r *reader) prog(sets []*rt.Set) *rt.Prog {
 			in.X = pc + r.int()
 		case rt.OpSave, rt.OpSame, rt.OpAt:
 			in.X = r.uint()
+		case rt.OpMatch:
+			in.Yes, in.Fold = in.Fold, false
 		}
 	}
 	return &rt.Prog{Code: code}

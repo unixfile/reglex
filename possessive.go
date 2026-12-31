@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"fmt"
 	"math/bits"
+	"unicode"
 	"unicode/utf8"
+
+	"github.com/unixfile/reglex/rt"
 )
 
 // A greedy loop of one set of characters gives characters back one at a
@@ -62,8 +65,13 @@ func rangesMeet(a, b []rune) bool {
 // follow gives a set that holds every character that can come next for
 // a run from pc to match, or nil when none is known: some way on can
 // match without taking one, other than at the end of a line or the text.
-func follow(p *prog, pc int) *runeSet {
+func follow(p *prog, pc int) *runeSet { return followPast(p, pc, 4) }
+
+// followPast is follow, and takes what a look rules out from the set for up to
+// as many looks in a row.
+func followPast(p *prog, pc, looks int) *runeSet {
 	out := &runeSet{}
+	add := func(s *runeSet) { out = out.union(s) }
 	seen := map[int]bool{}
 	nl := &runeSet{ascii: [2]uint64{1 << '\n', 0}}
 	var walk func(pc int) bool
@@ -101,12 +109,53 @@ func follow(p *prog, pc int) *runeSet {
 		case opMoved:
 			return walk(pc+1) && walk(in.y)
 		case opLook:
+			if out := notNext(p, pc); out != nil && looks > 0 {
+				after := followPast(p, in.y, looks-1)
+				if after == nil {
+					// Whatever takes no character, the look rules these out.
+					after = &runeSet{ascii: [2]uint64{^uint64(0), ^uint64(0)}, ranges: []rune{128, unicode.MaxRune}}
+				}
+				add(after.minus(out))
+				return true
+			}
 			return walk(in.y)
 		}
 		return false
 	}
 	if !walk(pc) {
 		return nil
+	}
+	return out
+}
+
+// notNext gives the characters that the look at pc keeps from coming next, or
+// nil where it is another kind of look.
+func notNext(p *prog, pc int) *runeSet {
+	in := &p.code[pc]
+	c := &p.code[in.x]
+	if !in.not || c.op != opChar || c.back || p.code[in.x+1].op != opMatch {
+		return nil
+	}
+	return c.class.runes()
+}
+
+// minus gives the characters of s that are not in o.
+func (s *runeSet) minus(o *runeSet) *runeSet {
+	out := &runeSet{ascii: [2]uint64{s.ascii[0] &^ o.ascii[0], s.ascii[1] &^ o.ascii[1]}}
+	for i := 0; i < len(s.ranges); i += 2 {
+		lo, hi := s.ranges[i], s.ranges[i+1]
+		for k := 0; k < len(o.ranges) && lo <= hi; k += 2 {
+			if o.ranges[k+1] < lo || o.ranges[k] > hi {
+				continue
+			}
+			if o.ranges[k] > lo {
+				out.ranges = append(out.ranges, lo, o.ranges[k]-1)
+			}
+			lo = o.ranges[k+1] + 1
+		}
+		if lo <= hi {
+			out.ranges = append(out.ranges, lo, hi)
+		}
 	}
 	return out
 }
@@ -147,14 +196,41 @@ func (g *generator) charTest(w *bytes.Buffer, p *prog, pc int) {
 }
 
 // takeAll writes a loop that takes every character of the char at pc's
-// set that follows.
+// set that follows. Where the match may still fail after it, it notes how far
+// a long run went, so that the matches from the next positions need not read
+// it again.
 func (g *generator) takeAll(w *bytes.Buffer, p *prog, pc int) {
+	stop := "len(t)"
+	if !p.matches(pc + 2) {
+		// A long run is noted, and one that comes to it goes to its end.
+		stop = "stop"
+		fmt.Fprintf(w, "from, stop = pos, len(t)\nif m.Took() {\npos, stop = m.Taken(%d, pos)\n}\n", pc+1)
+		defer fmt.Fprintf(w, "if pos-from > %d || m.Took() {\npos = m.Take(%d, from, pos)\n}\n", rt.FarAhead, pc+1)
+	}
 	s := p.code[pc].class.runes()
 	if len(s.ranges) == 0 {
-		fmt.Fprintf(w, "for pos < len(t) && %s {\npos++\n}\n", g.byteTest(s, "t[pos]"))
+		fmt.Fprintf(w, "for pos < %s && %s {\npos++\n}\n", stop, g.byteTest(s, "t[pos]"))
 		return
 	}
-	fmt.Fprintf(w, "for {\nif pos < len(t) && t[pos] < 128 {\nc, n = rune(t[pos]), 1\n} else {\nc, n = m.CharWide(pos)\n}\nif n == 0 || !%s {\nbreak\n}\npos += n\n}\n", g.test(s, "c"))
+	fmt.Fprintf(w, "for pos < %s {\nif t[pos] < 128 {\nc, n = rune(t[pos]), 1\n} else {\nc, n = m.CharWide(pos)\n}\nif !%s {\nbreak\n}\npos += n\n}\n", stop, g.test(s, "c"))
+}
+
+// matches reports whether a run at pc matches whatever follows.
+func (p *prog) matches(pc int) bool {
+	for ; pc < len(p.code); pc++ {
+		switch in := &p.code[pc]; in.op {
+		case opSave, opCap:
+		case opJmp:
+			if in.x <= pc {
+				return false
+			}
+			pc = in.x - 1
+		default:
+			// The end of the body of a cut is not that of the rule.
+			return in.op == opMatch && pc == len(p.code)-1
+		}
+	}
+	return false
 }
 
 // inlineCut writes the body of the simple cut at pc.
@@ -213,7 +289,7 @@ func freeStart(p *prog) map[int]bool {
 // nothing to go back to.
 func loopStop(p *prog, pc int) (byte, bool) {
 	in := &p.code[pc]
-	if in.op != opSplit || in.memo {
+	if in.op != opSplit {
 		return 0, false
 	}
 	body, exit := in.x, in.y

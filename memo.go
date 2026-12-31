@@ -1,18 +1,34 @@
 package main
 
-// markMemo sets memo on each split from which the rest of its run reads
-// no register before it writes it. From such a split the run's outcome
-// depends on the position alone, so a run that comes to the split at a
-// position a second time has failed there before: the first visit was
-// done, since within a run the position only moves one way and a loop
-// round that takes nothing leaves the loop. The VM then fails at once.
+import (
+	"maps"
+	"slices"
+
+	"github.com/unixfile/reglex/rt"
+)
+
+// markMemo sets memo on each split whose outcome the position alone decides,
+// so that a run that comes to it a second time at a position fails at once:
+// the first visit was done, since within a run the position only moves one way
+// and a loop round that takes nothing leaves the loop. As the text stays the
+// same, that holds for the later matches of the rule too, see rt.M.Keep.
+//
+// The outcome also depends on what the instructions from there on read before
+// they set it: the start of a loop's round, the rule's own start, or the text
+// of a group that they match again. The end of a group reads where it began,
+// but that decides what is captured and not whether the run fails, so it
+// counts only where something matches the group again. A split that depends on
+// the text of groups alone gets them as of.
 func (p *prog) markMemo() {
-	words := (p.regs + 63) / 64
+	// One register more stands for the rule's start.
+	regs := p.regs + 1
+	words := (regs + 63) / 64
 	live := make([][]uint64, len(p.code))
 	for i := range live {
 		live[i] = make([]uint64, words)
 	}
 	read := func(set []uint64, r int) { set[r/64] |= 1 << (r % 64) }
+	has := func(set []uint64, r int) bool { return set[r/64]>>(r%64)&1 != 0 }
 	for changed := true; changed; {
 		changed = false
 		for pc := len(p.code) - 1; pc >= 0; pc-- {
@@ -26,8 +42,13 @@ func (p *prog) markMemo() {
 				}
 			}
 			switch in.op {
-			case opChar, opAt:
+			case opChar:
 				from(pc + 1)
+			case opAt:
+				from(pc + 1)
+				if in.x == atRuleStart {
+					read(next, p.regs)
+				}
 			case opSplit:
 				from(in.x, in.y)
 			case opJmp:
@@ -38,10 +59,13 @@ func (p *prog) markMemo() {
 				next[in.x/64] &^= 1 << (in.x % 64)
 			case opCap:
 				from(pc + 1)
+				again := has(next, 2*in.x)
 				for _, r := range []int{2 * in.x, 2*in.x + 1} {
 					next[r/64] &^= 1 << (r % 64)
 				}
-				read(next, in.y)
+				if again {
+					read(next, in.y)
+				}
 			case opMoved:
 				from(pc+1, in.y)
 				read(next, in.x)
@@ -63,17 +87,297 @@ func (p *prog) markMemo() {
 		}
 	}
 	for pc := range p.code {
-		if in := &p.code[pc]; in.op == opSplit {
-			in.memo = !anyBit(live[pc])
+		in := &p.code[pc]
+		if in.op != opSplit {
+			continue
+		}
+		in.memo, in.of = true, nil
+		for r := range regs {
+			switch {
+			case !has(live[pc], r):
+			case r >= 2*p.groups:
+				in.memo = false
+			case r%2 == 0:
+				in.of = append(in.of, r/2)
+			}
+		}
+		if !in.memo {
+			in.of = nil
+		}
+	}
+	must := p.markNeed()
+	p.markOpen(must)
+	p.markAll()
+	p.markYes()
+}
+
+// markYes sets yes on the splits and the match of the body of each look of
+// which only counts whether it matches, since it keeps no group. A split there
+// that has led to a match does so again.
+func (p *prog) markYes() {
+	groups := func(pc int) bool {
+		return slices.ContainsFunc(p.within(pc), func(pc int) bool { return p.code[pc].op == opCap })
+	}
+	for pc := range p.code {
+		in := &p.code[pc]
+		if in.op != opLook || !in.not && groups(in.x) {
+			continue
+		}
+		for _, q := range reach(p, in.x, nil) {
+			if at := &p.code[q]; at.op == opSplit && at.memo || at.op == opMatch {
+				at.yes = true
+			}
 		}
 	}
 }
 
-func anyBit(set []uint64) bool {
-	for _, w := range set {
-		if w != 0 {
-			return true
+// markNeed sets need on each split with memo from which every way to a match
+// matches one group again, forwards and as it is. Where the group's text does
+// not come again in the text, such a split fails. It returns by instruction
+// the groups that every way from there matches again.
+func (p *prog) markNeed() []map[int]bool {
+	// must holds, by instruction, the groups that every way from there matches
+	// again as they are there, all of them until a way shows otherwise.
+	must := make([]map[int]bool, len(p.code))
+	all := map[int]bool{}
+	for pc := range p.code {
+		if in := &p.code[pc]; in.op == opSame && !in.back && !in.fold {
+			all[in.x] = true
 		}
 	}
-	return false
+	if len(all) == 0 {
+		return nil
+	}
+	for pc := range must {
+		must[pc] = all
+	}
+	both := func(a, b map[int]bool, any bool) map[int]bool {
+		out := map[int]bool{}
+		for g := range all {
+			if a[g] && b[g] || any && (a[g] || b[g]) {
+				out[g] = true
+			}
+		}
+		return out
+	}
+	for changed := true; changed; {
+		changed = false
+		for pc := len(p.code) - 1; pc >= 0; pc-- {
+			in := &p.code[pc]
+			var next map[int]bool
+			switch in.op {
+			case opMatch:
+				next = nil
+			case opSplit:
+				next = both(must[in.x], must[in.y], false)
+			case opJmp:
+				next = must[in.x]
+			case opMoved:
+				next = both(must[pc+1], must[in.y], false)
+			case opLook:
+				// A look back tests text before the split.
+				if next = must[in.y]; !in.not && !p.looksBack(in.x) {
+					next = both(next, must[in.x], true)
+				}
+			case opCut:
+				next = both(must[in.y], must[in.x], true)
+			case opCap:
+				next = maps.Clone(must[pc+1])
+				delete(next, in.x)
+			default:
+				next = must[pc+1]
+				if in.op == opSame && !in.back && !in.fold {
+					next = both(next, map[int]bool{in.x: true}, true)
+				}
+			}
+			if len(next) != len(must[pc]) {
+				must[pc], changed = next, true
+			}
+		}
+	}
+	for pc := range p.code {
+		if in := &p.code[pc]; in.op == opSplit && in.memo {
+			for _, g := range in.of {
+				if must[pc][g] {
+					in.need = p.needOf(g)
+					break
+				}
+			}
+		}
+	}
+	return must
+}
+
+// markOpen sets memo and need on each split inside a group that every way to
+// a match ends and then matches again. What the group has taken by then starts
+// its text, so where that does not come again, no longer text does, and the
+// split fails. The need names the register with the start of the group. Such a
+// split notes nothing: its outcome depends on that start.
+func (p *prog) markOpen(must []map[int]bool) {
+	if must == nil {
+		return
+	}
+	// open holds, by instruction, the groups that every way from there ends
+	// and matches again, each with the register of its start.
+	open := make([]map[int]int, len(p.code))
+	known := make([]bool, len(p.code)) // whether open says anything yet
+	for changed := true; changed; {
+		changed = false
+		for pc := len(p.code) - 1; pc >= 0; pc-- {
+			in := &p.code[pc]
+			next, ok := map[int]int{}, true
+			// from takes what all the ways of pcs have in common, and leaves
+			// out those that say nothing yet.
+			from := func(pcs ...int) {
+				ok = false
+				for _, q := range pcs {
+					if !known[q] {
+						continue
+					}
+					if !ok {
+						next, ok = maps.Clone(open[q]), true
+						continue
+					}
+					maps.DeleteFunc(next, func(g, r int) bool { return open[q][g] != r })
+				}
+			}
+			unset := func(r int) {
+				maps.DeleteFunc(next, func(_, have int) bool { return have == r })
+			}
+			switch in.op {
+			case opMatch:
+			case opSplit:
+				from(in.x, in.y)
+			case opJmp:
+				from(in.x)
+			case opMoved:
+				from(pc+1, in.y)
+			case opLook, opCut:
+				from(in.y)
+				for _, q := range p.within(in.x) {
+					if at := &p.code[q]; at.op == opSave {
+						unset(at.x)
+					}
+				}
+			case opSave:
+				from(pc + 1)
+				unset(in.x)
+			case opCap:
+				from(pc + 1)
+				delete(next, in.x)
+				if must[pc+1][in.x] {
+					next[in.x] = in.y
+				}
+			default:
+				from(pc + 1)
+			}
+			if ok && (!known[pc] || !maps.Equal(next, open[pc])) {
+				open[pc], known[pc], changed = next, true, true
+			}
+		}
+	}
+	for pc := range p.code {
+		in := &p.code[pc]
+		if in.op != opSplit || in.memo {
+			continue
+		}
+		for _, g := range slices.Sorted(maps.Keys(open[pc])) {
+			// Without the literals before it, each length would need a search
+			// of its own.
+			if need := p.needOf(g); need.Pre != "" {
+				need.Post, need.From = "", open[pc][g]
+				in.memo, in.of, in.need = true, []int{g}, need
+				break
+			}
+		}
+	}
+}
+
+// looksBack reports whether the body of a look at pc moves left.
+func (p *prog) looksBack(pc int) bool {
+	return slices.ContainsFunc(p.within(pc), func(pc int) bool { return p.code[pc].back })
+}
+
+// within lists the instructions that a run from pc may come to, those in the
+// bodies of looks and cuts too.
+func (p *prog) within(pc int) []int {
+	out := reach(p, pc, nil)
+	for i := 0; i < len(out); i++ {
+		if in := &p.code[out[i]]; in.op == opLook || in.op == opCut {
+			for _, q := range reach(p, in.x, nil) {
+				if !slices.Contains(out, q) {
+					out = append(out, q)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// needOf gives the text of group g with the characters that every way to an
+// instruction that matches it again has just taken, and those that follow.
+func (p *prog) needOf(g int) *rt.Need {
+	need := &rt.Need{Group: g}
+	at := -1
+	for pc := range p.code {
+		if in := &p.code[pc]; in.op == opSame && in.x == g {
+			if at >= 0 || in.back || in.fold {
+				return need
+			}
+			at = pc
+		}
+	}
+	// The instructions that others than the one before may lead to.
+	led := map[int]bool{}
+	for pc := range p.code {
+		switch in := &p.code[pc]; in.op {
+		case opSplit, opLook, opCut:
+			led[in.x], led[in.y] = true, true
+		case opJmp:
+			led[in.x] = true
+		case opMoved:
+			led[in.y] = true
+		}
+	}
+	lit := func(pc int) (string, bool) {
+		if pc < 0 || pc >= len(p.code) {
+			return "", false
+		}
+		in := &p.code[pc]
+		one := in.set == nil && in.named == nil && !in.other && in.ch >= 0
+		return string(in.ch), in.op == opChar && !in.back && one
+	}
+	// Notes of groups between them take no character.
+	quiet := func(pc int) bool { return p.code[pc].op == opSave || p.code[pc].op == opCap }
+	for pc := at; !led[pc]; {
+		if pc--; pc < 0 {
+			break
+		}
+		if c, ok := lit(pc); ok {
+			need.Pre = c + need.Pre
+		} else if !quiet(pc) {
+			break
+		}
+	}
+	for pc := at + 1; pc < len(p.code); pc++ {
+		if c, ok := lit(pc); ok {
+			need.Post += c
+		} else if !quiet(pc) {
+			break
+		}
+	}
+	if need.Pre == "" {
+		// The runtime looks for the text of the group alone.
+		need.Post = ""
+	}
+	return need
+}
+
+// markAll sets all on the split of each loop that may take all it can.
+func (p *prog) markAll() {
+	for pc := range p.code {
+		if possessive(p, pc) {
+			p.code[pc+1].all = true
+		}
+	}
 }

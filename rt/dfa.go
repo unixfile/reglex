@@ -74,6 +74,10 @@ type Sink struct {
 	Lexer *Lexer
 	Run   *Run
 	state *cstate
+	// m counts what the automata read in vain, by the number at of the state,
+	// of states.
+	m          *M
+	at, states int
 }
 
 // Emit adds the spans that e, an emitter of one group, gives for t from
@@ -88,13 +92,25 @@ func (g *Sink) More(i int, t string, pos int) int {
 	if g.state == nil {
 		return pos
 	}
-	return g.state.run(i, t, pos, g.End)
+	return g.state.run(i, t, pos, g.End, g)
 }
 
 // runEnd is RunEnd as Code is called.
-func (d *DFA) runEnd(t string, pos int, _ *Sink) (w, end, at int) {
-	w, end = d.RunEnd(t, pos)
+func (d *DFA) runEnd(t string, pos int, g *Sink) (w, end, at int) {
+	w, end, far := d.runFar(t, pos)
+	if far-max(end, pos) > FarAhead {
+		g.Waste(far - max(end, pos))
+	}
 	return w, end, pos
+}
+
+// Waste notes that the state's automaton read n characters past what it
+// matched. Where it is to be left for that, its code hands the loop what it
+// has, since the bounds of g then hold no more tokens.
+func (g *Sink) Waste(n int) {
+	if g.m != nil && g.m.waste(g.states, g.at, n) {
+		g.Batch = 0
+	}
 }
 
 // The flags of a state.
@@ -233,11 +249,26 @@ func (d *DFA) classOf(r rune) uint16 {
 
 // Run gives the first rule that may match in t at pos, or -1.
 func (d *DFA) Run(t string, pos int) int {
+	w, _ := d.name(t, pos)
+	return w
+}
+
+// run is Run for the loop: g notes what it reads far ahead.
+func (d *DFA) run(t string, pos int, g *Sink) int {
+	w, far := d.name(t, pos)
+	if far-pos > FarAhead {
+		g.Waste(far - pos)
+	}
+	return w
+}
+
+// name is Run, and gives how far it read.
+func (d *DFA) name(t string, pos int) (w, far int) {
 	win := d.Win
 	if d.Named != nil {
 		if d.lazy != nil {
-			w, _ := d.lazy.runEnd(t, pos)
-			return w
+			w, _, far := d.lazy.runEnd(t, pos)
+			return w, far
 		}
 		win = d.Named
 	}
@@ -252,7 +283,7 @@ func (d *DFA) Run(t string, pos int) int {
 	}
 	for {
 		if w := win[s]; w != -2 {
-			return int(w)
+			return int(w), pos
 		}
 		var c uint16
 		if pos < len(t) && t[pos] < utf8.RuneSelf {
@@ -270,6 +301,12 @@ func (d *DFA) Run(t string, pos int) int {
 // RunEnd gives the rule Win settles on from pos, as Run does, or -1. When
 // end is not -1, the rule matches from pos to end.
 func (d *DFA) RunEnd(t string, pos int) (w, end int) {
+	w, end, _ = d.runFar(t, pos)
+	return w, end
+}
+
+// runFar is RunEnd, and gives how far it read.
+func (d *DFA) runFar(t string, pos int) (w, end, far int) {
 	if d.lazy != nil {
 		return d.lazy.runEnd(t, pos)
 	}
@@ -292,7 +329,7 @@ func (d *DFA) RunEnd(t string, pos int) (w, end int) {
 			case f&Past != 0:
 				end = pos
 			}
-			return int(w), end
+			return int(w), end, pos
 		}
 		if l := d.loops[s]; l != nil {
 			// Stay in s over a run of its bytes, as a matcher's loop does.

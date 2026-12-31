@@ -9,7 +9,10 @@ export { NAMES, CLASSES, VERSION } from "./tables.js";
 // The steps of one match, where chroma allows 2 s, and those added for each
 // character of the text, so that a long literal has the steps to reach its end.
 const MAX_STEPS = 5_000_000, STEPS_PER_CHAR = 64;
-const MEMO_AFTER = 10_000; // steps a match takes before it notes where it was
+const MEMO_AFTER = 1000; // steps a match takes before it notes where it was
+const FAR = 1024; // units read ahead in vain, or by a loop, that are noted
+const MAX_WASTE = 2 ** 20; // units a state's automaton may read in vain
+const MAX_TABLES = 2 ** 20, MAX_WORDS = 2 ** 24; // the bitmaps of a rule, and 32-bit words of all
 const MAX_STUCK = 1000; // rounds at one position before chroma moves on
 const MAX_DEPTH = 1024; // calls to a lexer inside each other
 const MADE = 2 ** 30; // where the positions of texts that lexers made start
@@ -18,6 +21,11 @@ const MADE = 2 ** 30; // where the positions of texts that lexers made start
 const CHAR = 0, SPLIT = 1, JMP = 2, MATCH = 3, SAVE = 4, CAP = 5, MOVED = 6, LOOK = 7, CUT = 8, SAME = 9, AT = 10;
 // Flags of an instruction.
 const BACK = 16, NOT = 32, FOLD = 64, MEMO = 128, SKIP = 256;
+// What the first three say of a split: that it takes all that its loop takes,
+// that its outcome depends on the text of groups, and that it is in the body of
+// a look of which only counts whether it matches. The last goes for the match
+// of such a body too.
+const ALL = BACK, DEPENDS = NOT, YES = FOLD;
 // Flags of an automaton's state: a match ends before the character that led
 // to it; it settles on a rule whose end is known; that end is past the
 // character; slots are set on the way in; it reads no further.
@@ -135,11 +143,14 @@ function readSet(d) {
 // The matcher. Its state is shared by all matches, since none runs inside
 // another.
 let regs = new Int32Array(64);
-let stack = new Int32Array(3 * 256), nstack = 0; // pc, position and trail
+let stack = new Int32Array(4 * 256), nstack = 0; // pc, position, and the lengths of trail and noted
 let trail = new Int32Array(2 * 256), ntrail = 0; // a register and what it held
 let start = 0, steps = 0, maxSteps = MAX_STEPS, slow = false;
-const seen = new Set();
-const noted = [];
+// What the matches of the text have noted, or null, the rule that runs, and
+// the splits and positions that its runs have come through. Those that failed
+// are taken out as the match goes back.
+let memory = null, runs = null, after = MEMO_AFTER;
+let noted = new Int32Array(2 * 256), nnoted = 0;
 
 function grow(a) {
 	const b = new Int32Array(2 * a.length);
@@ -161,8 +172,272 @@ function undo(to) {
 	}
 }
 
+// What Memory's been gives: whether a way on from a split leads to a match,
+// where that is known.
+const NEW = 0, FAILS = 1, HOLDS = 2;
+
+// Memory holds what the matches of one text note, as memory.go of reglex's
+// runtime describes it: where the splits of a rule failed or held, which stays so
+// for the rest of the text, how far its loops went, and what the automata read in vain.
+class Memory {
+	constructor(t, n) {
+		this.t = t;
+		this.n = n;
+		this.rules = new Map(); // by rule, its bitmaps and whether it keeps any
+		this.size = 0;
+		this.words = null; // the texts of groups, by a sum and their length
+		this.count = 0;
+		this.sums = this.powers = null;
+		this.ahead = null;
+		this.aheadAt = this.aheadLen = -1;
+		this.need = null; // the split asked for last, its group and the answer
+		this.from = this.to = this.last = -1;
+		this.pres = new Map();
+		this.took = null;
+		this.wasted = null;
+	}
+
+	// wordOf gives the word of the text from from to to: a number, and where
+	// the text comes last, or -1 while that is not known.
+	wordOf(from, to) {
+		const t = this.t, n = to - from;
+		if (this.words === null) {
+			this.words = new Map();
+			const s = (this.sums = new Int32Array(this.n + 1)), p = (this.powers = new Int32Array(this.n + 1));
+			p[0] = 1;
+			for (let i = 0; i < this.n; i++) {
+				s[i + 1] = (Math.imul(s[i], 16777619) + t[i] + 1) | 0;
+				p[i + 1] = Math.imul(p[i], 16777619);
+			}
+		}
+		const sum = (this.sums[to] - Math.imul(this.sums[from], this.powers[n])) >>> 0;
+		const key = sum * 2 ** 20 + (n % 2 ** 20);
+		let list = this.words.get(key);
+		if (list === undefined) this.words.set(key, (list = []));
+		for (const w of list) {
+			if (w.n !== n) continue;
+			let i = w.from === from ? n : 0;
+			while (i < n && t[w.from + i] === t[from + i]) i++;
+			if (i === n) return w;
+		}
+		const w = { id: ++this.count, from, n, last: -1 };
+		list.push(w);
+		return w;
+	}
+
+	// lastOf gives where the n units at from come last.
+	lastOf(from, n) {
+		const t = this.t;
+		if (n <= 64) {
+			let at = this.n - n;
+			for (; at > from; at--) {
+				let i = 0;
+				while (i < n && t[at + i] === t[from + i]) i++;
+				if (i === n) break;
+			}
+			return at;
+		}
+		// A match asks for a long group again and again, a unit shorter each
+		// time. ahead has, for each place past from, how much of what starts
+		// there also comes from there on or later.
+		if (this.ahead === null) this.ahead = new Int32Array(this.n + 1);
+		const z = this.ahead;
+		if (this.aheadAt !== from) {
+			const m = this.n - from;
+			z[0] = m;
+			for (let i = 1, lo = 0, hi = 0; i < m; i++) {
+				let k = i < hi ? Math.min(hi - i, z[i - lo]) : 0;
+				while (i + k < m && t[from + k] === t[from + i + k]) k++;
+				if (i + k > hi) {
+					lo = i;
+					hi = i + k;
+				}
+				z[i] = k;
+			}
+			for (let i = m - 2; i >= 0; i--) if (z[i] < z[i + 1]) z[i] = z[i + 1];
+			this.aheadAt = from;
+			this.aheadLen = m;
+		}
+		let lo = 0, hi = this.aheadLen;
+		while (lo < hi) {
+			const mid = (lo + hi) >> 1;
+			if (z[mid] >= n) lo = mid + 1;
+			else hi = mid;
+		}
+		return from + lo - 1;
+	}
+
+	// holds reports whether the units of s stand at pos.
+	holds(s, pos) {
+		if (pos + s.length > this.n) return false;
+		for (let i = 0; i < s.length; i++) if (this.t[pos + i] !== s.charCodeAt(i)) return false;
+		return true;
+	}
+
+	// lastNeed gives where the text from from to to comes last between dep's
+	// pre and post, or -1.
+	lastNeed(dep, from, to) {
+		let p = this.pres.get(dep);
+		if (p === undefined) {
+			// at[k] is the last place that the first len units of the text from
+			// from on follow, or k is -1.
+			p = { at: [], from: -1, len: 0, k: -1 };
+			for (let i = 0; i < this.n; i++) if (this.holds(dep.pre, i)) p.at.push(i);
+			this.pres.set(dep, p);
+		}
+		const t = this.t, n = to - from, pre = dep.pre.length;
+		// A longer text comes only where the shorter one did, so the search goes
+		// on from there, and what is known to match is not compared again.
+		if (p.from !== from || p.len > n) {
+			p.from = from;
+			p.len = 0;
+			p.k = p.at.length - 1;
+		}
+		const comes = (at, i) => {
+			if (at + n > this.n) return false;
+			while (i < n && t[at + i] === t[from + i]) i++;
+			return i === n;
+		};
+		for (; p.k >= 0 && !comes(p.at[p.k] + pre, p.len); p.k--) p.len = 0;
+		p.len = n;
+		for (let k = p.k; k >= 0; k--) {
+			const at = p.at[k] + pre;
+			if ((k === p.k || comes(at, 0)) && this.holds(dep.post, at + n)) return p.at[k];
+		}
+		return -1;
+	}
+
+	// comes reports whether the group that every way on from a split matches
+	// again comes from pos on.
+	comes(dep, pos) {
+		const open = dep.from > 0;
+		const from = regs[open ? dep.from : 2 * dep.group], to = open ? pos : regs[2 * dep.group + 1];
+		if (from < 0) return open;
+		if (this.need !== dep || this.from !== from || this.to !== to) {
+			this.need = dep;
+			this.from = from;
+			this.to = to;
+			if (dep.pre !== "") this.last = this.lastNeed(dep, from, to);
+			else if (from === to) this.last = this.n;
+			else {
+				const w = this.wordOf(from, to);
+				if (w.last < 0) w.last = this.lastOf(from, to - from);
+				this.last = w.last;
+			}
+		}
+		return this.last >= pos;
+	}
+
+	// been tells what came of it when the rule that runs was at the split at
+	// pc at pos before, with the same text in the groups of dep, and notes it.
+	been(pc, pos, dep) {
+		if (dep !== null && dep.group >= 0 && !this.comes(dep, pos)) return FAILS;
+		if (dep !== null && dep.from > 0) return NEW;
+		let at = pc;
+		if (dep !== null) {
+			let id = 0;
+			for (let i = 0; i < dep.of.length; i++) {
+				const from = regs[2 * dep.of[i]], a = id, b = from < 0 ? 0 : this.wordOf(from, regs[2 * dep.of[i] + 1]).id;
+				// A pair of numbers as one: no two pairs give the same.
+				id = i === 0 ? b : ((a + b) * (a + b + 1)) / 2 + b;
+				if (id > MAX_TABLES) return NEW;
+			}
+			at += (runs.code.length / 4) * id;
+		}
+		let r = this.rules.get(runs);
+		if (r === undefined) this.rules.set(runs, (r = { seen: [], good: [], kept: false }));
+		const bits = this.bitmap(r.seen, at);
+		if (bits === undefined) return NEW;
+		const w = pos >> 5, bit = 1 << (pos & 31);
+		if (bits[w] & bit) {
+			const good = r.good[at];
+			return good !== undefined && good[w] & bit ? HOLDS : FAILS;
+		}
+		bits[w] |= bit;
+		if (nnoted + 2 > noted.length) noted = grow(noted);
+		noted[nnoted++] = at;
+		noted[nnoted++] = pos;
+		return NEW;
+	}
+
+	// bitmap gives the bitmap at of list, or undefined where there is no room:
+	// past a size, matches note nothing new.
+	bitmap(list, at) {
+		if (at < list.length && list[at] !== undefined) return list[at];
+		const size = (this.n >> 5) + 1;
+		if (at >= MAX_TABLES || this.size + size > MAX_WORDS + 4 * this.n) return undefined;
+		this.size += size;
+		while (list.length <= at) list.push(undefined);
+		return (list[at] = new Int32Array(size));
+	}
+
+	// take gives where the loop at pc of the rule that runs ends, which went
+	// from from to to: at the end of the noted run where it stopped at one. It
+	// notes a run of more than far.
+	take(pc, from, to, far) {
+		let r = this.took === null ? undefined : this.took.get(runs);
+		const k = r && r.get(pc);
+		if (k && k.from <= to && to < k.to) to = k.to;
+		if (to - from <= far || (k && k.from <= from && to <= k.to)) return to;
+		if (this.took === null) this.took = new Map();
+		if (r === undefined) this.took.set(runs, (r = new Map()));
+		r.set(pc, { from, to });
+		return to;
+	}
+
+	// taken gives where the loop at pc has to go on from pos, and sets stop to
+	// where it may stop: at the end of a noted run where pos is in it, and else
+	// at its start, or where the text ends.
+	taken(pc, pos) {
+		const r = this.took.get(runs), k = r && r.get(pc);
+		this.stop = this.n;
+		if (!k || pos >= k.to) return pos;
+		this.stop = pos < k.from ? k.from : k.to;
+		return pos < k.from ? pos : k.to;
+	}
+
+	// waste notes that the automaton of one of so many states read k units in
+	// vain, and left says whether the state goes without it for that.
+	waste(states, state, k) {
+		if (this.wasted === null) this.wasted = new Float64Array(states);
+		this.wasted[state] += k;
+	}
+	left(state) {
+		return this.wasted !== null && this.wasted[state] > MAX_WASTE + 8 * this.n;
+	}
+}
+
+// Each of these takes the splits noted since mark out of the list. keep says
+// that no way on from them leads to a match, which holds for the rest of the
+// text, hold that each led the body of a look to one, and leave forgets that
+// the rule was there.
 function leave(mark) {
-	while (noted.length > mark) seen.delete(noted.pop());
+	const seen = nnoted > mark ? memory.rules.get(runs).seen : null;
+	while (nnoted > mark) {
+		const pos = noted[--nnoted];
+		seen[noted[--nnoted]][pos >> 5] &= ~(1 << (pos & 31));
+	}
+}
+
+function keep(mark) {
+	if (nnoted === mark) return;
+	if (slow) {
+		leave(mark);
+		return;
+	}
+	memory.rules.get(runs).kept = true;
+	nnoted = mark;
+}
+
+function hold(mark) {
+	if (nnoted === mark) return;
+	const r = memory.rules.get(runs);
+	for (let i = mark; i < nnoted; i += 2) {
+		const at = noted[i], pos = noted[i + 1], good = memory.bitmap(r.good, at);
+		if (good === undefined) r.seen[at][pos >> 5] &= ~(1 << (pos & 31));
+		else good[pos >> 5] |= 1 << (pos & 31);
+	}
+	keep(mark);
 }
 
 // same matches the text of group g again at pos and gives where it ends,
@@ -213,7 +488,7 @@ function isAt(t, n, where, pos) {
 
 // run runs code from pc at pos and gives where the match ends, or -1.
 function run(code, sets, t, n, pc, pos) {
-	const base = nstack, mark = ntrail, notes = noted.length;
+	const base = nstack, mark = ntrail, notes = nnoted;
 	for (;;) {
 		if (++steps > maxSteps) {
 			slow = true;
@@ -254,24 +529,45 @@ function run(code, sets, t, n, pc, pos) {
 				break;
 			}
 			case SPLIT:
-				if (op & SKIP) {
-					// One character alone can end the loop, so it goes on there.
-					// Each character on the way counts as a step.
-					const stop = code[at + 3], from = pos;
-					while (pos < n && t[pos] !== stop) pos++;
-					steps += pos - from;
+				if (op & (SKIP | ALL)) {
+					// One character alone can end the loop, so it goes on there, or
+					// the loop takes all it can. A long part is read once. Each
+					// character that is skipped counts as a step.
+					const from = pos;
+					let stop = n;
+					if (memory.took !== null) {
+						pos = memory.taken(pc, pos);
+						stop = memory.stop;
+					}
+					if (op & ALL) pos = takeAll(sets[code[4 * x + 1]], t, stop, pos);
+					else {
+						const last = code[at + 3], start = pos;
+						while (pos < stop && t[pos] !== last) pos++;
+						steps += pos - start;
+					}
+					const far = op & ALL || steps <= after ? FAR : 64;
+					if (pos - from > far || memory.took !== null) pos = memory.take(pc, from, pos, far);
+					if (op & ALL) {
+						pc = code[at + 2];
+						ok = true;
+						break;
+					}
 				}
-				if (op & MEMO && steps >= MEMO_AFTER) {
-					const k = pc * 2 ** 31 + pos;
-					if (seen.has(k)) break;
-					seen.add(k);
-					noted.push(k);
+				if (op & MEMO && steps > after) {
+					const was = memory.been(pc, pos, op & DEPENDS ? runs.deps.get(pc) : null);
+					if (was === FAILS) break;
+					if (was === HOLDS && op & YES) {
+						nstack = base;
+						hold(notes);
+						return pos;
+					}
 				}
-				if (nstack + 3 > stack.length) stack = grow(stack);
+				if (nstack + 4 > stack.length) stack = grow(stack);
 				stack[nstack] = code[at + 2];
 				stack[nstack + 1] = pos;
 				stack[nstack + 2] = ntrail;
-				nstack += 3;
+				stack[nstack + 3] = nnoted;
+				nstack += 4;
 				pc = x;
 				ok = true;
 				break;
@@ -281,7 +577,8 @@ function run(code, sets, t, n, pc, pos) {
 				break;
 			case MATCH:
 				nstack = base;
-				leave(notes);
+				if (op & YES) hold(notes);
+				else leave(notes);
 				return pos;
 			case SAVE:
 				setReg(x, pos);
@@ -336,24 +633,43 @@ function run(code, sets, t, n, pc, pos) {
 		if (nstack === base || slow) {
 			nstack = base;
 			undo(mark);
-			leave(notes);
+			keep(notes);
 			return -1;
 		}
-		nstack -= 3;
+		nstack -= 4;
 		pc = stack[nstack];
 		pos = stack[nstack + 1];
 		undo(stack[nstack + 2]);
+		if (nnoted > stack[nstack + 3]) keep(stack[nstack + 3]);
 	}
 }
 
-// match runs rule at pos and leaves its groups in regs.
+// takeAll gives where the characters of set s that start at pos end.
+function takeAll(s, t, n, pos) {
+	for (; pos < n; pos++) {
+		const c = t[pos];
+		if (c < 128) {
+			if (s.ascii[c] !== 1) break;
+			continue;
+		}
+		const w = wideAt(t, n, pos);
+		if (!inRanges(w, s.wide)) break;
+		if (w > 0xffff) pos++;
+	}
+	return pos;
+}
+
+// match runs rule at pos and leaves its groups in regs. memory is that of t.
 function match(rule, sets, t, n, pos) {
 	if (rule.regs > regs.length) regs = new Int32Array(2 * rule.regs);
 	regs.fill(-1, 0, rule.regs);
 	start = pos;
 	steps = 0;
 	slow = false;
-	nstack = ntrail = 0;
+	runs = rule;
+	const known = memory.rules.size > 0 ? memory.rules.get(rule) : undefined;
+	after = known !== undefined && known.kept ? 0 : MEMO_AFTER;
+	nstack = ntrail = nnoted = 0;
 	return run(rule.code, sets, t, n, 0, pos) >= 0;
 }
 
@@ -361,6 +677,7 @@ function match(rule, sets, t, n, pos) {
 // the state's row starts or, for one that settles, the state.
 let slots = new Int32Array(16);
 let ends = -1; // where the match that follow gives ends, or -1
+let reach = 0; // how far follow read
 
 function wideClass(d, c) {
 	const ranges = d.ranges;
@@ -415,6 +732,7 @@ function follow(d, t, n, pos) {
 		if (cell & NOTES) note(d.late[s], pos);
 		ends = end;
 	}
+	reach = pos;
 	return d.win[s];
 }
 
@@ -706,7 +1024,7 @@ export class Lexer {
 			return e;
 		};
 		const rules = d.list(() => {
-			const r = { groups: d.n(), regs: d.n(), one: d.n() === 1, code: null, moves: null, emit: null };
+			const r = { groups: d.n(), regs: d.n(), one: d.n() === 1, code: null, deps: null, moves: null, emit: null };
 			const code = new Int32Array(4 * d.n());
 			for (let i = 0; i < code.length; i += 4) {
 				const op = (code[i] = d.n());
@@ -717,6 +1035,19 @@ export class Lexer {
 						code[i + 2] = d.n();
 				}
 				if (op & SKIP) code[i + 3] = d.n();
+				if ((op & 15) === SPLIT && op & DEPENDS) {
+					// The groups that a split depends on, and the one that every
+					// way on from it matches again, or -1, between pre and post, with
+					// the register of its start where it has not ended yet.
+					const dep = { of: d.list(() => d.n()), group: d.n() - 1, pre: "", post: "", from: 0 };
+					if (dep.group >= 0) {
+						dep.pre = strings[d.n()];
+						dep.post = strings[d.n()];
+						dep.from = d.n();
+					}
+					if (r.deps === null) r.deps = new Map();
+					r.deps.set(i / 4, dep);
+				}
 			}
 			r.code = code;
 			// A move pushes state, or the state it is in at -1, or pops.
@@ -838,7 +1169,8 @@ export class Lexer {
 	loop(job, t, end, base, first, out) {
 		const states = this.states, sets = this.sets, n = t.length;
 		const depths = [first];
-		let pos = 0, last = -1, stuck = 0;
+		let pos = 0, last = -1, stuck = 0, low = 0;
+		const own = new Memory(t, n), idle = { round: 0, state: 0, depth: 0, out: 0 };
 		// The rule of one character that gave the last span, whose next match
 		// makes the span longer.
 		let ran = null;
@@ -846,7 +1178,11 @@ export class Lexer {
 			if (pos !== last) {
 				last = pos;
 				stuck = 0;
-			} else if (++stuck >= MAX_STUCK) {
+			} else if (++stuck >= FIRST_IDLE) {
+				stuck = skipRounds(idle, stuck, depths, low, out.n);
+				if (idle.round === stuck) low = depths.length;
+			}
+			if (stuck >= MAX_STUCK) {
 				const k = units(wideAt(t, n, pos));
 				out.add(ERROR, base + pos, base + pos + k);
 				pos += k;
@@ -855,10 +1191,11 @@ export class Lexer {
 			}
 			const state = depths[depths.length - 1], st = states[state], rules = st.rules;
 			if (rules === null) throw new Error("unknown state");
-			const auto = st.auto;
+			const auto = own.wasted !== null && own.left(state) ? null : st.auto;
 			let w = 0, to = -1, rule = null;
 			if (auto !== null) {
 				w = follow(auto, t, n, pos);
+				if (reach - pos > FAR && reach - Math.max(pos, ends) > FAR) own.waste(states.length, state, reach - Math.max(pos, ends));
 				if (w < 0) w = rules.length;
 				else if (ends > pos) {
 					rule = rules[w];
@@ -883,7 +1220,7 @@ export class Lexer {
 					}
 					if (rule !== null) {
 						pos = to;
-						if (rule.moves !== null) move(depths, rule.moves, state);
+						if (rule.moves !== null) low = Math.min(low, move(depths, rule.moves, state));
 						continue;
 					}
 				} else if (ends === pos && (auto.groups === null || auto.groups[w] === null)) {
@@ -892,6 +1229,7 @@ export class Lexer {
 				}
 			}
 			ran = null;
+			memory = own;
 			for (; rule === null && w < rules.length; w++) {
 				maxSteps = job.steps || MAX_STEPS + STEPS_PER_CHAR * n;
 				if (match(rules[w], sets, t, n, pos)) rule = rules[w];
@@ -901,6 +1239,7 @@ export class Lexer {
 				if (t[pos] === 10 && state !== first) {
 					depths.length = 1;
 					depths[0] = first;
+					low = 0;
 					continue;
 				}
 				const k = units(wideAt(t, n, pos));
@@ -914,7 +1253,7 @@ export class Lexer {
 			// The groups, for a call inside may use the registers.
 			const groups = e !== null && e.kids !== null ? regs.slice(0, 2 * rule.groups) : null;
 			const depth = depths.length;
-			if (rule.moves !== null) move(depths, rule.moves, state);
+			if (rule.moves !== null) low = Math.min(low, move(depths, rule.moves, state));
 			// A match of nothing that leaves the state as it was would never
 			// move on, so chroma takes one character as an error.
 			if (to === at && depths.length === depth && depths[depth - 1] === state) {
@@ -1083,14 +1422,46 @@ export class Lexer {
 	}
 }
 
-// move changes the stack of states as a rule in state says.
+// The round at one position from which the loop looks for rounds that repeat.
+const FIRST_IDLE = 8;
+
+// skipRounds is called at the start of round stuck at a position, with the
+// round, the state on top, the depth of the stack and the spans given that it
+// noted in o before. What the loop does there depends on the top of the stack
+// alone. So when that state is on top again, the loop has not gone below the
+// depth noted, which low tells, and it gave no span, then the rounds since
+// repeat and leave what they pushed each time. skipRounds gives the round
+// after as many repeats as there is room for.
+function skipRounds(o, stuck, depths, low, out) {
+	const top = depths[depths.length - 1];
+	if (stuck > FIRST_IDLE && stuck > o.round && top === o.state && low >= o.depth && out === o.out) {
+		const n = stuck - o.round, times = Math.floor((MAX_STUCK - stuck) / n), pushed = depths.slice(o.depth);
+		for (let i = 0; i < times; i++) for (const s of pushed) depths.push(s);
+		stuck += times * n;
+	}
+	// The rounds may take some before they repeat, and what they pop below the
+	// depth noted they may push again.
+	if ((stuck & (stuck - 1)) === 0 || low < o.depth) {
+		o.round = stuck;
+		o.state = top;
+		o.depth = depths.length;
+		o.out = out;
+	}
+	return stuck;
+}
+
+// move changes the stack of states as a rule in state says, and gives its
+// least depth on the way.
 function move(depths, moves, state) {
+	let low = depths.length;
 	for (let i = 0; i < moves.length; i++) {
 		const m = moves[i];
 		if (m.check && depths.length === 0) throw new Error("pop of an empty stack");
 		if (m.pop > 0) for (let k = m.pop; k > 0 && depths.length > 0; k--) depths.pop();
 		else if (!m.check) depths.push(m.state < 0 ? state : m.state);
+		low = Math.min(low, depths.length);
 	}
+	return low;
 }
 
 // splitNewline takes the newline a lexer added at end out of the spans past
@@ -1240,6 +1611,7 @@ export function matchAt(lexer, state, rule, t, pos, limit) {
 	if (lexer.states === null) lexer.load();
 	const r = lexer.states.find((s) => s.name === state).rules[rule];
 	maxSteps = limit || MAX_STEPS + STEPS_PER_CHAR * t.length;
+	if (memory === null || memory.t !== t) memory = new Memory(t, t.length);
 	const ok = match(r, lexer.sets, t, t.length, pos);
 	if (slow) return "slow";
 	return ok ? Array.from(regs.subarray(0, 2 * r.groups)) : null;

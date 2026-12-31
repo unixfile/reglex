@@ -26,6 +26,15 @@ type Inst struct {
 	X, Y                  int
 	Back, Not, Fold, Memo bool
 	Set                   *Set
+	// For Memo: the groups whose text counts too, and what every way on has to
+	// match, or nil.
+	Of   []int
+	Need *Need
+	// Yes marks the splits with Memo and the match of the body of a look of
+	// which only counts whether it matches.
+	Yes bool
+	// All makes a split take all that its loop takes and go on at Y.
+	All bool
 }
 
 // Prog is a rule's instructions, for a rule too large to write as code.
@@ -63,8 +72,24 @@ func (p *Prog) run(m *M, pc, pos int) (int, bool) {
 			}
 			pc++
 		case OpSplit:
-			if in.Memo && m.Seen(pc, pos) {
+			if in.All {
+				from, stop := pos, 0
+				pos, stop = m.Taken(pc, pos)
+				for c, n := m.Char(pos); pos < stop && p.Code[in.X].Set.Has(c); c, n = m.Char(pos) {
+					pos += n
+				}
+				pos = m.Take(pc, from, pos)
+				pc, ok = in.Y, true
 				break
+			}
+			if in.Memo {
+				if was := m.Been(pc, pos, len(p.Code), in.Need, in.Of...); was == Fails {
+					break
+				} else if was == Holds && in.Yes {
+					m.Stack = m.Stack[:base]
+					m.Hold(noted)
+					return pos, true
+				}
 			}
 			m.Push(in.Y, pos)
 			pc, ok = in.X, true
@@ -72,6 +97,9 @@ func (p *Prog) run(m *M, pc, pos int) (int, bool) {
 			pc, ok = in.X, true
 		case OpMatch:
 			m.Stack = m.Stack[:base]
+			if in.Yes {
+				m.Hold(noted)
+			}
 			m.Leave(noted)
 			return pos, true
 		case OpSave:
@@ -111,7 +139,7 @@ func (p *Prog) run(m *M, pc, pos int) (int, bool) {
 		if len(m.Stack) == base || m.Slow() {
 			m.Stack = m.Stack[:base]
 			m.Undo(mark)
-			m.Leave(noted)
+			m.Keep(noted)
 			return 0, false
 		}
 		b := m.Pop()

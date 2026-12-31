@@ -41,6 +41,6 @@ func (s *scratch) reset() bool {
 	}
 	m.Text, s.g = "", Sink{}
 	// The bitmaps are as large as the text calls for, and rare.
-	m.seen, m.noted = nil, nil
+	m.memory = memory{}
 	return true
 }

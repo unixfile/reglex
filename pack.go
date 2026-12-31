@@ -272,7 +272,8 @@ func (b *packedBlock) prog(p *prog) (packed, error) {
 	for pc := range p.code {
 		in := &p.code[pc]
 		head := int(in.op)
-		for i, flag := range []bool{in.back, in.not, in.memo, in.fold} {
+		// A split uses the flags that it has no other use for.
+		for i, flag := range []bool{in.back || in.all, in.not || len(in.of) > 0, in.memo, in.fold || in.yes} {
 			if flag {
 				head |= 16 << i
 			}
@@ -284,6 +285,19 @@ func (b *packedBlock) prog(p *prog) (packed, error) {
 		case opSplit, opLook, opCut:
 			out.int(in.x - pc)
 			out.int(in.y - pc)
+			if in.op == opSplit && len(in.of) > 0 {
+				out.uint(len(in.of))
+				for _, g := range in.of {
+					out.uint(g)
+				}
+				out.bool(in.need != nil)
+				if in.need != nil {
+					out.uint(in.need.Group)
+					out.string(in.need.Pre)
+					out.string(in.need.Post)
+					out.uint(in.need.From)
+				}
+			}
 		case opMoved:
 			out.uint(in.x)
 			out.int(in.y - pc)

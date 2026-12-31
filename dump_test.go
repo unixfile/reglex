@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -50,6 +51,9 @@ func sameLexer(a, b *lexer) string {
 				if p.op != q.op || p.x != q.x || p.y != q.y || p.back != q.back || p.not != q.not || p.memo != q.memo || p.fold != q.fold {
 					return fmt.Sprintf("%s instruction %d", where, pc)
 				}
+				if p.all != q.all || p.yes != q.yes || !slices.Equal(p.of, q.of) || !reflect.DeepEqual(p.need, q.need) {
+					return fmt.Sprintf("%s instruction %d: marks", where, pc)
+				}
 				if p.op == opChar && (p.ascii != q.ascii || p.runes().key() != q.runes().key()) {
 					return fmt.Sprintf("%s instruction %d: class", where, pc)
 				}
@@ -92,8 +96,8 @@ func TestDump(t *testing.T) {
 const tiny = "reglex listing 1\nlexer `T`\ndelegate `HTML`\nensure-nl\n\nstate `root`\n" +
 	"  rule groups 2 regs 5 " + `"\\G\n"` + "\n" +
 	"     0  save r4\n     1  char 'a'\n     2  char `[0-9]`\n     3  char not U+000A\n" +
-	"     4  split 5, 6 memo\n     5  char none\n     6  look 7, 8 not\n     7  match\n" +
-	"     8  same 1 back fold\n     9  group 0 from r4\n    10  match\n" +
+	"     4  same 1 back fold\n     5  split 6, 7 memo\n     6  char none\n     7  look 8, 9 not\n" +
+	"     8  match\n     9  group 0 from r4\n    10  match\n" +
 	"    push `root`\n    push\n    pop 1\n    pop 0 check\n" +
 	"    emit usingbygroup 1 2 (token Keyword, using `Go` remap (Text Other, Name Keyword), bygroups ())\n" +
 	"\nset `[0-9]` '0'-'9' U+0100-U+10FFFF\n"
@@ -117,7 +121,7 @@ func TestDumpForms(t *testing.T) {
 	if c := ru.prog.code[3].class; !c.other || c.ch != '\n' {
 		t.Errorf("not U+000A: %+v", c)
 	}
-	if !ru.prog.code[4].memo || !ru.prog.code[6].not || !ru.prog.code[8].back || !ru.prog.code[8].fold {
+	if !ru.prog.code[5].memo || !ru.prog.code[7].not || !ru.prog.code[4].back || !ru.prog.code[4].fold {
 		t.Error("flags")
 	}
 	want := []move{{state: "root"}, {}, {pop: 1}, {check: true}}
@@ -164,5 +168,30 @@ func TestDumpErrors(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.err) {
 			t.Errorf("%q: got %v, want %q", c.text, err, c.err)
 		}
+	}
+}
+
+// A split whose outcome depends on the text of a group has no flag in the
+// listing, which promises that the position alone decides, and the lexer read
+// back knows it again.
+func TestDumpMemo(t *testing.T) {
+	const listing = "reglex listing 1\nlexer `T`\n\nstate `root`\n" +
+		"  rule groups 2 regs 4 `(a)b*\\1`\n" +
+		"     0  save r2\n     1  char 'a'\n     2  group 1 from r2\n" +
+		"     3  split 4, 6\n     4  char 'b'\n     5  jmp 3\n     6  same 1\n     7  match\n" +
+		"    emit token Text\n"
+	l, err := readDump(strings.NewReader(listing))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in := l.states["root"][0].prog.code[3]; !in.memo || !slices.Equal(in.of, []int{1}) {
+		t.Errorf("split read back: memo %v, of %v", in.memo, in.of)
+	}
+	var out bytes.Buffer
+	if err := writeDump(&out, l); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "memo") {
+		t.Errorf("a split that depends on a group has the flag:\n%s", &out)
 	}
 }

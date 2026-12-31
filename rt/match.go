@@ -34,7 +34,10 @@ func matchLimit(text string, limit int) int {
 
 // Branch is an untried way on: an instruction, a position and the length
 // of the trail to go back to.
-type Branch struct{ PC, Pos, Trail int }
+type Branch struct {
+	PC, Pos, Trail int
+	noted          int // how many splits were noted then
+}
 
 type change struct{ reg, old int }
 
@@ -50,8 +53,7 @@ type M struct {
 	steps int
 	Limit int // steps a match may take, MaxSteps when 0
 	slow  bool
-	seen  [][]uint64 // a bitmap of positions for each split Seen noted
-	noted []uint64   // the splits and positions Seen noted, in order
+	memory
 	// What Words.Ends works with.
 	found []wordEnd
 	walk  []wordAt
@@ -60,7 +62,12 @@ type M struct {
 
 // Reset readies m for a match of a rule with n registers at pos.
 func (m *M) Reset(n, pos int) {
-	m.Start, m.steps, m.slow = pos, 0, false
+	m.Leave(0)
+	if m.rule == nil {
+		m.took = nil
+	}
+	m.Start, m.steps, m.slow, m.rule = pos, 0, false, nil
+	m.after = min(MemoAfter, m.limit())
 	m.Stack, m.trail = m.Stack[:0], m.trail[:0]
 	if cap(m.Regs) < n {
 		m.Regs = make([]int, n, 2*n)
@@ -86,66 +93,47 @@ func (m *M) Slow() bool { return m.slow }
 // SetSlow marks the last match as one that ran out of steps.
 func (m *M) SetSlow() { m.slow = true }
 
-// Tick counts a step and reports whether the match ran out of them.
-func (m *M) Tick() bool {
-	m.steps++
-	limit := m.Limit
-	if limit == 0 {
-		limit = MaxSteps
+// begin readies m for a match of ru at pos.
+func (m *M) begin(ru *Rule, pos int) {
+	m.Reset(ru.Regs, pos)
+	m.rule = ru
+	if m.known != nil && m.known[ru] != nil {
+		m.after = 0
 	}
-	if m.steps > limit {
+}
+
+// limit gives the steps that a match may take.
+func (m *M) limit() int {
+	if m.Limit == 0 {
+		return MaxSteps
+	}
+	return m.Limit
+}
+
+// Step counts a step and reports whether the match has taken so many that it
+// takes note of its splits or runs out. Then Spent tells which.
+func (m *M) Step() bool {
+	m.steps++
+	return m.steps > m.after
+}
+
+// Spent reports whether the match ran out of steps.
+func (m *M) Spent() bool {
+	if m.steps > m.limit() {
 		m.slow = true
 	}
 	return m.slow
 }
 
-// MemoAfter is the steps a match takes before Seen keeps count. A match
-// that ends sooner pays nothing for it.
-const MemoAfter = 10_000
-
-// Enter starts a run of a matcher's instructions: the match, or the body
-// of a look or a cut. Leave with its result ends the run and forgets what
-// Seen noted in it. A body runs once at a time, so the splits Seen notes
-// belong to one run.
-func (m *M) Enter() int { return len(m.noted) }
-
-// Leave ends the run that Enter gave mark.
-func (m *M) Leave(mark int) {
-	if len(m.noted) == mark {
-		return
-	}
-	for _, k := range m.noted[mark:] {
-		pc, pos := k>>32, uint32(k)
-		m.seen[pc][pos>>6] &^= 1 << (pos & 63)
-	}
-	m.noted = m.noted[:mark]
-}
-
-// Seen reports whether the run has come to the split at pc at pos before,
-// once the match has taken MemoAfter steps, and notes it.
-func (m *M) Seen(pc, pos int) bool {
-	return m.steps >= MemoAfter && m.seenSlow(pc, pos)
-}
-
-func (m *M) seenSlow(pc, pos int) bool {
-	for len(m.seen) <= pc {
-		m.seen = append(m.seen, nil)
-	}
-	if len(m.seen[pc])*64 <= len(m.Text) {
-		m.seen[pc] = make([]uint64, len(m.Text)/64+1)
-	}
-	w, bit := &m.seen[pc][pos>>6], uint64(1)<<(pos&63)
-	if *w&bit != 0 {
-		return true
-	}
-	*w |= bit
-	m.noted = append(m.noted, uint64(pc)<<32|uint64(pos))
-	return false
+// Tick counts a step and reports whether the match ran out of them.
+func (m *M) Tick() bool {
+	m.steps++
+	return m.Spent()
 }
 
 // Push notes a way on to try if the current one fails.
 func (m *M) Push(pc, pos int) {
-	m.Stack = append(m.Stack, Branch{pc, pos, len(m.trail)})
+	m.Stack = append(m.Stack, Branch{pc, pos, len(m.trail), len(m.noted)})
 }
 
 // Pop takes the last way on and undoes what was set since it was noted.
@@ -153,6 +141,7 @@ func (m *M) Pop() Branch {
 	b := m.Stack[len(m.Stack)-1]
 	m.Stack = m.Stack[:len(m.Stack)-1]
 	m.Undo(b.Trail)
+	m.Keep(b.noted)
 	return b
 }
 

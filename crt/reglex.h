@@ -12,8 +12,13 @@
    to reach its end. */
 #define RX_MAX_STEPS 5000000
 #define RX_STEPS_PER_CHAR 64
-/* Steps a match takes before rx_seen keeps count. */
-#define RX_MEMO_AFTER 10000
+/* Steps a match takes before it notes the splits it comes to, unless a match
+   of its rule has failed after so many before. */
+#define RX_MEMO_AFTER 1000
+
+/* How far past the end of a match an automaton reads before the loop takes
+   note, and how much a loop of a matcher takes. */
+#define RX_FAR_AHEAD 1024
 /* Calls to a lexer inside each other by default, each up to some 700
    bytes of the C stack with -O2, so that all fit in 1 MiB. */
 #define RX_MAX_DEPTH 1024
@@ -59,7 +64,7 @@ static inline int64_t rx_span_end(const rx_span *s, const int32_t *t, int64_t po
 }
 
 typedef struct rx_branch {
-	int32_t pc, pos, trail;
+	int32_t pc, pos, trail, noted; /* noted: how many splits were noted then */
 } rx_branch;
 
 typedef struct rx_change {
@@ -77,13 +82,12 @@ typedef struct rx_m {
 	int32_t nstack, capstack;
 	rx_change *trail;
 	int32_t ntrail, captrail;
-	int64_t steps, limit;
-	int slow;
-	uint64_t **seen; /* a bitmap of positions for each split rx_seen noted */
-	int32_t *seenwords;
-	int32_t nseen;
+	int64_t steps, limit, after; /* after so many steps splits are noted */
+	int slow, took; /* took: rx_take has noted a loop */
+	const struct rx_rule *rule; /* the one that runs */
 	uint64_t *noted;
 	int32_t nnoted, capnoted;
+	struct rx_memory *memory; /* what the matches of this text noted, or NULL */
 	int32_t *wfound, *wwalk, *ends; /* rx_words_ends' pairs, stack and ends */
 	int32_t capwfound, capwwalk, capends;
 } rx_m;
@@ -95,13 +99,38 @@ typedef int (*rx_matchfn)(rx_m *m, int32_t pos);
 /* The instructions, for a rule too large to write as code. */
 enum { RX_CHAR, RX_SPLIT, RX_JMP, RX_MATCH, RX_SAVE, RX_CAP, RX_MOVED, RX_LOOK, RX_CUT, RX_SAME, RX_AT };
 
+/* A text that a match has to come to: that of a group with pre before it and
+   post after it. from, where it is not 0, is the register with the start of
+   the group, which has not ended yet: then the text is what it has taken so
+   far. */
+typedef struct rx_need {
+	int32_t group;
+	const int32_t *pre;
+	int32_t npre;
+	const int32_t *post;
+	int32_t npost;
+	int32_t from;
+} rx_need;
+
+/* What the outcome of a split depends on but its position: the text of the
+   groups of, and that need still comes, where that is not NULL. */
+typedef struct rx_dep {
+	const int32_t *of;
+	int32_t nof;
+	const rx_need *need;
+} rx_dep;
+
+/* memo: the split may be noted; all: it takes all that its loop takes; yes: a
+   split or a match in the body of a look of which only counts whether it
+   matches. */
 typedef struct rx_inst {
-	uint8_t op, back, not_, fold, memo;
+	uint8_t op, back, not_, fold, memo, all, yes;
 	int32_t x, y;
 	const rx_set *set;
+	const rx_dep *dep;
 } rx_inst;
 
-int rx_prog_match(const rx_inst *code, rx_m *m, int32_t pos);
+int rx_prog_match(const rx_inst *code, int32_t n, rx_m *m, int32_t pos);
 
 /* A list of words, each a sequence of sets of characters, as a trie: node
    n's edges are eset[off[n]..off[n+1]), indexes into sets, with the nodes
@@ -226,14 +255,28 @@ static inline rx_hit rx_hit_of(int32_t rule, int64_t end, int64_t pos) {
 }
 
 /* Where an automaton written as code puts the tokens it can give itself:
-   the list, the buffer t lies in at base, and the position to stop at. r
-   and l are what the state's rules call other lexers with. */
+   the list, the buffer t lies in at base, the position a run of matches ends
+   at, and the one it takes no more matches from. r and l are what the state's
+   rules call other lexers with. m counts what the automaton of the state,
+   of nstates, reads in vain. */
 typedef struct rx_sink {
 	struct rx_toks *out;
-	int32_t buf, base, end;
+	int32_t buf, base, end, more;
 	struct rx_run *r;
 	const struct rx_lexer *l;
+	rx_m *m;
+	int32_t state;
 } rx_sink;
+
+/* rx_waste notes that an automaton read n characters past what it matched.
+   When its state is to go without it for that, g takes no more matches. */
+void rx_waste(const rx_sink *g, int64_t n);
+
+static inline void rx_far(const rx_sink *g, int64_t at, int64_t end, int64_t pos) {
+	int64_t n = pos - (end > at ? end : at);
+	if (n > RX_FAR_AHEAD)
+		rx_waste(g, n);
+}
 
 /* An automaton written as code: it gives what rx_dfa_run_end gives, and
    what rx_dfa_run gives when named is NULL. Its positions have 64 bits, so
@@ -500,8 +543,24 @@ extern const int32_t rx_nfolds;
 
 void rx_grow_stack(rx_m *m);
 void rx_grow_trail(rx_m *m);
-int rx_seen_slow(rx_m *m, int32_t pc, int32_t pos);
-void rx_leave(rx_m *m, int32_t mark);
+
+/* rx_been tells what came of it when the rule was at the split at pc at pos
+   before with the same dep, and notes it: 0 where that is not known, RX_FAILS
+   where no way on leads to a match, and RX_HOLDS where one does, for a split
+   of the body of a look. n is the number of the rule's instructions. */
+enum { RX_FAILS = 1, RX_HOLDS };
+int rx_been(rx_m *m, int32_t pc, int32_t pos, int32_t n, const rx_dep *dep);
+void rx_forget(rx_m *m, int32_t mark);
+void rx_keep_slow(rx_m *m, int32_t mark);
+void rx_hold_slow(rx_m *m, int32_t mark);
+
+/* rx_taken gives where the loop at pc has to go on from pos, and sets stop to
+   where it may stop: at the end of a run that rx_take has noted where pos is
+   in it, and else at its start, or where the text ends. rx_take gives where
+   the loop ends that took all between from and to, which is the end of the
+   noted run where it stopped at one, and notes a long run. */
+int32_t rx_take(rx_m *m, int32_t pc, int32_t from, int32_t to);
+int32_t rx_taken(rx_m *m, int32_t pc, int32_t pos, int32_t *stop);
 int32_t rx_same(rx_m *m, int32_t n, int back, int fold, int32_t pos);
 int rx_in_ranges(int32_t r, const int32_t *ranges, int32_t n);
 int rx_is_word_wide(int32_t r);
@@ -526,13 +585,23 @@ static inline int rx_tick(rx_m *m) {
 	return m->slow;
 }
 
+/* rx_late counts a step and reports whether the match has taken so many that
+   it notes its splits or runs out, which rx_spent then tells. */
+static inline int rx_late(rx_m *m) { return ++m->steps > m->after; }
+
+static inline int rx_spent(rx_m *m) {
+	if (m->steps > m->limit)
+		m->slow = 1;
+	return m->slow;
+}
+
 static inline int32_t rx_next(rx_m *m, int32_t pos) { return pos < m->n ? m->text[pos] : -1; }
 
 static inline void rx_push(rx_m *m, int32_t pc, int32_t pos) {
 	if (m->nstack == m->capstack)
 		rx_grow_stack(m);
 	rx_branch *b = &m->stack[m->nstack++];
-	b->pc = pc, b->pos = pos, b->trail = m->ntrail;
+	b->pc = pc, b->pos = pos, b->trail = m->ntrail, b->noted = m->nnoted;
 }
 
 static inline int32_t rx_mark(rx_m *m) { return m->ntrail; }
@@ -543,9 +612,29 @@ static inline void rx_undo(rx_m *m, int32_t to) {
 	m->ntrail = to;
 }
 
+/* Each of these takes the splits noted since mark out of the list. rx_keep
+   says that no way on from them leads to a match, which holds for the rest of
+   the text, rx_hold that each led the body of a look to one, and rx_leave
+   forgets that the rule was there. */
+static inline void rx_keep(rx_m *m, int32_t mark) {
+	if (m->nnoted != mark)
+		rx_keep_slow(m, mark);
+}
+
+static inline void rx_hold(rx_m *m, int32_t mark) {
+	if (m->nnoted != mark)
+		rx_hold_slow(m, mark);
+}
+
+static inline void rx_leave(rx_m *m, int32_t mark) {
+	if (m->nnoted != mark)
+		rx_forget(m, mark);
+}
+
 static inline rx_branch rx_pop(rx_m *m) {
 	rx_branch b = m->stack[--m->nstack];
 	rx_undo(m, b.trail);
+	rx_keep(m, b.noted);
 	return b;
 }
 
@@ -564,12 +653,6 @@ static inline void rx_group(rx_m *m, int32_t n, int32_t from, int32_t pos) {
 }
 
 static inline int32_t rx_enter(rx_m *m) { return m->nnoted; }
-
-static inline int rx_seen(rx_m *m, int32_t pc, int32_t pos) {
-	if (m->steps < RX_MEMO_AFTER)
-		return 0;
-	return rx_seen_slow(m, pc, pos);
-}
 
 static inline int rx_at(rx_m *m, int where, int32_t pos) {
 	const int32_t *t = m->text;

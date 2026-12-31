@@ -114,6 +114,7 @@ type generator struct {
 	sets   map[string]string
 	spans  [][2]uint64 // the sets of ASCII bytes that scans take, eight to a table
 	pairs  []*pairs    // the pairs of bytes that runs go on over
+	needs  map[rt.Need]string
 	defs   bytes.Buffer
 	funcs  bytes.Buffer
 }
@@ -433,6 +434,24 @@ func (g *generator) set(s *runeSet) string {
 	return name
 }
 
+// need gives the name of the variable that holds n.
+func (g *generator) need(n *rt.Need) string {
+	name, ok := g.needs[*n]
+	if !ok {
+		name = fmt.Sprintf("%s_need%d", g.prefix, len(g.needs))
+		if g.needs == nil {
+			g.needs = map[rt.Need]string{}
+		}
+		g.needs[*n] = name
+		from := ""
+		if n.From > 0 {
+			from = fmt.Sprintf(", From: %d", n.From)
+		}
+		fmt.Fprintf(&g.defs, "var %s = &rt.Need{Group: %d, Pre: %q, Post: %q%s}\n", name, n.Group, n.Pre, n.Post, from)
+	}
+	return name
+}
+
 // span gives the test that byte b is one of the ASCII characters of bitmap
 // a: a bit in one of the file's tables.
 func (g *generator) span(a [2]uint64, b string) string {
@@ -598,6 +617,18 @@ func (g *generator) table(name string, p *prog) {
 		if in.memo {
 			w.WriteString(", Memo: true")
 		}
+		if in.yes {
+			w.WriteString(", Yes: true")
+		}
+		if in.all {
+			w.WriteString(", All: true")
+		}
+		if len(in.of) > 0 {
+			fmt.Fprintf(w, ", Of: %#v", in.of)
+		}
+		if in.need != nil {
+			fmt.Fprintf(w, ", Need: %s", g.need(in.need))
+		}
 		if in.op == opChar {
 			set := g.set(in.class.runes())
 			fmt.Fprintf(w, ", Set: %s", set)
@@ -708,7 +739,14 @@ func (g *generator) entry(name string, p *prog, e int) {
 	free := freeStart(p)
 	labels := map[int]bool{}
 	pushed := []int{}
-	usesC, usesTo, usesFound, usesScope, usesEnds := false, false, false, false, false
+	// A run whose splits take note says when it ends.
+	leave, keep := "", ""
+	for _, pc := range pcs {
+		if in := &p.code[pc]; in.op == opSplit && in.memo {
+			leave, keep = "m.Leave(noted)\n", "m.Keep(noted)\n"
+		}
+	}
+	usesC, usesTo, usesFound, usesEnds, usesHolds := false, false, false, false, false
 	jump := func(from, to int) {
 		if next[from] != to {
 			labels[to] = true
@@ -829,12 +867,30 @@ func (g *generator) entry(name string, p *prog, e int) {
 			jump(pc, pc+1)
 		case opSplit:
 			if b, ok := loopStop(p, pc); ok {
-				fmt.Fprintf(&body, "pos = m.Skip(pos, %q)\n", b)
+				if in.memo {
+					fmt.Fprintf(&body, "pos = m.SkipLoop(%d, pos, %q)\n", pc, b)
+				} else {
+					fmt.Fprintf(&body, "pos = m.Skip(pos, %q)\n", b)
+				}
 			}
-			body.WriteString("if m.Tick() {\nreturn 0, false\n}\n")
 			if in.memo {
-				usesScope = true
-				fmt.Fprintf(&body, "if m.Seen(%d, pos) {\ngoto fail\n}\n", pc)
+				need, of := "nil", ""
+				if in.need != nil {
+					need = g.need(in.need)
+				}
+				for _, g := range in.of {
+					of += fmt.Sprintf(", %d", g)
+				}
+				been := fmt.Sprintf("m.Been(%d, pos, %d, %s%s)", pc, len(p.code), need, of)
+				if in.yes {
+					usesHolds = true
+					been = fmt.Sprintf("switch %s {\ncase rt.Fails:\ngoto fail\ncase rt.Holds:\ngoto holds\n}\n", been)
+				} else {
+					been = fmt.Sprintf("if %s == rt.Fails {\ngoto fail\n}\n", been)
+				}
+				fmt.Fprintf(&body, "if m.Step() {\nif m.Spent() {\ngoto out\n}\n%s}\n", been)
+			} else {
+				body.WriteString("if m.Step() && m.Spent() {\ngoto out\n}\n")
 			}
 			fx, fy := first(p, in.x), first(p, in.y)
 			if fx != nil || fy != nil {
@@ -868,7 +924,12 @@ func (g *generator) entry(name string, p *prog, e int) {
 			labels[in.x] = true
 			fmt.Fprintf(&body, "goto L%d\n", in.x)
 		case opMatch:
-			body.WriteString("m.Stack = m.Stack[:base]\nreturn pos, true\n")
+			if in.yes && leave != "" {
+				body.WriteString("goto holds\n")
+				usesHolds = true
+				break
+			}
+			body.WriteString("m.Stack = m.Stack[:base]\n" + leave + "return pos, true\n")
 		case opSave:
 			fmt.Fprintf(&body, "m.Set(%d, pos)\n", in.x)
 			jump(pc, pc+1)
@@ -881,7 +942,7 @@ func (g *generator) entry(name string, p *prog, e int) {
 			jump(pc, pc+1)
 		case opLook:
 			usesFound = true
-			fmt.Fprintf(&body, "before = m.Mark()\n_, found = %s_%d(m, pos)\nif m.Slow() {\nreturn 0, false\n}\n", name, in.x)
+			fmt.Fprintf(&body, "before = m.Mark()\n_, found = %s_%d(m, pos)\nif m.Slow() {\ngoto out\n}\n", name, in.x)
 			if in.not {
 				body.WriteString("if found {\nm.Undo(before)\ngoto fail\n}\n")
 			} else {
@@ -896,7 +957,7 @@ func (g *generator) entry(name string, p *prog, e int) {
 				break
 			}
 			usesTo, usesFound = true, true
-			fmt.Fprintf(&body, "to, found = %s_%d(m, pos)\nif m.Slow() {\nreturn 0, false\n}\nif !found {\ngoto fail\n}\npos = to\n", name, in.x)
+			fmt.Fprintf(&body, "to, found = %s_%d(m, pos)\nif m.Slow() {\ngoto out\n}\nif !found {\ngoto fail\n}\npos = to\n", name, in.x)
 			jump(pc, in.y)
 		case opSame:
 			usesFound = true
@@ -915,11 +976,11 @@ func (g *generator) entry(name string, p *prog, e int) {
 	w := &g.funcs
 	fmt.Fprintf(w, "func %s_%d(m *rt.M, pos int) (int, bool) {\n", name, e)
 	w.WriteString("t := m.Text\nbase, mark := len(m.Stack), m.Mark()\n_, _, _ = t, base, mark\n")
-	if usesScope {
-		w.WriteString("defer m.Leave(m.Enter())\n")
+	if leave != "" {
+		w.WriteString("noted := m.Enter()\n")
 	}
 	if usesC {
-		w.WriteString("var c rune\nvar n int\n_, _ = c, n\n")
+		w.WriteString("var c rune\nvar n, from, stop int\n_, _, _, _ = c, n, from, stop\n")
 	}
 	if usesTo {
 		w.WriteString("var to int\n")
@@ -939,19 +1000,27 @@ func (g *generator) entry(name string, p *prog, e int) {
 		}
 		w.WriteString(line)
 	}
+	if usesHolds {
+		w.WriteString("holds:\nm.Stack = m.Stack[:base]\nm.Hold(noted)\nreturn pos, true\n")
+	}
 	if strings.Contains(body.String(), "goto fail") {
 		w.WriteString("fail:\n")
 	}
+	// A match that is out of steps ends at out.
+	out := ""
+	if len(pushed) > 0 || strings.Contains(body.String(), "goto out") {
+		out = "out:\nm.Stack = m.Stack[:base]\nm.Undo(mark)\n" + leave + "return 0, false\n"
+	}
 	if len(pushed) == 0 {
-		w.WriteString("m.Undo(mark)\nreturn 0, false\n}\n\n")
+		w.WriteString("m.Undo(mark)\n" + keep + "return 0, false\n" + out + "}\n\n")
 		return
 	}
-	w.WriteString("if len(m.Stack) == base || m.Tick() {\nm.Stack = m.Stack[:base]\nm.Undo(mark)\nreturn 0, false\n}\nb := m.Pop()\npos = b.Pos\nswitch b.PC {\n")
+	w.WriteString("if len(m.Stack) == base {\nm.Undo(mark)\n" + keep + "return 0, false\n}\nif m.Step() && m.Spent() {\ngoto out\n}\n{\nb := m.Pop()\npos = b.Pos\nswitch b.PC {\n")
 	slices.Sort(pushed)
 	for _, pc := range pushed {
 		fmt.Fprintf(w, "case %d:\ngoto L%d\n", pc, pc)
 	}
-	w.WriteString("}\npanic(\"reglex: no such branch\")\n}\n\n")
+	w.WriteString("}\npanic(\"reglex: no such branch\")\n}\n" + out + "}\n\n")
 }
 
 // writeDFA writes d as the variable name.
@@ -1150,6 +1219,17 @@ func (g *generator) writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays 
 		}
 		return ""
 	}
+	// Where a match may end long before the character read last, or none is
+	// known to end, the code goes to one of ends, which has the sink note what
+	// was read far ahead.
+	ends, endNames := map[string]string{}, []string{}
+	far := func(label, code string) string {
+		if _, ok := ends[label]; !ok {
+			ends[label] = code
+			endNames = append(endNames, label)
+		}
+		return "goto " + label + "\n"
+	}
 	// settle writes what the settled state s, come to from state from, or
 	// from no state at -1, gives.
 	settle := func(from, s int) string {
@@ -1161,7 +1241,7 @@ func (g *generator) writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays 
 					late += fmt.Sprintf("e%d = pos + n\n", k)
 				}
 			}
-			return late + fmt.Sprintf("end = %s\nif end > at {\ngoto %s\n}\nreturn %d, end, at\n", own, take(s, false), win)
+			return late + fmt.Sprintf("end = %s\n", own) + far(fmt.Sprintf("x%d", win), fmt.Sprintf("if end > at {\ngoto %s\n}\nreturn %d, end, at\n", take(s, false), win))
 		}
 		switch {
 		case flag(s, rt.Past):
@@ -1185,11 +1265,14 @@ func (g *generator) writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays 
 			return fmt.Sprintf("end = pos\nif end > at {\ngoto %s\n}\nreturn %d, end, at\n", take(s, true), win)
 		case flag(s, rt.Exact):
 			if stay(s) {
-				return fmt.Sprintf("if end > at {\ngoto %s\n}\nreturn %d, end, at\n", take(s, false), win)
+				return far(fmt.Sprintf("x%d", win), fmt.Sprintf("if end > at {\ngoto %s\n}\nreturn %d, end, at\n", take(s, false), win))
 			}
-			return fmt.Sprintf("return %d, end, at\n", win)
+			return far(fmt.Sprintf("x%d", win), fmt.Sprintf("return %d, end, at\n", win))
 		}
-		return fmt.Sprintf("return %d, -1, at\n", win)
+		if from < 0 {
+			return fmt.Sprintf("return %d, -1, at\n", win)
+		}
+		return "end = -1\n" + far(strings.Replace(fmt.Sprintf("n%d", win), "-", "_", 1), fmt.Sprintf("return %d, -1, at\n", win))
 	}
 	// to writes the move from state from to state s, past a character of
 	// length n at pos.
@@ -1305,6 +1388,9 @@ func (g *generator) writeDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays 
 		}
 		b.WriteString("}\n")
 		b.WriteString(to(s, def))
+	}
+	for _, l := range endNames {
+		fmt.Fprintf(b, "%s:\nif pos-max(end, at) > rt.FarAhead {\ng.Waste(pos - max(end, at))\n}\n%s", l, ends[l])
 	}
 	// A match of rule i whose step is only a token goes on here with the
 	// next one: wIc where c is the class of the character at end.

@@ -202,19 +202,19 @@ func (g *generation) wideClass(r rune) (uint16, bool) {
 	return c, true
 }
 
-// runEnd is RunEnd of the DFA.
-func (l *lazyDFA) runEnd(t string, pos int) (w, end int) {
+// runEnd is runFar of the DFA.
+func (l *lazyDFA) runEnd(t string, pos int) (w, end, far int) {
 	g := l.current()
 	for tries := 0; ; tries++ {
-		if w, end, ok := g.run(t, pos); ok {
-			return w, end
+		if w, end, far, ok := g.run(t, pos); ok {
+			return w, end, far
 		}
 		g = l.renew(g, tries > 2)
 	}
 }
 
 // run is runEnd within one generation, or gives false when that has to end.
-func (g *generation) run(t string, pos int) (w, end int, ok bool) {
+func (g *generation) run(t string, pos int) (w, end, far int, ok bool) {
 	c := g.end
 	if pos > 0 {
 		if b := t[pos-1]; b < utf8.RuneSelf {
@@ -222,7 +222,7 @@ func (g *generation) run(t string, pos int) (w, end int, ok bool) {
 		} else {
 			r, _ := utf8.DecodeLastRuneInString(t[:pos])
 			if c, ok = g.wideClass(r); !ok {
-				return 0, 0, false
+				return 0, 0, 0, false
 			}
 		}
 	}
@@ -241,13 +241,13 @@ func (g *generation) run(t string, pos int) (w, end int, ok bool) {
 			var r rune
 			r, n = utf8.DecodeRuneInString(t[pos:])
 			if c, ok = g.wideClass(r); !ok {
-				return 0, 0, false
+				return 0, 0, 0, false
 			}
 		}
 		next := s.next[c].Load()
 		if next == nil {
 			if next = g.step(s, c); next == nil {
-				return 0, 0, false
+				return 0, 0, 0, false
 			}
 		}
 		if next.flags&Accept != 0 {
@@ -259,5 +259,5 @@ func (g *generation) run(t string, pos int) (w, end int, ok bool) {
 	if s.flags&Exact == 0 {
 		end = -1
 	}
-	return int(s.win), end, true
+	return int(s.win), end, pos, true
 }

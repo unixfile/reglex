@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Past RX_MEMO_AFTER, so that rx_seen runs, and low enough for speed. */
+/* Past RX_MEMO_AFTER, so that rx_been runs, and low enough for speed. */
 #define STEPS 40000
 
 /* decode turns UTF-8 into code points and gives their number. The bytes

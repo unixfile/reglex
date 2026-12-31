@@ -36,10 +36,14 @@ const (
 type inst struct {
 	op   op
 	x, y int
-	back bool // char and same: move left
-	not  bool // look: the body must fail
-	memo bool // split: fail where the run has been before, see markMemo
-	fold bool // same: ignore case
+	back bool     // char and same: move left
+	not  bool     // look: the body must fail
+	memo bool     // split: fail where the run has been before, see markMemo
+	of   []int    // split with memo: and where these groups had the same text
+	need *rt.Need // split with memo: what every way on has to match, or nil
+	yes  bool     // split with memo and match: in the body of a look, see markYes
+	all  bool     // split: take all that the loop takes and go on at y, see markAll
+	fold bool     // same: ignore case
 	class
 }
 
@@ -125,8 +129,30 @@ func (p *prog) run(m *rt.M, pc, pos int) (int, bool) {
 			}
 			pc++
 		case opSplit:
-			if in.memo && m.Seen(pc, pos) {
+			if in.all {
+				from, stop := pos, 0
+				pos, stop = m.Taken(pc, pos)
+				for c, n := m.Char(pos); pos < stop && p.code[in.x].has(c); c, n = m.Char(pos) {
+					pos += n
+				}
+				pos = m.Take(pc, from, pos)
+				if p.ways != nil {
+					p.way(in.x, false)
+					if pos > from {
+						p.way(in.x, true)
+					}
+				}
+				pc, ok = in.y, true
 				break
+			}
+			if in.memo {
+				if was := m.Been(pc, pos, len(p.code), in.need, in.of...); was == rt.Fails {
+					break
+				} else if was == rt.Holds && in.yes {
+					m.Stack = m.Stack[:base]
+					m.Hold(noted)
+					return pos, true
+				}
 			}
 			m.Push(in.y, pos)
 			pc, ok = in.x, true
@@ -134,6 +160,9 @@ func (p *prog) run(m *rt.M, pc, pos int) (int, bool) {
 			pc, ok = in.x, true
 		case opMatch:
 			m.Stack = m.Stack[:base]
+			if in.yes {
+				m.Hold(noted)
+			}
 			m.Leave(noted)
 			return pos, true
 		case opSave:
@@ -176,7 +205,7 @@ func (p *prog) run(m *rt.M, pc, pos int) (int, bool) {
 		if len(m.Stack) == base || m.Slow() {
 			m.Stack = m.Stack[:base]
 			m.Undo(mark)
-			m.Leave(noted)
+			m.Keep(noted)
 			return 0, false
 		}
 		b := m.Pop()

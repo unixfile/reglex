@@ -253,8 +253,9 @@ func (s *cstate) makeRuns() {
 
 // run gives where the run of rule i that starts at pos ends, before end:
 // past each next character of its One where no earlier rule may match,
-// by the lists of first characters or else by the automaton.
-func (s *cstate) run(i int, t string, pos, end int) int {
+// by the lists of first characters or else by the automaton, whose reading in
+// vain g notes.
+func (s *cstate) run(i int, t string, pos, end int, g *Sink) int {
 	ru := s.runs[i]
 	for pos < end {
 		c, n := rune(t[pos]), 1
@@ -273,10 +274,13 @@ func (s *cstate) run(i int, t string, pos, end int) int {
 		// Where the automaton follows matches, it tells more surely that
 		// no earlier rule matches, and as code it asks itself.
 		w := -1
+		if g.m.left(g.at) {
+			break
+		}
 		if s.dfa.Named != nil {
-			w, _ = s.dfa.RunEnd(t, pos)
+			w, _, _ = s.dfa.runEnd(t, pos, g)
 		} else {
-			w = s.dfa.Run(t, pos)
+			w = s.dfa.run(t, pos, g)
 		}
 		if w != i {
 			break

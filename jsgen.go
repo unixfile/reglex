@@ -167,7 +167,9 @@ func (g *jsgen) rule(ru *rule) {
 	for i := range p.code {
 		in := &p.code[i]
 		stop, skip := loopStop(p, i)
-		g.n(int(in.op) | b2i(in.back)<<4 | b2i(in.not)<<5 | b2i(in.fold)<<6 | b2i(in.memo)<<7 | b2i(skip)<<8)
+		skip = skip && !in.all
+		// A split uses the first three flags for all, of and yes.
+		g.n(int(in.op) | b2i(in.back || in.all)<<4 | b2i(in.not || len(in.of) > 0)<<5 | b2i(in.fold || in.yes)<<6 | b2i(in.memo)<<7 | b2i(skip)<<8)
 		switch in.op {
 		case opChar:
 			g.n(g.set(in.class.runes()))
@@ -178,6 +180,15 @@ func (g *jsgen) rule(ru *rule) {
 		}
 		if skip {
 			g.n(int(stop))
+		}
+		if len(in.of) > 0 {
+			g.n(len(in.of))
+			g.n(in.of...)
+			if in.need == nil {
+				g.n(0)
+			} else {
+				g.n(in.need.Group+1, g.str(in.need.Pre), g.str(in.need.Post), in.need.From)
+			}
 		}
 	}
 	g.n(len(ru.moves))

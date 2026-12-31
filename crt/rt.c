@@ -23,18 +23,521 @@ void rx_grow_stack(rx_m *m) { m->stack = grow(m->stack, &m->capstack, sizeof *m-
 
 void rx_grow_trail(rx_m *m) { m->trail = grow(m->trail, &m->captrail, sizeof *m->trail); }
 
-/* m_init readies m for another text. m is all zero or was used before; its
-   bitmaps are clear, as each match leaves them. A limit of 0 is the default
-   bound on steps. */
+/* What the matches of one text note, as memory.go of package rt describes
+   it. */
+
+typedef struct part {
+	int32_t from, to;
+} part;
+
+/* Bitmaps of positions, one for each split and each text of the groups it
+   depends on. */
+typedef struct bitmaps {
+	uint64_t **at;
+	int32_t n, cap;
+} bitmaps;
+
+/* What a rule keeps: where its splits were come to, and where they led to a
+   match. */
+typedef struct known {
+	const rx_rule *rule;
+	bitmaps seen, good;
+} known;
+
+/* A text of a group that a split depends on, by its number: the part of the
+   text it stands in first, and where it comes last, or -1 where that is not
+   known yet. */
+typedef struct word {
+	part at;
+	uint64_t hash;
+	int32_t last;
+} word;
+
+/* The places of the pre of a need. at[k] is the last one that the first len
+   characters of the text from from on follow, or k is -1. */
+typedef struct pres {
+	const rx_need *need;
+	int32_t *at;
+	int32_t n, cap;
+	int32_t from, len, k;
+} pres;
+
+/* The last long run of a loop. */
+typedef struct taken {
+	const rx_rule *rule;
+	int32_t pc;
+	part run;
+} taken;
+
+typedef struct rx_memory {
+	/* Tables by hash, whose sizes are powers of two: the rules, the numbers
+	   of the words plus one, and the loops. */
+	known *known;
+	int32_t nknown, capknown;
+	int32_t *slots;
+	int32_t capslots;
+	taken *taken;
+	int32_t ntaken, captaken;
+	word *words;
+	int32_t nwords, capwords;
+	/* sums[i] is a sum of the first i characters of the text, from which that
+	   of any part follows, and powers[i] what takes a sum i further. */
+	uint64_t *sums, *powers;
+	/* The group asked for last, and the number of its word. */
+	part one;
+	int32_t entry;
+	/* ahead holds, for each part past aheadat, how much of what starts there
+	   also comes from there on or later. */
+	int32_t *ahead;
+	int32_t nahead, aheadat;
+	/* The need asked for last, for the group at of, and where it comes last. */
+	const rx_need *need;
+	part of;
+	int32_t last;
+	pres *pres;
+	int32_t npres, cappres;
+	int64_t *wasted; /* by state */
+	int64_t size; /* words of all bitmaps */
+	/* The bitmaps in use, of rule: its own, or those that serve each rule
+	   that has none. */
+	const rx_rule *rule;
+	int kept; /* whether that rule keeps them */
+	known cur, spare;
+} rx_memory;
+
+/* The most bitmaps of a rule. */
+#define MAX_TABLES (1 << 20)
+
+static void *zeroed(size_t n, size_t size) {
+	void *p = calloc(n, size);
+	if (!p)
+		abort();
+	return p;
+}
+
+static void free_seen(known *k) {
+	for (int32_t i = 0; i < k->seen.n; i++)
+		free(k->seen.at[i]);
+	for (int32_t i = 0; i < k->good.n; i++)
+		free(k->good.at[i]);
+	free(k->seen.at), free(k->good.at);
+}
+
+/* forget drops what the matches of the last text noted. */
+static void forget(rx_m *m) {
+	rx_memory *y = m->memory;
+	if (!y)
+		return;
+	int current = 0;
+	for (int32_t i = 0; i < y->capknown; i++)
+		if (y->known[i].rule) {
+			/* The one in use may have grown. */
+			if (y->known[i].rule == y->rule)
+				free_seen(&y->cur), current = 1;
+			else
+				free_seen(&y->known[i]);
+		}
+	if (!current)
+		free_seen(&y->cur);
+	free_seen(&y->spare);
+	for (int32_t i = 0; i < y->npres; i++)
+		free(y->pres[i].at);
+	free(y->known), free(y->slots), free(y->taken), free(y->words), free(y->sums), free(y->powers), free(y->ahead), free(y->pres), free(y->wasted);
+	free(y);
+	m->memory = NULL, m->took = 0, m->nnoted = 0;
+}
+
+static rx_memory *memory_of(rx_m *m) {
+	if (!m->memory)
+		m->memory = zeroed(1, sizeof *m->memory);
+	return m->memory;
+}
+
+static uint32_t hash_ptr(const void *p, int32_t k) {
+	uint64_t h = ((uint64_t)(uintptr_t)p >> 3 ^ (uint64_t)(uint32_t)k << 40) * 0x9E3779B97F4A7C15u;
+	return (uint32_t)(h >> 32);
+}
+
+/* known_at gives the part of ru in the table of rules, which has one free. */
+static known *known_at(rx_memory *y, const rx_rule *ru) {
+	uint32_t mask = (uint32_t)y->capknown - 1, i = hash_ptr(ru, 0) & mask;
+	while (y->known[i].rule && y->known[i].rule != ru)
+		i = (i + 1) & mask;
+	return &y->known[i];
+}
+
+static int is_known(rx_memory *y, const rx_rule *ru) { return y && y->nknown > 0 && known_at(y, ru)->rule == ru; }
+
+/* m_begin readies m for a match of ru at pos. */
+static void m_reset(rx_m *m, int32_t n, int32_t pos);
+static void m_begin(rx_m *m, const rx_rule *ru, int32_t pos) {
+	m_reset(m, ru->regs, pos);
+	m->rule = ru;
+	m->after = m->limit < RX_MEMO_AFTER ? m->limit : RX_MEMO_AFTER;
+	if (m->memory && is_known(m->memory, ru))
+		m->after = 0;
+}
+
+void rx_forget(rx_m *m, int32_t mark) {
+	for (int32_t i = mark; i < m->nnoted; i++) {
+		uint64_t k = m->noted[i];
+		uint32_t at = (uint32_t)(k >> 32), pos = (uint32_t)k;
+		m->memory->cur.seen.at[at][pos >> 6] &= ~((uint64_t)1 << (pos & 63));
+	}
+	m->nnoted = mark;
+}
+
+void rx_keep_slow(rx_m *m, int32_t mark) {
+	rx_memory *y = m->memory;
+	if (m->slow) {
+		rx_forget(m, mark);
+		return;
+	}
+	m->nnoted = mark;
+	if (y->kept)
+		return;
+	if (2 * (y->nknown + 1) > y->capknown) {
+		known *old = y->known;
+		int32_t n = y->capknown;
+		y->capknown = n ? 2 * n : 16;
+		y->known = zeroed((size_t)y->capknown, sizeof *y->known);
+		for (int32_t i = 0; i < n; i++)
+			if (old[i].rule)
+				*known_at(y, old[i].rule) = old[i];
+		free(old);
+	}
+	/* The bitmaps stay in cur until another rule takes note. */
+	known_at(y, m->rule)->rule = m->rule;
+	y->nknown++, y->kept = 1;
+}
+
+/* bitmap makes bitmap at of b, and reports whether there is one. Past a size,
+   matches note nothing new. */
+static int bitmap(const rx_m *m, bitmaps *b, int64_t at) {
+	if (at < b->n && b->at[at])
+		return 1;
+	int32_t words = m->n / 64 + 1;
+	if (m->memory->size + words > ((int64_t)1 << 23) + 2 * (int64_t)m->n || at >= MAX_TABLES)
+		return 0;
+	while (at >= b->cap)
+		b->at = grow(b->at, &b->cap, sizeof *b->at);
+	while (b->n <= at)
+		b->at[b->n++] = NULL;
+	b->at[at] = zeroed((size_t)words, sizeof **b->at);
+	m->memory->size += words;
+	return 1;
+}
+
+void rx_hold_slow(rx_m *m, int32_t mark) {
+	known *k = &m->memory->cur;
+	for (int32_t i = mark; i < m->nnoted; i++) {
+		uint32_t at = (uint32_t)(m->noted[i] >> 32), pos = (uint32_t)m->noted[i];
+		uint64_t bit = (uint64_t)1 << (pos & 63);
+		if (m->slow || !bitmap(m, &k->good, at))
+			k->seen.at[at][pos >> 6] &= ~bit;
+		else
+			k->good.at[at][pos >> 6] |= bit;
+	}
+	rx_keep_slow(m, mark);
+}
+
+/* turn brings the bitmaps of the rule that runs. Those of a rule that
+   keeps none are clear, since each of its runs has cleared them, and serve the
+   next rule. */
+static void turn(rx_m *m, rx_memory *y) {
+	static const known none = {NULL, {NULL, 0, 0}, {NULL, 0, 0}};
+	if (y->kept) {
+		known *k = known_at(y, y->rule);
+		*k = y->cur, k->rule = y->rule;
+	} else if (y->rule)
+		y->spare = y->cur;
+	y->kept = is_known(y, m->rule);
+	if (y->kept)
+		y->cur = *known_at(y, m->rule);
+	else
+		y->cur = y->spare, y->spare = none;
+	y->rule = m->rule;
+}
+
+/* word_of gives the number of the word of the group at of. */
+static int32_t word_of(rx_m *m, rx_memory *y, part of) {
+	const uint64_t mul = 0x9E3779B97F4A7C15u;
+	const int32_t *t = m->text;
+	if (y->nwords > 0 && y->one.from == of.from && y->one.to == of.to)
+		return y->entry;
+	if (!y->sums) {
+		y->sums = zeroed((size_t)m->n + 1, sizeof *y->sums);
+		y->powers = zeroed((size_t)m->n + 1, sizeof *y->powers);
+		y->powers[0] = 1;
+		for (int32_t i = 0; i < m->n; i++) {
+			y->sums[i + 1] = y->sums[i] * mul + (uint32_t)t[i] + 1;
+			y->powers[i + 1] = y->powers[i] * mul;
+		}
+	}
+	int32_t n = of.to - of.from;
+	uint64_t h = y->sums[of.to] - y->sums[of.from] * y->powers[n];
+	h ^= h >> 32;
+	if (2 * (y->nwords + 1) > y->capslots) {
+		free(y->slots);
+		y->capslots = y->capslots ? 2 * y->capslots : 64;
+		y->slots = zeroed((size_t)y->capslots, sizeof *y->slots);
+		for (int32_t k = 0; k < y->nwords; k++) {
+			uint32_t i = (uint32_t)y->words[k].hash & ((uint32_t)y->capslots - 1);
+			while (y->slots[i])
+				i = (i + 1) & ((uint32_t)y->capslots - 1);
+			y->slots[i] = k + 1;
+		}
+	}
+	y->one = of;
+	uint32_t i = (uint32_t)h & ((uint32_t)y->capslots - 1);
+	for (; y->slots[i]; i = (i + 1) & ((uint32_t)y->capslots - 1)) {
+		const word *w = &y->words[y->slots[i] - 1];
+		if (w->hash == h && w->at.to - w->at.from == n && (w->at.from == of.from || n == 0 || memcmp(t + w->at.from, t + of.from, (size_t)n * sizeof *t) == 0))
+			return y->entry = y->slots[i] - 1;
+	}
+	if (y->nwords == y->capwords)
+		y->words = grow(y->words, &y->capwords, sizeof *y->words);
+	word *w = &y->words[y->nwords];
+	w->at = of, w->hash = h, w->last = -1;
+	y->slots[i] = ++y->nwords;
+	return y->entry = y->nwords - 1;
+}
+
+/* starts_with reports whether the k characters at s stand at pos. */
+static int starts_with(const rx_m *m, int64_t pos, const int32_t *s, int32_t k) {
+	return pos + k <= m->n && (k == 0 || memcmp(m->text + pos, s, (size_t)k * sizeof *s) == 0);
+}
+
+/* last_need gives where need with the text of its group, of, comes last, or
+   -1. */
+static int32_t last_need(rx_m *m, rx_memory *y, const rx_need *need, part of) {
+	/* A list of the places of pre spares a search for each text. */
+	pres *p = NULL;
+	for (int32_t i = 0; i < y->npres && !p; i++)
+		if (y->pres[i].need == need)
+			p = &y->pres[i];
+	if (!p) {
+		if (y->npres == y->cappres)
+			y->pres = grow(y->pres, &y->cappres, sizeof *y->pres);
+		p = &y->pres[y->npres++];
+		memset(p, 0, sizeof *p);
+		p->need = need, p->from = -1;
+		for (int32_t at = 0; at <= m->n - need->npre; at++)
+			if (starts_with(m, at, need->pre, need->npre)) {
+				if (p->n == p->cap)
+					p->at = grow(p->at, &p->cap, sizeof *p->at);
+				p->at[p->n++] = at;
+			}
+	}
+	int32_t n = of.to - of.from;
+	if (p->from != of.from || p->len > n)
+		p->from = of.from, p->len = 0, p->k = p->n - 1;
+	/* A longer text comes only where the shorter one did, so the search goes on
+	   from there, and what is known to match is not compared again. */
+	for (; p->k >= 0; p->k--) {
+		if (starts_with(m, (int64_t)p->at[p->k] + need->npre + p->len, m->text + of.from + p->len, n - p->len))
+			break;
+		p->len = 0;
+	}
+	p->len = n;
+	for (int32_t i = p->k; i >= 0; i--) {
+		int64_t at = (int64_t)p->at[i] + need->npre;
+		if ((i == p->k || starts_with(m, at, m->text + of.from, n)) && starts_with(m, at + n, need->post, need->npost))
+			return p->at[i];
+	}
+	return -1;
+}
+
+/* ahead_of sets ahead for the text from from on, t: ahead[i] is how many of
+   its first characters come again at i or later. */
+static void ahead_of(rx_m *m, rx_memory *y, int32_t from) {
+	const int32_t *t = m->text + from;
+	int32_t n = m->n - from;
+	if (!y->ahead)
+		y->ahead = zeroed((size_t)m->n + 1, sizeof *y->ahead);
+	int32_t *z = y->ahead;
+	z[0] = n;
+	/* lo and hi bound the part that is known to equal the start of t and that
+	   ends last. */
+	for (int32_t i = 1, lo = 0, hi = 0; i < n; i++) {
+		int32_t k = 0;
+		if (i < hi)
+			k = hi - i < z[i - lo] ? hi - i : z[i - lo];
+		while (i + k < n && t[k] == t[i + k])
+			k++;
+		if (i + k > hi)
+			lo = i, hi = i + k;
+		z[i] = k;
+	}
+	for (int32_t i = n - 2; i >= 0; i--)
+		if (z[i] < z[i + 1])
+			z[i] = z[i + 1];
+	y->nahead = n, y->aheadat = from;
+}
+
+/* last_of gives where the text at of comes last. */
+static int32_t last_of(rx_m *m, rx_memory *y, part of) {
+	int32_t n = of.to - of.from;
+	if (n <= 64) {
+		int32_t at = m->n - n;
+		while (at > of.from && !(m->text[at] == m->text[of.from] && starts_with(m, at, m->text + of.from, n)))
+			at--;
+		return at;
+	}
+	/* A match asks for a long group again and again, a character shorter each
+	   time. */
+	if (y->nahead == 0 || y->aheadat != of.from)
+		ahead_of(m, y, of.from);
+	int32_t lo = 0, hi = y->nahead;
+	while (lo < hi) {
+		int32_t mid = lo + (hi - lo) / 2;
+		if (y->ahead[mid] >= n)
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+	return of.from + lo - 1;
+}
+
+/* comes reports whether the text of need comes from pos on. */
+static int comes(rx_m *m, rx_memory *y, const rx_need *need, int32_t pos) {
+	part of = {m->regs[2 * need->group], m->regs[2 * need->group + 1]};
+	if (need->from > 0) {
+		of.from = m->regs[need->from], of.to = pos;
+		if (of.from < 0)
+			return 1;
+	}
+	if (of.from < 0)
+		return 0;
+	if (y->need != need || y->of.from != of.from || y->of.to != of.to) {
+		y->need = need, y->of = of;
+		if (need->npre > 0)
+			y->last = last_need(m, y, need, of);
+		else if (of.from == of.to)
+			y->last = m->n;
+		else {
+			int32_t w = word_of(m, y, of);
+			if (y->words[w].last < 0)
+				y->words[w].last = last_of(m, y, of);
+			y->last = y->words[w].last;
+		}
+	}
+	return y->last >= pos;
+}
+
+int rx_been(rx_m *m, int32_t pc, int32_t pos, int32_t n, const rx_dep *dep) {
+	rx_memory *y = memory_of(m);
+	if (dep && dep->need && !comes(m, y, dep->need, pos))
+		return RX_FAILS;
+	if (dep && dep->need && dep->need->from > 0)
+		return 0;
+	if (y->rule != m->rule)
+		turn(m, y);
+	int64_t at = pc;
+	if (dep) {
+		/* The numbers of several groups at once make one. 0 stands for a group
+		   that is not set. */
+		int64_t id = 0;
+		for (int32_t i = 0; i < dep->nof; i++) {
+			part of = {m->regs[2 * dep->of[i]], m->regs[2 * dep->of[i] + 1]};
+			int64_t a = id, b = of.from < 0 ? 0 : word_of(m, y, of) + 1;
+			/* A pair of numbers as one: no two pairs give the same. */
+			id = i == 0 ? b : (a + b) * (a + b + 1) / 2 + b;
+			if (id > MAX_TABLES)
+				return 0;
+		}
+		at += n * id;
+	}
+	known *k = &y->cur;
+	if (!bitmap(m, &k->seen, at))
+		return 0;
+	uint64_t *w = &k->seen.at[at][pos >> 6], bit = (uint64_t)1 << (pos & 63);
+	if (*w & bit)
+		return at < k->good.n && k->good.at[at] && k->good.at[at][pos >> 6] & bit ? RX_HOLDS : RX_FAILS;
+	*w |= bit;
+	if (m->nnoted == m->capnoted)
+		m->noted = grow(m->noted, &m->capnoted, sizeof *m->noted);
+	m->noted[m->nnoted++] = (uint64_t)at << 32 | (uint32_t)pos;
+	return 0;
+}
+
+/* taken_at gives the part of the loop at pc of ru, or a free one. */
+static taken *taken_at(rx_memory *y, const rx_rule *ru, int32_t pc) {
+	uint32_t mask = (uint32_t)y->captaken - 1, i = hash_ptr(ru, pc) & mask;
+	while (y->taken[i].rule && !(y->taken[i].rule == ru && y->taken[i].pc == pc))
+		i = (i + 1) & mask;
+	return &y->taken[i];
+}
+
+int32_t rx_take(rx_m *m, int32_t pc, int32_t from, int32_t to) {
+	rx_memory *y = memory_of(m);
+	if (m->took) {
+		const taken *k = taken_at(y, m->rule, pc);
+		if (k->rule && k->run.from <= to && to < k->run.to)
+			to = k->run.to;
+		if (k->rule && k->run.from <= from && to <= k->run.to)
+			return to;
+	}
+	if (to - from <= RX_FAR_AHEAD)
+		return to;
+	if (2 * (y->ntaken + 1) > y->captaken) {
+		taken *old = y->taken;
+		int32_t n = y->captaken;
+		y->captaken = n ? 2 * n : 16;
+		y->taken = zeroed((size_t)y->captaken, sizeof *y->taken);
+		for (int32_t i = 0; i < n; i++)
+			if (old[i].rule)
+				*taken_at(y, old[i].rule, old[i].pc) = old[i];
+		free(old);
+	}
+	taken *k = taken_at(y, m->rule, pc);
+	if (!k->rule)
+		y->ntaken++;
+	k->rule = m->rule, k->pc = pc, k->run.from = from, k->run.to = to;
+	m->took = 1;
+	return to;
+}
+
+int32_t rx_taken(rx_m *m, int32_t pc, int32_t pos, int32_t *stop) {
+	const taken *k = taken_at(m->memory, m->rule, pc);
+	*stop = m->n;
+	if (!k->rule || pos >= k->run.to)
+		return pos;
+	*stop = pos < k->run.from ? k->run.from : k->run.to;
+	return pos < k->run.from ? pos : k->run.to;
+}
+
+/* The most characters the automaton of a state may read in vain, beyond eight
+   for each character of the text, before the state goes without it: its rules
+   are then tried in order. */
+#define MAX_WASTE (1 << 20)
+
+/* left reports whether the automaton of a state is left for this text. */
+static int left(const rx_m *m, int32_t state) {
+	return m->memory && m->memory->wasted && m->memory->wasted[state] > MAX_WASTE + 8 * (int64_t)m->n;
+}
+
+void rx_waste(const rx_sink *g, int64_t n) {
+	rx_memory *y = memory_of(g->m);
+	if (!y->wasted)
+		y->wasted = zeroed((size_t)g->l->nstates, sizeof *y->wasted);
+	y->wasted[g->state] += n;
+	/* The loop's own sink is no constant. */
+	if (left(g->m, g->state))
+		((rx_sink *)g)->more = 0;
+}
+
+/* m_init readies m for another text. m is all zero or was used before. A limit
+   of 0 is the default bound on steps. */
 static void m_init(rx_m *m, const int32_t *text, int32_t n, int64_t limit) {
+	forget(m);
 	m->text = text, m->n = n;
 	m->limit = limit ? limit : RX_MAX_STEPS + (int64_t)RX_STEPS_PER_CHAR * n;
 }
 
 static void m_free(rx_m *m) {
-	for (int32_t i = 0; i < m->nseen; i++)
-		free(m->seen[i]);
-	free(m->seen), free(m->seenwords), free(m->noted);
+	forget(m);
+	free(m->noted);
 	free(m->regs), free(m->stack), free(m->trail);
 	free(m->wfound), free(m->wwalk), free(m->ends);
 }
@@ -95,43 +598,6 @@ static void m_reset(rx_m *m, int32_t n, int32_t pos) {
 		m->regs[i] = -1;
 }
 
-void rx_leave(rx_m *m, int32_t mark) {
-	for (int32_t i = mark; i < m->nnoted; i++) {
-		uint64_t k = m->noted[i];
-		uint32_t pc = (uint32_t)(k >> 32), pos = (uint32_t)k;
-		m->seen[pc][pos >> 6] &= ~((uint64_t)1 << (pos & 63));
-	}
-	m->nnoted = mark;
-}
-
-int rx_seen_slow(rx_m *m, int32_t pc, int32_t pos) {
-	if (pc >= m->nseen) {
-		int32_t n = pc + 1;
-		m->seen = realloc(m->seen, (size_t)n * sizeof *m->seen);
-		m->seenwords = realloc(m->seenwords, (size_t)n * sizeof *m->seenwords);
-		if (!m->seen || !m->seenwords)
-			abort();
-		for (int32_t i = m->nseen; i < n; i++)
-			m->seen[i] = NULL, m->seenwords[i] = 0;
-		m->nseen = n;
-	}
-	if ((int64_t)m->seenwords[pc] * 64 <= m->n) {
-		free(m->seen[pc]);
-		m->seenwords[pc] = m->n / 64 + 1;
-		m->seen[pc] = calloc((size_t)m->seenwords[pc], sizeof(uint64_t));
-		if (!m->seen[pc])
-			abort();
-	}
-	uint64_t *w = &m->seen[pc][pos >> 6], bit = (uint64_t)1 << (pos & 63);
-	if (*w & bit)
-		return 1;
-	*w |= bit;
-	if (m->nnoted == m->capnoted)
-		m->noted = grow(m->noted, &m->capnoted, sizeof *m->noted);
-	m->noted[m->nnoted++] = (uint64_t)(uint32_t)pc << 32 | (uint32_t)pos;
-	return 0;
-}
-
 int rx_in_ranges(int32_t r, const int32_t *ranges, int32_t n) {
 	int32_t lo = 0, hi = n / 2;
 	while (lo < hi) {
@@ -180,7 +646,7 @@ int32_t rx_same(rx_m *m, int32_t n, int back, int fold, int32_t pos) {
 	return next;
 }
 
-static int32_t prog_run(const rx_inst *code, rx_m *m, int32_t pc, int32_t pos) {
+static int32_t prog_run(const rx_inst *code, int32_t n, rx_m *m, int32_t pc, int32_t pos) {
 	int32_t base = m->nstack, mark = rx_mark(m), noted = rx_enter(m);
 	const int32_t *t = m->text;
 	for (;;) {
@@ -200,8 +666,27 @@ static int32_t prog_run(const rx_inst *code, rx_m *m, int32_t pc, int32_t pos) {
 			pc++;
 			break;
 		case RX_SPLIT:
-			if (in->memo && rx_seen(m, pc, pos))
+			if (in->all) {
+				int32_t from = pos, stop = m->n;
+				if (m->took)
+					pos = rx_taken(m, pc, pos, &stop);
+				while (pos < stop && rx_has(code[in->x].set, t[pos]))
+					pos++;
+				if (pos - from > RX_FAR_AHEAD || m->took)
+					pos = rx_take(m, pc, from, pos);
+				pc = in->y, ok = 1;
 				break;
+			}
+			if (in->memo && m->steps > m->after) {
+				int was = rx_been(m, pc, pos, n, in->dep);
+				if (was == RX_FAILS)
+					break;
+				if (was == RX_HOLDS && in->yes) {
+					m->nstack = base;
+					rx_hold(m, noted);
+					return pos;
+				}
+			}
 			rx_push(m, in->y, pos);
 			pc = in->x, ok = 1;
 			break;
@@ -210,6 +695,8 @@ static int32_t prog_run(const rx_inst *code, rx_m *m, int32_t pc, int32_t pos) {
 			break;
 		case RX_MATCH:
 			m->nstack = base;
+			if (in->yes)
+				rx_hold(m, noted);
 			rx_leave(m, noted);
 			return pos;
 		case RX_SAVE:
@@ -229,14 +716,14 @@ static int32_t prog_run(const rx_inst *code, rx_m *m, int32_t pc, int32_t pos) {
 			break;
 		case RX_LOOK: {
 			int32_t before = rx_mark(m);
-			int found = prog_run(code, m, in->x, pos) >= 0;
+			int found = prog_run(code, n, m, in->x, pos) >= 0;
 			if (found && in->not_)
 				rx_undo(m, before);
 			pc = in->y, ok = found != in->not_;
 			break;
 		}
 		case RX_CUT: {
-			int32_t to = prog_run(code, m, in->x, pos);
+			int32_t to = prog_run(code, n, m, in->x, pos);
 			if (to >= 0)
 				pc = in->y, pos = to, ok = 1;
 			break;
@@ -258,7 +745,7 @@ static int32_t prog_run(const rx_inst *code, rx_m *m, int32_t pc, int32_t pos) {
 		if (m->nstack == base || m->slow) {
 			m->nstack = base;
 			rx_undo(m, mark);
-			rx_leave(m, noted);
+			rx_keep(m, noted);
 			return -1;
 		}
 		rx_branch b = rx_pop(m);
@@ -266,12 +753,12 @@ static int32_t prog_run(const rx_inst *code, rx_m *m, int32_t pc, int32_t pos) {
 	}
 }
 
-int rx_prog_match(const rx_inst *code, rx_m *m, int32_t pos) { return prog_run(code, m, 0, pos) >= 0; }
+int rx_prog_match(const rx_inst *code, int32_t n, rx_m *m, int32_t pos) { return prog_run(code, n, m, 0, pos) >= 0; }
 
 int rx_match(const rx_rule *ru, const int32_t *text, int32_t n, int32_t pos, int64_t limit, int32_t *regs, int *slow) {
 	rx_m m = {0};
 	m_init(&m, text, n, limit);
-	m_reset(&m, ru->regs, pos);
+	m_begin(&m, ru, pos);
 	int ok = ru->match(&m, pos);
 	memcpy(regs, m.regs, (size_t)ru->regs * sizeof *regs);
 	*slow = m.slow;
@@ -751,14 +1238,25 @@ uint16_t rx_dfa_wide(const rx_dfa *d, int32_t c) {
 	return d->other;
 }
 
-INLINED int32_t run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int rows) {
+INLINED int32_t run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, int32_t *far, int rows) {
 	place p = dfa_first(d, t, pos, rows);
 	for (; !(p.f & RX_NAMED); pos++)
 		p = dfa_next(d, p.s, dfa_class(d, t, n, pos), rows);
+	*far = pos;
 	return (d->named ? d->named : d->win)[dfa_state(d, p, rows)];
 }
 
-int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos) { return d->rows ? run(d, t, n, pos, 1) : run(d, t, n, pos, 0); }
+int32_t rx_dfa_run(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos) {
+	int32_t far;
+	return d->rows ? run(d, t, n, pos, &far, 1) : run(d, t, n, pos, &far, 0);
+}
+
+/* name is rx_dfa_run for the loop: g notes what it reads far ahead. */
+static int32_t name(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos, const rx_sink *g) {
+	int32_t far, w = d->rows ? run(d, t, n, pos, &far, 1) : run(d, t, n, pos, &far, 0);
+	rx_far(g, pos, -1, far);
+	return w;
+}
 
 /* note sets the slots of the list l to pos and gives where the next list
    is. */
@@ -781,6 +1279,8 @@ INLINED rx_hit run_end(const rx_dfa *d, const int32_t *t, int32_t n, int32_t pos
 	for (;;) {
 		if (p.f & RX_SETTLED) {
 			int32_t w = d->win[p.s];
+			if (g)
+				rx_far(g, at, p.f & RX_EXACT ? end : -1, pos);
 			if (!(p.f & RX_EXACT))
 				return rx_hit_of(w, -1, at);
 			if (p.f & RX_PAST)
@@ -834,7 +1334,7 @@ rx_hit rx_dfa_run_groups(const rx_dfa *d, const int32_t *t, int64_t n, int64_t p
 /* onerun gives where the run of rule i of st that starts at pos ends,
    before end: past each next character of its one where no earlier rule
    may match, by the lists of first characters or else by the automaton. */
-static int32_t onerun(const rx_state *st, int32_t i, const int32_t *t, int32_t n, int32_t pos, int32_t end) {
+static int32_t onerun(const rx_state *st, int32_t i, const int32_t *t, int32_t n, int32_t pos, int32_t end, const rx_sink *g) {
 	const rx_onerun *ru = st->runs[i];
 	while (pos < end) {
 		pos = rx_span_end(&ru->ascii, t, pos, end);
@@ -845,7 +1345,7 @@ static int32_t onerun(const rx_state *st, int32_t i, const int32_t *t, int32_t n
 			pos++;
 			continue;
 		}
-		if (!st->dfa || !rx_has(ru->one, c) || rx_dfa_run(st->dfa, t, n, pos) != i)
+		if (!st->dfa || left(g->m, g->state) || !rx_has(ru->one, c) || name(st->dfa, t, n, pos, g) != i)
 			break;
 		pos++;
 	}
@@ -859,6 +1359,41 @@ static void note_slow(rx_run *r, const rx_lexer *l, int32_t state, int32_t i, in
 	rx_slow *s = &r->slow[r->nslow++];
 	s->lexer = l, s->state = state, s->rule = i, s->pos = pos;
 	s->buf = buf, s->start = base, s->end = base + n;
+}
+
+/* The round at one position from which the loop looks for rounds that
+   repeat, and what it notes then: the round, the state and the depth of the
+   stack, and the tokens given. */
+#define FIRST_IDLE 8
+
+typedef struct rounds {
+	int32_t round, state, depth, out;
+} rounds;
+
+/* skip is called at the start of round stuck at a position. What the loop does
+   there depends on the top of the stack alone. So when the state noted is on
+   top again, the loop has not gone below the depth noted, which low tells, and
+   it gave no token, then the rounds since repeat and leave what they pushed
+   each time. skip gives the round after as many repeats as there is room
+   for. */
+static int32_t skip(rounds *o, int32_t stuck, int32_t **stack, int32_t *nstack, int32_t *capstack, int32_t *low, const rx_toks *out) {
+	if (stuck > FIRST_IDLE && stuck > o->round && (*stack)[*nstack - 1] == o->state && *low >= o->depth && out->n == o->out) {
+		int32_t n = stuck - o->round, times = (MAX_STUCK - stuck) / n, pushed = *nstack - o->depth;
+		for (int32_t i = 0; i < times * pushed; i++) {
+			if (*nstack == *capstack)
+				*stack = grow(*stack, capstack, sizeof **stack);
+			(*stack)[*nstack] = (*stack)[*nstack - pushed];
+			++*nstack;
+		}
+		stuck += times * n;
+	}
+	/* The rounds may take some before they repeat, and what they pop below the
+	   depth noted they may push again. */
+	if ((stuck & (stuck - 1)) == 0 || *low < o->depth) {
+		o->round = stuck, o->state = (*stack)[*nstack - 1], o->depth = *nstack, o->out = out->n;
+		*low = *nstack;
+	}
+	return stuck;
 }
 
 static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nested, rx_toks *out) {
@@ -897,11 +1432,15 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		stack = grow(stack, &capstack, sizeof *stack);
 	stack[nstack++] = first;
 	int32_t pos = 0, last = -1, stuck = 0;
-	const rx_sink sink = {out, buf, base, end, r, l};
+	rx_sink sink = {out, buf, base, end, end, r, l, m, first};
+	int32_t low = 0;
+	rounds idle = {0, 0, 0, 0};
 	while (pos < end && nstack > 0 && !r->trouble) {
 		if (pos != last)
 			last = pos, stuck = 0;
-		else if (++stuck >= MAX_STUCK) {
+		else if (++stuck >= FIRST_IDLE)
+			stuck = skip(&idle, stuck, &stack, &nstack, &capstack, &low, out);
+		if (stuck >= MAX_STUCK) {
 			tok(out, rx_type_error, buf, base + pos, base + pos + 1);
 			pos++, stuck = 0;
 			continue;
@@ -916,7 +1455,9 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		   it cannot. Where it follows that rule's match to its end, the rule
 		   needs no matcher. */
 		int32_t w = -1, wend = -1;
-		if (st->steps) {
+		const rx_dfa *dfa = left(m, state) ? NULL : st->dfa;
+		sink.state = state, sink.more = end;
+		if (dfa && st->steps) {
 			/* As long as it gives whole matches of rules that give one token
 			   or none and move the stack by one state at most, the loop needs
 			   nothing else, so it goes from a token straight on to the
@@ -925,8 +1466,11 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 			for (;;) {
 				rx_hit h = st->follow(st->dfa, t, n, pos, &sink);
 				pos = (int32_t)h.pos;
-				if (pos >= end) {
+				/* A state that is left gives no rule for that. */
+				if (pos >= end || (h.what >> 32 == UINT32_MAX && !sink.more)) {
 					stepped = 1;
+					if (pos == last)
+						stuck--;
 					break;
 				}
 				w = (int32_t)(uint32_t)h.what, wend = (int32_t)(h.what >> 32);
@@ -936,7 +1480,7 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 				if (s->kind == RX_STEP_OTHER)
 					break;
 				if (s->run)
-					wend = onerun(st, w, t, n, wend, end);
+					wend = onerun(st, w, t, n, wend, end, &sink);
 				if (s->token)
 					tok(out, s->type, buf, base + pos, base + wend);
 				else if (s->whole) {
@@ -960,9 +1504,10 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 					}
 					state = stack[nstack - 1];
 					st = &l->states[state];
-					stepped = pos >= end || !st->steps;
+					sink.state = state;
+					stepped = pos >= end || !st->steps || left(m, state);
 				} else
-					stepped = pos >= end;
+					stepped = pos >= end || !sink.more;
 				if (stepped)
 					break;
 			}
@@ -970,8 +1515,8 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 				continue;
 			if (pos != last)
 				last = pos, stuck = 0;
-		} else if (st->dfa)
-			w = rx_dfa_run(st->dfa, t, n, pos);
+		} else if (dfa)
+			w = name(dfa, t, n, pos, &sink);
 		const rx_rule *ru = NULL;
 		int matched = 0;
 		int32_t ri = -1;
@@ -983,7 +1528,7 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 			cands = &st->lists[st->at[(uint32_t)c < 128 ? c : 128]];
 			ncands = *cands++;
 		}
-		if (st->dfa) {
+		if (dfa) {
 			if (w < 0)
 				ncands = 0;
 			else if (ru = st->rules[w], ri = w, wend >= 0 && ru->emits != RX_EMIT_OTHER) {
@@ -991,7 +1536,7 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 				m_reset(m, 2, pos);
 				m->regs[0] = pos, m->regs[1] = wend;
 			} else {
-				m_reset(m, ru->regs, pos);
+				m_begin(m, ru, pos);
 				matched = ru->match(m, pos);
 				if (m->slow)
 					note_slow(r, l, state, w, pos, buf, base, n);
@@ -1006,7 +1551,7 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		for (int32_t k = 0; !matched && k < ncands; k++) {
 			int32_t i = cands ? cands[k] : st->nrules - ncands + k;
 			ru = st->rules[i];
-			m_reset(m, ru->regs, pos);
+			m_begin(m, ru, pos);
 			matched = ru->match(m, pos);
 			if (m->slow)
 				note_slow(r, l, state, i, pos, buf, base, n);
@@ -1015,7 +1560,7 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		}
 		if (!matched) {
 			if (t[pos] == '\n' && state != first) {
-				nstack = 0;
+				nstack = 0, low = 0;
 				stack[nstack++] = first;
 				continue;
 			}
@@ -1025,7 +1570,7 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 		}
 		int32_t *regs = m->regs;
 		if (st->runs && st->runs[ri])
-			regs[1] = onerun(st, ri, t, n, regs[1], end);
+			regs[1] = onerun(st, ri, t, n, regs[1], end, &sink);
 		pos = regs[1];
 		int32_t depth = nstack;
 		for (int32_t i = 0; i < ru->nmoves; i++) {
@@ -1034,8 +1579,11 @@ static void lex(rx_run *r, const rx_lexer *l, view text, int32_t first, int nest
 				r->trouble = "pop of an empty stack";
 				break;
 			}
-			if (mv->pop > 0)
+			if (mv->pop > 0) {
 				nstack -= mv->pop < nstack ? mv->pop : nstack;
+				if (low > nstack)
+					low = nstack;
+			}
 			else if (mv->check)
 				;
 			else {

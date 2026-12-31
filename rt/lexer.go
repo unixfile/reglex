@@ -137,6 +137,7 @@ func (r *Run) take(t string) *scratch {
 	} else {
 		s = &scratch{}
 	}
+	s.m.forget()
 	s.m.Text, s.m.Limit = t, matchLimit(t, r.Limit)
 	return s
 }
@@ -144,6 +145,41 @@ func (r *Run) take(t string) *scratch {
 // maxStuck is how often chroma's loop stays at one position before it
 // gives the character there as an error and moves on.
 const maxStuck = 1000
+
+// firstIdle is the round at one position from which the loop looks for rounds
+// that repeat.
+const firstIdle = 8
+
+// rounds notes a round at a position, to find those that repeat: the state and
+// the depth of the stack then, and the spans given.
+type rounds struct{ round, state, depth, out int }
+
+// skip is called at the start of round stuck at a position with the stack.
+// What the loop does there depends on the top of the stack alone. So when the
+// state noted is on top again, the loop has not gone below the depth noted,
+// which low tells, and it gave no text, then the rounds since repeat and leave
+// what they pushed each time. skip gives the round and the stack after as many
+// repeats as there is room for, and the low to go on with.
+func (o *rounds) skip(stuck int, stack []int, low int, out []Span) (int, []int, int) {
+	top := stack[len(stack)-1]
+	if stuck > firstIdle && stuck > o.round && top == o.state && low >= o.depth && len(out) >= o.out {
+		n := stuck - o.round
+		if times := (maxStuck - stuck) / n; times > 0 && !slices.ContainsFunc(out[o.out:], func(s Span) bool { return s.Start != s.End }) {
+			pushed := slices.Clone(stack[o.depth:])
+			for range times {
+				stack = append(stack, pushed...)
+			}
+			stuck += times * n
+		}
+	}
+	// The rounds may take some before they repeat, and what they pop below the
+	// depth noted they may push again.
+	if stuck&(stuck-1) == 0 || low < o.depth {
+		*o = rounds{stuck, stack[len(stack)-1], len(stack), len(out)}
+		low = len(stack)
+	}
+	return stuck, stack, low
+}
 
 // call lexes text for another lexer, appends its spans to out and gives
 // them. Their positions are in text, or from madeAt on in a text made.
@@ -469,14 +505,16 @@ func (l *Lexer) run(r *Run, out []Span, t string, end int, first string, nested 
 // not -1, to the first token that starts at or past stop. It gives the
 // tokens appended to out, and the position and the stack it stopped at.
 func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top int, stack []int, stop int, flush func([]Span) bool, out []Span) ([]Span, int, []int) {
-	last, stuck := -1, 0
+	last, stuck, low := -1, 0, 0
+	var idle rounds
 	limit := end
 	if stop >= 0 {
 		limit = min(end, stop)
 	}
-	*g = Sink{Limit: limit, Batch: math.MaxInt, End: end, Lexer: l, Run: r}
+	*g = Sink{Limit: limit, End: end, Lexer: l, Run: r, m: m, states: len(c.states)}
+	most := math.MaxInt
 	if flush != nil {
-		g.Batch = batch
+		most = batch
 	}
 	for pos < limit && len(stack) > 0 {
 		if flush != nil && len(out) >= batch {
@@ -487,7 +525,10 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top
 		}
 		if pos != last {
 			last, stuck = pos, 0
-		} else if stuck++; stuck >= maxStuck {
+		} else if stuck++; stuck >= firstIdle && !c.saves {
+			stuck, stack, low = idle.skip(stuck, stack, low, out)
+		}
+		if stuck >= maxStuck {
 			_, n := m.Char(pos)
 			out = append(out, span(chroma.Error, pos, pos+n))
 			pos, stuck = pos+n, 0
@@ -498,19 +539,29 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top
 			panic(Trouble("unknown state"))
 		}
 		st := c.states[state]
+		dfa, follows := st.dfa, st.steps != nil
+		g.at = state
+		if m.left(state) {
+			dfa, follows = nil, false
+		}
 		// The automaton names the first rule that may match; the ones
 		// before it cannot. Where it follows that rule's match to its end,
 		// the rule needs no matcher.
 		w, wend := -1, -1
-		if st.steps != nil {
+		if follows {
 			// As long as it gives whole matches of rules that give one token
 			// or none and move the stack by one state at most, the loop needs
 			// nothing else, so it goes from a token straight on to the next.
-			g.Out, g.state = out, st
+			g.Out, g.state, g.Batch = out, st, most
 			for {
 				w, wend, pos = st.follow(st.dfa, t, pos, g)
 				if pos >= limit || w < 0 && len(g.Out) >= g.Batch {
 					w = stepped
+					if pos == last {
+						// The automaton is left, and the next round is this one
+						// again.
+						stuck--
+					}
 					break
 				}
 				if wend <= pos {
@@ -521,7 +572,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top
 					break
 				}
 				if a.run {
-					wend = st.run(w, t, wend, end)
+					wend = st.run(w, t, wend, end, g)
 				}
 				if a.token {
 					g.Out = append(g.Out, span(a.typ, pos, wend))
@@ -541,12 +592,12 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top
 						stack = append(stack, a.state)
 					}
 					state = stack[len(stack)-1]
-					if pos >= limit || state < 0 || c.states[state].steps == nil {
+					if pos >= limit || state < 0 || c.states[state].steps == nil || m.left(state) {
 						w = stepped
 						break
 					}
 					st = c.states[state]
-					g.state = st
+					g.state, g.at = st, state
 				}
 				if pos >= limit || len(g.Out) >= g.Batch {
 					w = stepped
@@ -560,22 +611,22 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top
 			if pos != last {
 				last, stuck = pos, 0
 			}
-		} else if st.dfa != nil {
-			w = st.dfa.Run(t, pos)
+		} else if dfa != nil {
+			w = dfa.run(t, pos, g)
 		}
 		var ru *crule
 		ri := -1
 		matched := false
 		next, size := m.Char(pos)
 		cands := st.candidates(next)
-		if st.dfa != nil {
+		if dfa != nil {
 			if w < 0 {
 				cands = nil
 			} else if ru, ri = st.rules[w], w; wend >= 0 && ru.emit != emitOther {
 				matched = true
 				m.Regs = append(m.Regs[:0], pos, wend)
 			} else {
-				m.Reset(ru.Regs, pos)
+				m.begin(ru.Rule, pos)
 				matched = ru.Match(m, pos)
 				if m.slow {
 					r.Slow = append(r.Slow, Slow{l.Name, c.names[state], ru.Pattern, t, pos})
@@ -587,7 +638,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top
 		}
 		for i := 0; !matched && i < len(cands); i++ {
 			ru, ri = st.rules[cands[i]], cands[i]
-			m.Reset(ru.Regs, pos)
+			m.begin(ru.Rule, pos)
 			matched = ru.Match(m, pos)
 			if m.slow {
 				r.Slow = append(r.Slow, Slow{l.Name, c.names[state], ru.Pattern, t, pos})
@@ -600,7 +651,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top
 				} else {
 					stack = append(stack[:0], top)
 				}
-				r.low = 0
+				r.low, low = 0, 0
 				continue
 			}
 			out = append(out, span(chroma.Error, pos, pos+size))
@@ -609,7 +660,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top
 		}
 		regs := m.Regs
 		if st.runs != nil && st.runs[ri] != nil {
-			regs[1] = st.run(ri, t, regs[1], end)
+			regs[1] = st.run(ri, t, regs[1], end, g)
 		}
 		pos = regs[1]
 		depth := len(stack)
@@ -619,7 +670,7 @@ func (l *Lexer) loop(c *compiled, r *Run, m *M, g *Sink, t string, pos, end, top
 				panic(Trouble("pop of an empty stack"))
 			case mv.pop > 0:
 				stack = stack[:len(stack)-min(mv.pop, len(stack))]
-				r.low = min(r.low, len(stack))
+				r.low, low = min(r.low, len(stack)), min(low, len(stack))
 			case mv.check:
 				if mv.state < moveUnknown {
 					stack = r.kept.move(mv.state, stack)

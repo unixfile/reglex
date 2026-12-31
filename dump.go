@@ -94,7 +94,7 @@ func (in *inst) dump() string {
 	for _, f := range []struct {
 		on   bool
 		name string
-	}{{in.back, "back"}, {in.fold, "fold"}, {in.not, "not"}, {in.memo, "memo"}} {
+	}{{in.back, "back"}, {in.fold, "fold"}, {in.not, "not"}, {in.memo && len(in.of) == 0, "memo"}} {
 		if f.on {
 			s += " " + f.name
 		}
@@ -607,6 +607,8 @@ func readDump(r io.Reader) (*lexer, error) {
 					return nil, fmt.Errorf("%s rule %d instruction %d: %w", quote(state), i, pc, err)
 				}
 			}
+			// The listing has only one of the marks.
+			ru.prog.markMemo()
 			for _, mv := range ru.moves {
 				if _, ok := l.states[mv.state]; mv.state != "" && !ok {
 					return nil, fmt.Errorf("%s rule %d: push of an unknown state %s", quote(state), i, quote(mv.state))

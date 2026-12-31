@@ -20,6 +20,7 @@ import (
 type cgen struct {
 	sets  map[string]string
 	nums  map[string]string // the tables of numbers written, by type and content
+	deps  map[string]string // the rx_deps written, by content
 	defs  bytes.Buffer
 	decls bytes.Buffer
 	funcs bytes.Buffer
@@ -519,17 +520,18 @@ func (g *cgen) rule(name string, p *prog) error {
 		g.parts = nil
 		var b bytes.Buffer
 		fmt.Fprintf(&b, "static const rx_inst %s_prog[] = {\n", name)
-		for _, in := range p.code {
+		for pc := range p.code {
+			in := &p.code[pc]
 			set := "NULL"
 			if in.op == opChar {
 				set = "&" + g.set(in.class.runes())
 			}
-			fmt.Fprintf(&b, "\t{%s, %d, %d, %d, %d, %d, %d, %s},\n", cOpNames[in.op], b2i(in.back), b2i(in.not), b2i(in.fold), b2i(in.memo), in.x, in.y, set)
+			fmt.Fprintf(&b, "\t{%s, %d, %d, %d, %d, %d, %d, %d, %d, %s, %s},\n", cOpNames[in.op], b2i(in.back), b2i(in.not), b2i(in.fold), b2i(in.memo), b2i(in.all), b2i(in.yes), in.x, in.y, set, g.dep(in))
 		}
 		b.WriteString("};\n")
 		g.defs.Write(b.Bytes())
 		start()
-		fmt.Fprintf(w, "\treturn rx_prog_match(%s_prog, m, pos);\n}\n\n", name)
+		fmt.Fprintf(w, "\treturn rx_prog_match(%s_prog, %d, m, pos);\n}\n\n", name, len(p.code))
 		return nil
 	}
 	entries := []int{0}
@@ -553,6 +555,49 @@ func (g *cgen) rule(name string, p *prog) error {
 	return nil
 }
 
+// dep gives a pointer to the variable that holds what the split in depends on,
+// or NULL.
+func (g *cgen) dep(in *inst) string {
+	if len(in.of) == 0 {
+		return "NULL"
+	}
+	key := fmt.Sprint(in.of)
+	if in.need != nil {
+		key += fmt.Sprintf(" %d %q %q %d", in.need.Group, in.need.Pre, in.need.Post, in.need.From)
+	}
+	name, ok := g.deps[key]
+	if !ok {
+		name = fmt.Sprintf("dep%d", len(g.deps))
+		if g.deps == nil {
+			g.deps = map[string]string{}
+		}
+		g.deps[key] = name
+		need := "NULL"
+		if n := in.need; n != nil {
+			text := func(field, s string) string {
+				if s == "" {
+					return "NULL, 0"
+				}
+				var chars []string
+				for _, r := range s {
+					chars = append(chars, fmt.Sprint(r))
+				}
+				fmt.Fprintf(&g.defs, "static const int32_t %s_%s[] = {%s};\n", name, field, strings.Join(chars, ", "))
+				return fmt.Sprintf("%s_%s, %d", name, field, len(chars))
+			}
+			pre, post := text("pre", n.Pre), text("post", n.Post)
+			fmt.Fprintf(&g.defs, "static const rx_need %s_need = {%d, %s, %s, %d};\n", name, n.Group, pre, post, n.From)
+			need = "&" + name + "_need"
+		}
+		var of []string
+		for _, n := range in.of {
+			of = append(of, fmt.Sprint(n))
+		}
+		fmt.Fprintf(&g.defs, "static const int32_t %s_of[] = {%s};\nstatic const rx_dep %s = {%s_of, %d, %s};\n", name, strings.Join(of, ", "), name, name, len(in.of), need)
+	}
+	return "&" + name
+}
+
 // entry writes the run of p from e as gen.go's entry does in Go: a label
 // for each instruction a run comes to, goto for a jump, and a switch on
 // the instruction of a branch it goes back to.
@@ -569,7 +614,7 @@ func (g *cgen) entry(name string, p *prog, e int) {
 	free := freeStart(p)
 	labels := map[int]bool{}
 	pushed := []int{}
-	usesScope := false
+	usesScope, yes := false, false
 	jump := func(from, to int) {
 		if next[from] != to {
 			labels[to] = true
@@ -654,10 +699,16 @@ func (g *cgen) entry(name string, p *prog, e int) {
 			}
 			jump(pc, pc+1)
 		case opSplit:
-			body.WriteString("\tif (rx_tick(m))\n\t\treturn -1;\n")
 			if in.memo {
 				usesScope = true
-				fmt.Fprintf(&body, "\tif (rx_seen(m, %d, pos))\n\t\tgoto fail;\n", pc)
+				fmt.Fprintf(&body, "\tif (rx_late(m)) {\n\t\tif (rx_spent(m))\n\t\t\treturn -1;\n\t\tint was = rx_been(m, %d, pos, %d, %s);\n\t\tif (was == RX_FAILS)\n\t\t\tgoto fail;\n", pc, len(p.code), g.dep(in))
+				if in.yes {
+					yes = true
+					body.WriteString("\t\tif (was == RX_HOLDS) {\n\t\t\tm->nstack = base;\n\t\t\treturn pos;\n\t\t}\n")
+				}
+				body.WriteString("\t}\n")
+			} else {
+				body.WriteString("\tif (rx_late(m) && rx_spent(m))\n\t\treturn -1;\n")
 			}
 			fx, fy := first(p, in.x), first(p, in.y)
 			if fx != nil || fy != nil {
@@ -732,13 +783,17 @@ func (g *cgen) entry(name string, p *prog, e int) {
 	w := &g.funcs
 	fn := fmt.Sprintf("%s_%d", name, e)
 	if usesScope {
-		// The run forgets what rx_seen noted in it on every way out.
+		// Every way out ends the run for what rx_been noted in it.
 		fmt.Fprintf(w, "static int32_t %s_run(rx_m *m, int32_t pos);\n\n", fn)
-		fmt.Fprintf(w, "static int32_t %s(rx_m *m, int32_t pos) {\n\tint32_t noted = rx_enter(m);\n\tint32_t r = %s_run(m, pos);\n\trx_leave(m, noted);\n\treturn r;\n}\n\n", fn, fn)
+		matched := "rx_leave"
+		if yes {
+			matched = "rx_hold"
+		}
+		fmt.Fprintf(w, "static int32_t %s(rx_m *m, int32_t pos) {\n\tint32_t noted = rx_enter(m);\n\tint32_t r = %s_run(m, pos);\n\tif (r >= 0)\n\t\t%s(m, noted);\n\telse\n\t\trx_keep(m, noted);\n\treturn r;\n}\n\n", fn, fn, matched)
 		fn += "_run"
 	}
 	fmt.Fprintf(w, "static int32_t %s(rx_m *m, int32_t pos) {\n", fn)
-	w.WriteString("\tconst int32_t *t = m->text;\n\tint32_t tn = m->n, base = m->nstack, mark = rx_mark(m);\n\tint32_t c = 0, to = 0, before = 0;\n\tint found = 0;\n\t(void)t, (void)tn, (void)base, (void)mark, (void)c, (void)to, (void)before, (void)found;\n")
+	w.WriteString("\tconst int32_t *t = m->text;\n\tint32_t tn = m->n, base = m->nstack, mark = rx_mark(m);\n\tint32_t c = 0, to = 0, before = 0, from = 0, stop = 0;\n\tint found = 0;\n\t(void)from, (void)stop, (void)t, (void)tn, (void)base, (void)mark, (void)c, (void)to, (void)before, (void)found;\n")
 	// The labels of instructions nothing jumps to are dropped.
 	for _, line := range strings.SplitAfter(body.String(), "\n") {
 		var pc int
@@ -754,7 +809,7 @@ func (g *cgen) entry(name string, p *prog, e int) {
 		w.WriteString("\trx_undo(m, mark);\n\treturn -1;\n}\n\n")
 		return
 	}
-	w.WriteString("\tif (m->nstack == base || rx_tick(m)) {\n\t\tm->nstack = base;\n\t\trx_undo(m, mark);\n\t\treturn -1;\n\t}\n\t{\n\t\trx_branch b = rx_pop(m);\n\t\tpos = b.pos;\n\t\tswitch (b.pc) {\n")
+	w.WriteString("\tif (m->nstack == base || (rx_late(m) && rx_spent(m))) {\n\t\tm->nstack = base;\n\t\trx_undo(m, mark);\n\t\treturn -1;\n\t}\n\t{\n\t\trx_branch b = rx_pop(m);\n\t\tpos = b.pos;\n\t\tswitch (b.pc) {\n")
 	slices.Sort(pushed)
 	for _, pc := range pushed {
 		fmt.Fprintf(w, "\t\tcase %d:\n\t\t\tgoto L%d;\n", pc, pc)
@@ -1203,6 +1258,17 @@ func (g *cgen) writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cS
 		}
 		return ""
 	}
+	// Where a match may end long before the character read last, or none is
+	// known to end, the code goes to one of ends, which has the sink note what
+	// was read far ahead.
+	ends, endNames := map[string]string{}, []string{}
+	far := func(label, code string) string {
+		if _, ok := ends[label]; !ok {
+			ends[label] = code
+			endNames = append(endNames, label)
+		}
+		return "\tgoto " + label + ";\n"
+	}
 	// settle writes what the settled state s, come to from state from, or
 	// from no state at -1, gives.
 	settle := func(from, s int) string {
@@ -1214,7 +1280,7 @@ func (g *cgen) writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cS
 					late += fmt.Sprintf("\te%d = pos + 1;\n", k)
 				}
 			}
-			return late + fmt.Sprintf("\tend = %s;\n\tif (end > at)\n\t\tgoto %s;\n\treturn rx_hit_of(%d, end, at);\n", own, take(s, false), win)
+			return late + fmt.Sprintf("\tend = %s;\n", own) + far(fmt.Sprintf("x%d", win), fmt.Sprintf("\tif (end > at)\n\t\tgoto %s;\n\treturn rx_hit_of(%d, end, at);\n", take(s, false), win))
 		}
 		switch {
 		case flag(s, rt.Past):
@@ -1238,11 +1304,14 @@ func (g *cgen) writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cS
 			return fmt.Sprintf("\tend = pos;\n\tif (end > at)\n\t\tgoto %s;\n\treturn rx_hit_of(%d, end, at);\n", take(s, true), win)
 		case flag(s, rt.Exact):
 			if stay(s) {
-				return fmt.Sprintf("\tif (end > at)\n\t\tgoto %s;\n\treturn rx_hit_of(%d, end, at);\n", take(s, false), win)
+				return far(fmt.Sprintf("x%d", win), fmt.Sprintf("\tif (end > at)\n\t\tgoto %s;\n\treturn rx_hit_of(%d, end, at);\n", take(s, false), win))
 			}
-			return fmt.Sprintf("\treturn rx_hit_of(%d, end, at);\n", win)
+			return far(fmt.Sprintf("x%d", win), fmt.Sprintf("\treturn rx_hit_of(%d, end, at);\n", win))
 		}
-		return fmt.Sprintf("\treturn rx_hit_of(%d, -1, at);\n", win)
+		if from < 0 {
+			return fmt.Sprintf("\treturn rx_hit_of(%d, -1, at);\n", win)
+		}
+		return "\tend = -1;\n" + far(strings.Replace(fmt.Sprintf("n%d", win), "-", "_", 1), fmt.Sprintf("\treturn rx_hit_of(%d, -1, at);\n", win))
 	}
 	// to writes the move from state from to state s, past the character at
 	// pos.
@@ -1345,6 +1414,9 @@ func (g *cgen) writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cS
 		b.WriteString("\t}\n")
 		b.WriteString(to(s, def))
 	}
+	for _, l := range endNames {
+		fmt.Fprintf(b, "%s:\n\trx_far(g, at, end, pos);\n%s", l, ends[l])
+	}
 	// A match of rule i whose step is only a token goes on here with the
 	// next one: wIc where c is the class of the character at end.
 	more, again, runs := false, false, false
@@ -1385,10 +1457,10 @@ func (g *cgen) writeCDFACode(w *bytes.Buffer, name string, d *rt.DFA, stays []cS
 		}
 	}
 	if more {
-		b.WriteString("more:\n\tpos = end;\n\tif (pos < g->end)\n\t\tgoto begin;\n\treturn rx_hit_of(-1, -1, pos);\n")
+		b.WriteString("more:\n\tpos = end;\n\tif (pos < g->more)\n\t\tgoto begin;\n\treturn rx_hit_of(-1, -1, pos);\n")
 	}
 	if again {
-		b.WriteString("morec:\n\tif (pos < g->end) {\n" + reset + "\t\tgoto again;\n\t}\n\treturn rx_hit_of(-1, -1, pos);\n")
+		b.WriteString("morec:\n\tif (pos < g->more) {\n" + reset + "\t\tgoto again;\n\t}\n\treturn rx_hit_of(-1, -1, pos);\n")
 	}
 	fmt.Fprintf(w, "static rx_hit %s(const rx_dfa *d, const int32_t *t, int64_t n, int64_t pos, const rx_sink *g) {\n\tuint16_t c;\n\tint64_t from, end, at;\n\t(void)c, (void)from, (void)end, (void)g;\n%s", name, slots)
 	if runs {
@@ -1481,12 +1553,19 @@ func (g *cgen) charTest(w *bytes.Buffer, p *prog, pc int) {
 // set that follows: the ASCII ones with rx_span_end, then any past ASCII
 // one at a time.
 func (g *cgen) takeAll(w *bytes.Buffer, p *prog, pc int) {
+	stop := "tn"
+	if !p.matches(pc + 2) {
+		// As in gen.go, a long run is noted.
+		stop = "stop"
+		fmt.Fprintf(w, "\tfrom = pos, stop = tn;\n\tif (m->took)\n\t\tpos = rx_taken(m, %d, pos, &stop);\n", pc+1)
+		defer fmt.Fprintf(w, "\tif (pos - from > RX_FAR_AHEAD || m->took)\n\t\tpos = rx_take(m, %d, from, pos);\n", pc+1)
+	}
 	s := p.code[pc].class.runes()
 	if len(s.ranges) == 0 {
-		fmt.Fprintf(w, "\t{\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_end(&sp, t, pos, tn);\n\t}\n", g.span(s.ascii))
+		fmt.Fprintf(w, "\t{\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_end(&sp, t, pos, %s);\n\t}\n", g.span(s.ascii), stop)
 		return
 	}
-	fmt.Fprintf(w, "\tfor (;;) {\n\t\tstatic const rx_span sp = %s;\n\t\tpos = rx_span_end(&sp, t, pos, tn);\n\t\tif (pos < tn && (uint32_t)t[pos] >= 128 && rx_has(&%s, t[pos])) {\n\t\t\tpos++;\n\t\t\tcontinue;\n\t\t}\n\t\tbreak;\n\t}\n", g.span(s.ascii), g.set(s))
+	fmt.Fprintf(w, "\tfor (;;) {\n\t\tstatic const rx_span sp = %[1]s;\n\t\tpos = rx_span_end(&sp, t, pos, %[3]s);\n\t\tif (pos < %[3]s && (uint32_t)t[pos] >= 128 && rx_has(&%[2]s, t[pos])) {\n\t\t\tpos++;\n\t\t\tcontinue;\n\t\t}\n\t\tbreak;\n\t}\n", g.span(s.ascii), g.set(s), stop)
 }
 
 // span gives the initializer of an rx_span of the ASCII characters of
