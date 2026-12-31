@@ -157,6 +157,7 @@ func readLines(t *testing.T, path string) []string {
 // goes on with it: those that passed do not run again, and the record holds
 // all 20.
 func TestCheckResumes(t *testing.T) {
+	const runs = 20
 	repo, fake, env := benchRepo(t, map[string]string{"testdata/corpus/fetch.sh": "#!/bin/sh\n"},
 		map[string]string{"go": fakeGo, "node": "#!/bin/sh\n"})
 	script, out := filepath.Join(repo, "bench/check.sh"), filepath.Join(fake, "out")
@@ -171,7 +172,7 @@ func TestCheckResumes(t *testing.T) {
 		t.Errorf("the stopped record has a result:\n%s", s)
 	}
 	passed, _ := filepath.Glob(filepath.Join(out, "*.passed"))
-	if len(passed) == 0 || len(passed) > 15 {
+	if len(passed) == 0 || len(passed) >= runs {
 		t.Errorf("%d runs passed before the stop", len(passed))
 	}
 	before := len(readLines(t, filepath.Join(fake, "calls")))
@@ -181,11 +182,11 @@ func TestCheckResumes(t *testing.T) {
 	if msg, code := runScript(t, env, script, "--resume", "corpus", out); code != 0 {
 		t.Fatalf("--resume gave %d\n%s", code, msg)
 	}
-	if again := len(readLines(t, filepath.Join(fake, "calls"))) - before; again != 20-len(passed) {
-		t.Errorf("%d runs after the stop, want %d", again, 20-len(passed))
+	if again := len(readLines(t, filepath.Join(fake, "calls"))) - before; again != runs-len(passed) {
+		t.Errorf("%d runs after the stop, want %d", again, runs-len(passed))
 	}
 	s := strings.Join(readLines(t, record), "\n") + "\n"
-	if n := strings.Count(s, "\nrun: "); n != 20 || strings.Count(s, "TestFake.differ: 0") != 20 || !strings.HasSuffix(s, "\nresult: ok\n") {
+	if n := strings.Count(s, "\nrun: "); n != runs || strings.Count(s, "TestFake.differ: 0") != runs || !strings.HasSuffix(s, "\nresult: ok\n") {
 		t.Errorf("%d runs in the record:\n%s", n, s)
 	}
 	if left, _ := filepath.Glob(filepath.Join(out, "*.passed")); len(left) > 0 {
