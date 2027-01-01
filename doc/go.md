@@ -49,8 +49,8 @@ It holds each rule as packed instructions instead of Go code. Each state of an a
 | | Times faster than chroma | Program with every language |
 |---|---|---|
 | chroma | 1 | 7.9 MB |
-| reglex-compact | 23 | 6.6 MB |
-| reglex-go | 44 | 334 MB |
+| reglex-compact | 23 | 6.5 MB |
+| reglex-go | 44 | 356 MB |
 
 The command writes the package into a module of yours. It includes the languages you name, or all of them, and rules of your own:
 

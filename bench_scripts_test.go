@@ -387,6 +387,13 @@ func TestDocSpeeds(t *testing.T) {
 		if w.side != "ludicrous-html" && !strings.Contains(readme, times+" times faster") {
 			t.Errorf("README.md lacks %s times faster, of %s", times, w.row)
 		}
+		if name, ok := map[string]string{"Go": "reglex-go", "compact Go": "reglex-compact"}[w.name]; ok {
+			for _, f := range []string{"compact/README.md", "doc/go.md"} {
+				if !regexp.MustCompile(`(?m)^\| \[?` + name + `\b[^|]*\| ` + times + ` \|`).MatchString(read(f)) {
+					t.Errorf("the table of %s lacks %s times for %s", f, times, name)
+				}
+			}
+		}
 	}
 	if strings.Contains(readme, "MB/s") {
 		t.Error("README.md gives a speed in MB/s")

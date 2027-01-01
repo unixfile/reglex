@@ -1,0 +1,53 @@
+kind: hugo
+command: bench/hugo.sh ~/work/reglex/hugo190/work ~/work/reglex/hugo-v040/record.txt
+commit: a7176045617641e258a5ec7c7f8911fb42fa2f94
+scripts_committed: yes
+scripts_commit: a7176045617641e258a5ec7c7f8911fb42fa2f94
+date: 2027-01-01T08:13:48Z
+go: go1.27.1
+cc: cc (Debian 14.2.0-19) 14.2.0
+kernel: Linux 6.12.117+deb13-amd64
+machine: x86_64
+chroma: v3.1.1
+regexp2: v2.10.1
+cpu_model: Intel(R) Core(TM) Ultra 5 125H
+env.GOFLAGS: -p=8
+hugo: v0.174.0
+files_changed: 3
+reglex_compact: v0.4.0
+bytes_chroma: 64340231
+bytes_reglex: 62963975
+hugo_tests: ok
+code: 2483 pages, 9.6 MB
+docs_files: 2496
+docs_vary_with_chroma: 0
+docs_differ: 0
+code_files: 2484
+code_vary_with_chroma: 0
+code_differ: 0
+round 1, docs chroma: 1184 ms
+round 1, docs reglex: 1154 ms
+round 1, code chroma: 1918 ms
+round 1, code reglex: 986 ms
+round 2, docs chroma: 1155 ms
+round 2, docs reglex: 1137 ms
+round 2, code chroma: 1957 ms
+round 2, code reglex: 955 ms
+round 3, docs chroma: 1176 ms
+round 3, docs reglex: 1138 ms
+round 3, code chroma: 1942 ms
+round 3, code reglex: 969 ms
+round 4, docs chroma: 1166 ms
+round 4, docs reglex: 1127 ms
+round 4, code chroma: 1958 ms
+round 4, code reglex: 970 ms
+round 5, docs chroma: 1166 ms
+round 5, docs reglex: 1129 ms
+round 5, code chroma: 1938 ms
+round 5, code reglex: 949 ms
+median_code_chroma: 1942 ms, 1918 to 1958
+median_code_reglex: 969 ms, 949 to 986
+median_docs_chroma: 1166 ms, 1155 to 1184
+median_docs_reglex: 1137 ms, 1127 to 1154
+seconds: 72
+result: ok

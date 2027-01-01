@@ -18,8 +18,8 @@ The package is called `lexers`, as chroma's is. Styles and formatters stay chrom
 | | Times faster than chroma | Program with every language |
 |---|---|---|
 | chroma | 1 | 7.9 MB |
-| reglex-compact | 23 | 6.6 MB |
-| [reglex-go](https://github.com/unixfile/reglex-go) | 45 | 334 MB |
+| reglex-compact | 23 | 6.5 MB |
+| [reglex-go](https://github.com/unixfile/reglex-go) | 44 | 356 MB |
 
 The speed is the median of 25 languages, on about 1 MB of real files for each. A program with reglex-compact builds as fast as one with chroma. The rules are packed in one file, and a lexer is made the first time that a text needs it.
 

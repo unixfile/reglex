@@ -176,6 +176,16 @@ bench/hugo.sh WORK OUT
 
 One site is Hugo's own documentation. The other has a page of code for each source file of Hugo and each sample of chroma. `OUT` is the record: the times, the sizes of the two programs and how many files differ. A file that differs between two builds with chroma's lexers is counted separately. The script exits 5 when any other file differs. With `--check` it compares the sites and times nothing.
 
+On 2027-01-01 it gave these medians of five rounds with reglex-compact v0.4.0, on the machine above:
+
+| | With chroma | With reglex-compact |
+|---|---|---|
+| Hugo's documentation | 1.17 s | 1.14 s |
+| A page for each of 2,483 files of code | 1.94 s | 0.97 s |
+| The program | 64.3 MB | 63.0 MB |
+
+None of the 4,980 files of the two sites differed. [bench/results/hugo.txt](../bench/results/hugo.txt) is the record.
+
 It needs Go, a C++ compiler, Python 3, curl and Node 22 or later with npm. By default it uses the published module. `--module=DIR` and `--reglex=DIR` make it use another.
 
 ## Comparing two commits

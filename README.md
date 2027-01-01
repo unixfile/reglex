@@ -53,7 +53,7 @@ tokens, err := json.Lexer.Tokenise(`{"tea": 2.5}`)
 
 Speed: 44 times faster than chroma. If you need only the start and end of each token, not its text, [a different function](doc/go.md#calling) is 118 times faster than chroma.
 
-If your program needs every language and runs on Linux with an amd64 processor, use [reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) instead. Its lexers are already compiled, so the program builds in seconds. It has the same functions as chroma's package `lexers`, so in a program that uses chroma you change just one import, to `github.com/unixfile/reglex-ludicrous`. The finished program is 152 MB.
+If your program needs every language and runs on Linux with an amd64 processor, use [reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) instead. Its lexers are already compiled, so the program builds in seconds. It has the same functions as chroma's package `lexers`, so in a program that uses chroma you change just one import, to `github.com/unixfile/reglex-ludicrous`. The finished program is 160 MB.
 
 Speed: 45 times faster than chroma when called the same way. A function that gives only the positions of the tokens is 133 times faster than chroma. Its lexers come from the C version and are compiled to machine code.
 
