@@ -55,7 +55,7 @@ Speed: 44 times faster than chroma. If you need only the start and end of each t
 
 If your program needs every language and runs on Linux with an amd64 processor, use [reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) instead. Its lexers are already compiled, so the program builds in seconds. It has the same functions as chroma's package `lexers`, so in a program that uses chroma you change just one import, to `github.com/unixfile/reglex-ludicrous`. The finished program is 160 MB.
 
-Speed: 45 times faster than chroma when called the same way. A function that gives only the positions of the tokens is 133 times faster than chroma. Its lexers come from the C version and are compiled to machine code.
+Speed: 45 times faster than chroma when called the same way. A function that gives only the positions of the tokens is 139 times faster than chroma. Its lexers come from the C version and are compiled to machine code.
 
 If your program needs every language on any other system, or has to stay small, use [reglex-compact](https://github.com/unixfile/reglex-compact). It too has the functions of chroma's `lexers`, so you change one import, to `github.com/unixfile/reglex-compact`. The program is over 1 MB smaller than one with chroma's own lexers and builds as fast as that one.
 
@@ -100,7 +100,7 @@ for (const [type, value] of json.tokens('{"a": 1}'))
 	console.log(NAMES[type], value);
 ```
 
-Speed: 29 times faster in Node than chroma in Go.
+Speed: 28 times faster in Node than chroma in Go.
 
 [npm/README.md](npm/README.md) has its use. The command writes the same modules without npm. This prints the type and the text of each token, with Node:
 
@@ -137,7 +137,7 @@ reglex python out json python
 uv run --with ./out python -c 'import reglex; print(reglex.html("x = 1\n", "python"))'
 ```
 
-Speed: 31 times faster from text to HTML than chroma in Go.
+Speed: 32 times faster from text to HTML than chroma in Go.
 
 In a project of your own, `uv add ./out` adds it.
 

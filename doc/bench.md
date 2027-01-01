@@ -129,16 +129,16 @@ The speed of one call, as the medians of the 25 languages by wall time. chroma g
 | reglex-compact, `Tokenise` | tokens | 73 | 23 | 9 for HTML | 60 for Ruby |
 | reglex-compact, `SpansAppend` | spans | 110 | 38 | 11 for Makefile | 98 for Python |
 | C | spans | 400 | 127 | 50 for XML | 282 for Python |
-| reglex-ludicrous, `Tokenise` | tokens | 141 | 45 | 20 for XML | 168 for markdown |
-| reglex-ludicrous, `SpansAppend` | spans | 395 | 133 | 61 for XML | 310 for Ruby |
-| reglex-ludicrous, `SpansAppend` and `rt/html` | HTML | 209 | 75 | 32 for XML | 188 for markdown |
-| JavaScript, `spans` | spans | 91 | 29 | 10 for XML | 86 for markdown |
-| Python, `html` | HTML | 84 | 31 | 12 for XML | 91 for markdown |
-| Ruby, `html` | HTML | 82 | 31 | 12 for XML | 95 for markdown |
+| reglex-ludicrous, `Tokenise` | tokens | 144 | 45 | 20 for XML | 167 for markdown |
+| reglex-ludicrous, `SpansAppend` | spans | 409 | 139 | 60 for XML | 304 for Python |
+| reglex-ludicrous, `SpansAppend` and `rt/html` | HTML | 210 | 74 | 32 for XML | 186 for markdown |
+| JavaScript, `spans` | spans | 89 | 28 | 10 for XML | 80 for markdown |
+| Python, `html` | HTML | 83 | 32 | 12 for XML | 94 for markdown |
+| Ruby, `html` | HTML | 81 | 31 | 12 for XML | 93 for markdown |
 
 A span is a type with a start and an end in the text. HTML is set against chroma's own HTML with classes, which it writes at 2.1 MB/s, and the rest against chroma's tokens. The generated C is timed without the decoding of UTF-8.
 
-The figures for reglex-go, reglex-compact and C are of the run above. [bench/calls.sh](../bench/calls.sh) timed the others and chroma beside them on the same files and the same CPU, on 2026-12-29, with Node 20.19, Python 3.13 and Ruby 3.3. So compare two rows of different runs only roughly. [bench/results/calls.txt](../bench/results/calls.txt) is its record, with the time of all threads too. This repeats it, in nine minutes there:
+The figures for reglex-go, reglex-compact and C are of the run above. [bench/calls.sh](../bench/calls.sh) timed the others and chroma beside them on the same files and the same CPU, on 2027-01-01, with Node 20.19, Python 3.13 and Ruby 3.3. So compare two rows of different runs only roughly. [bench/results/calls.txt](../bench/results/calls.txt) is its record, with the time of all threads too. This repeats it, in nine minutes there:
 
 ```sh
 bench/calls.sh CORPUS OUT
