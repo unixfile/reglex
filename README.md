@@ -2,7 +2,7 @@
 
 reglex is a syntax highlighting library for JavaScript, C, Go, Python and Ruby. It has lexers for 320 languages, eg Python, HTML and YAML. A lexer splits source code into tokens, eg keywords, strings and comments, so that your program can give each kind its colour.
 
-reglex brings the lexers of [chroma](https://github.com/alecthomas/chroma), a highlighting library written in Go, to programs beyond Go, with the same tokens and themes. The JavaScript version also runs in the browser, and languages such as Rust and Zig can call the C version. The Go version is 45 times faster than chroma, and the C version is 125 times faster.[^29]
+reglex brings the lexers of [chroma](https://github.com/alecthomas/chroma), a highlighting library written in Go, to programs beyond Go, with the same tokens and themes. The JavaScript version also runs in the browser, and languages such as Rust and Zig can call the C version. The Go version is 44 times faster than chroma, and the C version is 127 times faster.[^29]
 
 Every version is checked against chroma, token by token: on 29,770 files of real projects and on 57,882,935 texts made to follow each path through the lexers. No output differed. [doc/checks.md](doc/checks.md) has the results, and one command repeats the checks.
 
@@ -12,7 +12,7 @@ You can [download the lexers](https://reglex.frans.sh/downloads.html) you need r
 
 The rules for each language come from chroma, which is used by the site generator Hugo, the Git forge Gitea and GitHub's command `gh`, among others. chroma keeps most of its lexers as XML files, many of them converted from the Python highlighter [Pygments](https://pygments.org). The rules are built on regular expressions, which chroma runs through a regex engine whenever it lexes a text. reglex reads the same files once and turns each into code that runs without one.
 
-The lexers that reglex generates do far less work than chroma's to produce the same tokens. At the median of 25 common languages, the Go version uses 29 times fewer CPU cycles than chroma v3.1.1, and the C version uses 170 times fewer. The price is a larger program, because each pattern becomes code. Take only the languages you need. [doc/go.md](doc/go.md#size-and-build-time) has figures.
+The lexers that reglex generates do far less work than chroma's to produce the same tokens. At the median of 25 common languages, the Go version uses 30 times fewer CPU cycles than chroma v3.1.1, and the C version uses 164 times fewer. The price is a larger program, because each pattern becomes code. Take only the languages you need. [doc/go.md](doc/go.md#size-and-build-time) has figures.
 
 The tokens are chroma's, with two exceptions: empty tokens are left out, and some runs of single-character tokens of the same type are merged into one. reglex translates all 320 XML files. Haxe, HTTP and Raku are missing, because chroma defines them in Go code and not in XML files. [doc/departures.md](doc/departures.md) lists every difference from chroma.
 
@@ -51,7 +51,7 @@ tokens, err := json.Lexer.Tokenise(`{"tea": 2.5}`)
 
 `Lexer` is a `chroma.Lexer`, so it works with chroma's styles and formatters.
 
-Speed: 45 times faster than chroma. If you need only the start and end of each token, not its text, [a different function](doc/go.md#calling) is 119 times faster than chroma.
+Speed: 44 times faster than chroma. If you need only the start and end of each token, not its text, [a different function](doc/go.md#calling) is 118 times faster than chroma.
 
 If your program needs every language and runs on Linux with an amd64 processor, use [reglex-ludicrous](https://github.com/unixfile/reglex-ludicrous) instead. Its lexers are already compiled, so the program builds in seconds. It has the same functions as chroma's package `lexers`, so in a program that uses chroma you change just one import, to `github.com/unixfile/reglex-ludicrous`. The finished program is 152 MB.
 
@@ -59,7 +59,7 @@ Speed: 45 times faster than chroma when called the same way. A function that giv
 
 If your program needs every language on any other system, or has to stay small, use [reglex-compact](https://github.com/unixfile/reglex-compact). It too has the functions of chroma's `lexers`, so you change one import, to `github.com/unixfile/reglex-compact`. The program is over 1 MB smaller than one with chroma's own lexers and builds as fast as that one.
 
-Speed: 23 times faster than chroma. reglex-compact packs the rules as data and builds its automata as it lexes. reglex-go has both as code.
+Speed: 23 times faster than chroma when called the same way. The function that gives only the positions of the tokens is 38 times faster than chroma. reglex-compact packs the rules as data and builds its automata as it lexes. reglex-go has both as code.
 
 The command writes the packages of reglex-go into a module of yours, eg to include rules of your own. `reglex compact` does the same for the package of reglex-compact:
 
@@ -80,7 +80,7 @@ reglex c out json
 cc -O2 -Iout main.c out/*.c
 ```
 
-Speed: 125 times faster than chroma, without the decoding of UTF-8.
+Speed: 127 times faster than chroma, without the decoding of UTF-8.
 
 The directory needs only a C99 compiler. [doc/c.md](doc/c.md) has a `main.c` and the build for WebAssembly.
 
@@ -254,4 +254,4 @@ Until then, nothing here has been tested on macOS or iOS. The downloads have no 
 
 reglex is under the MIT license, see [LICENSE](LICENSE). Pygments is under BSD, chroma and regexp2 under MIT. Pass on `LICENSE.reglex`, which reglex writes beside its code.
 
-[^29]: The Go version was measured through chroma's own call, `Tokenise`. The call that gives only positions takes 183 times fewer CPU cycles than chroma. All figures here are medians over the same 25 languages, with about 1 MB of real files for each, measured on one laptop. Speeds are based on elapsed time, with one text lexed at a time. The figures for C leave out the decoding of UTF-8. [doc/bench.md](doc/bench.md) has the figures for each language and explains how to repeat the benchmark.
+[^29]: The Go version was measured through chroma's own call, `Tokenise`. The call that gives only positions takes 165 times fewer CPU cycles than chroma. All figures here are medians over the same 25 languages, with about 1 MB of real files for each, measured on one laptop. Speeds are based on elapsed time, with one text lexed at a time. The figures for C leave out the decoding of UTF-8. [doc/bench.md](doc/bench.md) has the figures for each language and explains how to repeat the benchmark.

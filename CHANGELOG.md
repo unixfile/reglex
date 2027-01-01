@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.4.0
+
+The lexers are those of chroma v3.1.1.
 
 - `Spans` and `SpansAppend` in Go give an error as a third result, where they panicked before. Each call has to change: `src, spans, err := l.Spans(text)`. The calls are now the same in reglex-go and reglex-ludicrous
 - The Python package is on PyPI and has a command: `uvx reglex setup.py > setup.html` writes a file as a web page, with nothing installed first
@@ -12,7 +14,7 @@
 - The Go module [reglex-compact](https://github.com/unixfile/reglex-compact) has every language. A program that uses it is smaller than one with chroma's own lexers, and it lexes 23 times faster than they do. A program that uses chroma changes one import. `reglex compact` writes the same package, with rules of your own too
 - The search on the downloads page now accepts a whole file name, eg `main.rs`
 - The C lexers and reglex-ludicrous read the name of an embedded language past a NUL, as chroma does. Before, they lexed `typescript` followed by a NUL as TypeScript
-- Small texts made to be slow no longer hold a CPU for minutes. A file of 4 KB in LilyPond took over a minute. Fuzzing found 845 such texts. Each now takes under two seconds in every version
+- Small texts made to be slow no longer hold a CPU for minutes. A file of 4 KB in LilyPond took over a minute. Fuzzing found 845 such texts. Each now takes under two seconds in every version. For ordinary files `SpansAppend` in Go takes 2% longer at the median
 - The C lexers leave out the empty tokens of a state that loops without reading any text. Those tokens took 500 MB of memory for a file of 64 KB in Jungle
 - `Span.TokenType` in Go gives the type of a span as a chroma token type
 

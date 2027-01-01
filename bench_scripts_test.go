@@ -353,6 +353,8 @@ func TestDocSpeeds(t *testing.T) {
 	for _, w := range []struct{ row, side, name string }{
 		{"reglex-go, `Tokenise` | tokens", "", "Go"},
 		{"reglex-go, `SpansAppend` | spans", "", "Go, spans in a used list"},
+		{"reglex-compact, `Tokenise` | tokens", "", "compact Go"},
+		{"reglex-compact, `SpansAppend` | spans", "", "compact Go, spans in a used list"},
 		{"C | spans", "", "C"},
 		{"reglex-ludicrous, `Tokenise` | tokens", "ludicrous", ""},
 		{"reglex-ludicrous, `SpansAppend` | spans", "ludicrous-spans", ""},

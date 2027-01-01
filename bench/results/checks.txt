@@ -1,9 +1,9 @@
 kind: checks
-command: bench/check.sh --rev=75c4e04be31c21996a0f3397a067ba912f72ab5f -- ~/work/reglex/c78/corpus ~/work/reglex/v030-75c4e04/out/checks
-commit: 75c4e04be31c21996a0f3397a067ba912f72ab5f
+command: bench/check.sh --in-turn --rev=50968effd317850b9165b2c84392def80af2b4fd -- ~/work/reglex/c78/corpus ~/work/reglex/all-50968ef/out/checks
+commit: 50968effd317850b9165b2c84392def80af2b4fd
 scripts_committed: yes
-scripts_commit: 75c4e04be31c21996a0f3397a067ba912f72ab5f
-date: 2026-12-28T22:42:50Z
+scripts_commit: 50968effd317850b9165b2c84392def80af2b4fd
+date: 2027-01-01T02:54:13Z
 go: go1.27.1
 cc: cc (Debian 14.2.0-19) 14.2.0
 kernel: Linux 6.12.117+deb13-amd64
@@ -11,6 +11,7 @@ machine: x86_64
 chroma: v3.1.1
 regexp2: v2.10.1
 cpu_model: Intel(R) Core(TM) Ultra 5 125H
+env.GOFLAGS: -p=6
 side: instructions
 run: suite
 TestLongLiterals.left_out: 0
@@ -26,132 +27,26 @@ TestSamples.lexed_again_without_a_bound: 0
 TestCross.comparisons: 233280
 TestCross.bytes: 250252800
 TestCross.differ: 0
-TestCross.left_out: 26
-TestCross.lexed_again_without_a_bound: 1
-TestCross.left_out.0: caddyfile on terraform.actual: chroma gives up
-TestCross.left_out.1: caddyfile_directives on terraform.actual: chroma gives up
-TestCross.left_out.2: devicetree on arturo.actual: chroma gives up
-TestCross.left_out.3: devicetree on docopt/tartrazine_cli_help.actual: chroma gives up
-TestCross.left_out.4: devicetree on fish.actual: chroma gives up
-TestCross.left_out.5: devicetree on gherkin.actual: chroma gives up
-TestCross.left_out.6: devicetree on modelica.actual: chroma gives up
-TestCross.left_out.7: devicetree on openedgeabl.actual: chroma gives up
-TestCross.left_out.8: devicetree on python/test_complex_file1.actual: chroma gives up
-TestCross.left_out.9: devicetree on qml.actual: chroma gives up
-TestCross.left_out.10: devicetree on ring.actual: chroma gives up
-TestCross.left_out.11: devicetree on vala.actual: chroma gives up
-TestCross.left_out.12: devicetree on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.13: devicetree on yang.actual: chroma gives up
-TestCross.left_out.14: devicetree on zig.actual: chroma gives up
-TestCross.left_out.15: fortranfixed on wat.actual: chroma gives up
-TestCross.left_out.16: jsonata on tlaplus.actual: chroma gives up
-TestCross.left_out.17: luau on docopt/tartrazine_cli_help.actual: chroma gives up
-TestCross.left_out.18: luau on fish.actual: chroma gives up
-TestCross.left_out.19: luau on gherkin.actual: chroma gives up
-TestCross.left_out.20: luau on org.actual: chroma gives up
-TestCross.left_out.21: luau on qml.actual: chroma gives up
-TestCross.left_out.22: luau on ring.actual: chroma gives up
-TestCross.left_out.23: luau on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.24: v on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.25: v_shell on yaml.long-whitespace.actual: chroma gives up
-TestRules.rules: 9829
-TestRules.comparisons: 8580157
-TestRules.differ: 0
-TestRules.rules_out_of_steps: 0
-TestRules.rules_out_of_time_in_chroma: 0
-TestMatchFilename.comparisons: 20922
-TestMatchFilename.with_a_lexer: 15233
-TestBackreferenceFolds.comparisons: 13
-TestBackreferenceFolds.bytes: 197
-TestBackreferenceFolds.differ: 0
-TestBackreferenceFolds.left_out: 0
-TestBackreferenceFolds.lexed_again_without_a_bound: 0
-TestGenerated.comparisons: 48000
-TestGenerated.bytes: 8016455
-TestGenerated.differ: 0
-TestGenerated.left_out: 0
-TestGenerated.lexed_again_without_a_bound: 0
-tests.passed: 93
-tests.failed: 
-tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestCorpus TestCorpusSums TestEdges TestFuzz TestUsageIsDocopt TestGeneratedConfig TestReleaseRefuses TestRelease TestReleaseLexers TestReleaseNpm TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
-side: instructions
-run: corpus, 40 files
-TestCorpus.files_of_a_language: 40
-TestCorpus.languages: 266
-TestCorpus.no_files: angular2 arangodb_aql atl caddyfile_directives cfengine3 cfstatement core dbml docopt garden gas gdscript3 genshi_html go_html_template gooo hemlock hlb hyprlang igor influxdb_line_protocol io iscdhcpd jsonata jungle kakoune lispex lox markless mason materialize_sql_dialect microcad morrowindscript natural ndisasm octave onesenterprise phtml plutus_core powerquery psl python_2 rgbasm spade stas tablegen topaz tradingview typoscriptcssdata typoscripthtmldata v_shell vala wdte z80_assembly zed
-TestCorpus.languages_without_a_sample: 68
-TestCorpus.comparisons: 4066
-TestCorpus.bytes: 22335702
-TestCorpus.differ: 0
-TestCorpus.left_out: 0
-TestCorpus.lexed_again_without_a_bound: 0
-tests.passed: 1
-tests.failed: 
-tests.skipped: 
-side: instructions
-run: corpus, 600 files
-TestCorpus.files_of_a_language: 600
-TestCorpus.languages: 266
-TestCorpus.no_files: angular2 arangodb_aql atl caddyfile_directives cfengine3 cfstatement core dbml docopt garden gas gdscript3 genshi_html go_html_template gooo hemlock hlb hyprlang igor influxdb_line_protocol io iscdhcpd jsonata jungle kakoune lispex lox markless mason materialize_sql_dialect microcad morrowindscript natural ndisasm octave onesenterprise phtml plutus_core powerquery psl python_2 rgbasm spade stas tablegen topaz tradingview typoscriptcssdata typoscripthtmldata v_shell vala wdte z80_assembly zed
-TestCorpus.languages_without_a_sample: 68
-TestCorpus.comparisons: 29770
-TestCorpus.bytes: 171274234
-TestCorpus.differ: 0
-TestCorpus.left_out: 0
-TestCorpus.lexed_again_without_a_bound: 0
-tests.passed: 1
-tests.failed: 
-tests.skipped: 
-side: instructions
-run: edges
-TestEdges.transitions: 29173825
-TestEdges.taken: 28942342
-TestEdges.ways: 1129716
-TestEdges.ways_gone: 587571
-TestEdges.comparisons: 57882935
-TestEdges.bytes: 587702987
-TestEdges.differ: 0
-TestEdges.left_out: 0
-tests.passed: 1
-tests.failed: 
-tests.skipped: 
-side: Go
-run: suite
-TestLongLiterals.left_out: 0
-TestSamples.languages: 320
-TestSamples.languages_without_a_sample: 73
-TestSamples.rules: 11523
-TestSamples.instructions: 668424
-TestSamples.comparisons: 720
-TestSamples.bytes: 769036
-TestSamples.differ: 0
-TestSamples.left_out: 0
-TestSamples.lexed_again_without_a_bound: 0
-TestCross.comparisons: 233280
-TestCross.bytes: 250252800
-TestCross.differ: 0
-TestCross.left_out: 20
+TestCross.left_out: 18
 TestCross.lexed_again_without_a_bound: 0
 TestCross.left_out.0: caddyfile on terraform.actual: chroma gives up
 TestCross.left_out.1: caddyfile_directives on terraform.actual: chroma gives up
 TestCross.left_out.2: devicetree on docopt/tartrazine_cli_help.actual: chroma gives up
 TestCross.left_out.3: devicetree on fish.actual: chroma gives up
-TestCross.left_out.4: devicetree on gherkin.actual: chroma gives up
-TestCross.left_out.5: devicetree on modelica.actual: chroma gives up
-TestCross.left_out.6: devicetree on openedgeabl.actual: chroma gives up
-TestCross.left_out.7: devicetree on python/test_complex_file1.actual: chroma gives up
-TestCross.left_out.8: devicetree on qml.actual: chroma gives up
-TestCross.left_out.9: devicetree on ring.actual: chroma gives up
-TestCross.left_out.10: devicetree on vala.actual: chroma gives up
-TestCross.left_out.11: devicetree on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.12: devicetree on yang.actual: chroma gives up
-TestCross.left_out.13: devicetree on zig.actual: chroma gives up
-TestCross.left_out.14: luau on fish.actual: chroma gives up
-TestCross.left_out.15: luau on org.actual: chroma gives up
-TestCross.left_out.16: luau on qml.actual: chroma gives up
-TestCross.left_out.17: luau on ring.actual: chroma gives up
-TestCross.left_out.18: luau on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.19: v_shell on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.4: devicetree on modelica.actual: chroma gives up
+TestCross.left_out.5: devicetree on openedgeabl.actual: chroma gives up
+TestCross.left_out.6: devicetree on python/test_complex_file1.actual: chroma gives up
+TestCross.left_out.7: devicetree on qml.actual: chroma gives up
+TestCross.left_out.8: devicetree on ring.actual: chroma gives up
+TestCross.left_out.9: devicetree on vala.actual: chroma gives up
+TestCross.left_out.10: devicetree on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.11: devicetree on yang.actual: chroma gives up
+TestCross.left_out.12: devicetree on zig.actual: chroma gives up
+TestCross.left_out.13: luau on fish.actual: chroma gives up
+TestCross.left_out.14: luau on org.actual: chroma gives up
+TestCross.left_out.15: luau on qml.actual: chroma gives up
+TestCross.left_out.16: luau on ring.actual: chroma gives up
+TestCross.left_out.17: luau on yaml.long-whitespace.actual: chroma gives up
 TestRules.rules: 9829
 TestRules.comparisons: 8580157
 TestRules.differ: 0
@@ -169,9 +64,105 @@ TestGenerated.bytes: 8016455
 TestGenerated.differ: 0
 TestGenerated.left_out: 0
 TestGenerated.lexed_again_without_a_bound: 0
-tests.passed: 95
+tests.passed: 111
 tests.failed: 
-tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestCorpus TestCorpusSums TestEdges TestFuzz TestUsageIsDocopt TestReleaseRefuses TestRelease TestReleaseLexers TestReleaseNpm TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
+tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestWriteTexts TestCorpus TestCorpusSums TestEdges TestFuzz TestUsageIsDocopt TestPythonUsageIsDocopt TestGeneratedConfig TestReleaseRefuses TestRelease TestReleaseGo TestReleaseCompact TestReleaseLexers TestReleaseNpm TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
+side: instructions
+run: corpus, 40 files
+TestCorpus.files_of_a_language: 40
+TestCorpus.languages: 266
+TestCorpus.no_files: angular2 arangodb_aql atl caddyfile_directives cfengine3 cfstatement core dbml docopt garden gas gdscript3 genshi_html go_html_template gooo hemlock hlb hyprlang igor influxdb_line_protocol io iscdhcpd jsonata jungle kakoune lispex lox markless mason materialize_sql_dialect microcad morrowindscript natural ndisasm octave onesenterprise phtml plutus_core powerquery psl python_2 rgbasm spade stas tablegen topaz tradingview typoscriptcssdata typoscripthtmldata v_shell vala wdte z80_assembly zed
+TestCorpus.languages_without_a_sample: 68
+TestCorpus.comparisons: 4066
+TestCorpus.bytes: 22335702
+TestCorpus.differ: 0
+TestCorpus.left_out: 0
+TestCorpus.lexed_again_without_a_bound: 0
+tests.passed: 1
+tests.failed: 
+tests.skipped: 
+side: instructions
+run: corpus, 600 files
+TestCorpus.files_of_a_language: 600
+TestCorpus.languages: 266
+TestCorpus.no_files: angular2 arangodb_aql atl caddyfile_directives cfengine3 cfstatement core dbml docopt garden gas gdscript3 genshi_html go_html_template gooo hemlock hlb hyprlang igor influxdb_line_protocol io iscdhcpd jsonata jungle kakoune lispex lox markless mason materialize_sql_dialect microcad morrowindscript natural ndisasm octave onesenterprise phtml plutus_core powerquery psl python_2 rgbasm spade stas tablegen topaz tradingview typoscriptcssdata typoscripthtmldata v_shell vala wdte z80_assembly zed
+TestCorpus.languages_without_a_sample: 68
+TestCorpus.comparisons: 29770
+TestCorpus.bytes: 171274234
+TestCorpus.differ: 0
+TestCorpus.left_out: 0
+TestCorpus.lexed_again_without_a_bound: 0
+tests.passed: 1
+tests.failed: 
+tests.skipped: 
+side: instructions
+run: edges
+TestEdges.transitions: 29173825
+TestEdges.taken: 28942342
+TestEdges.ways: 1129716
+TestEdges.ways_gone: 587605
+TestEdges.comparisons: 57882956
+TestEdges.bytes: 587703885
+TestEdges.differ: 0
+TestEdges.left_out: 0
+tests.passed: 1
+tests.failed: 
+tests.skipped: 
+side: Go
+run: suite
+TestLongLiterals.left_out: 0
+TestSamples.languages: 320
+TestSamples.languages_without_a_sample: 73
+TestSamples.rules: 11523
+TestSamples.instructions: 668424
+TestSamples.comparisons: 720
+TestSamples.bytes: 769036
+TestSamples.differ: 0
+TestSamples.left_out: 0
+TestSamples.lexed_again_without_a_bound: 0
+TestCross.comparisons: 233280
+TestCross.bytes: 250252800
+TestCross.differ: 0
+TestCross.left_out: 18
+TestCross.lexed_again_without_a_bound: 0
+TestCross.left_out.0: caddyfile on terraform.actual: chroma gives up
+TestCross.left_out.1: caddyfile_directives on terraform.actual: chroma gives up
+TestCross.left_out.2: devicetree on docopt/tartrazine_cli_help.actual: chroma gives up
+TestCross.left_out.3: devicetree on fish.actual: chroma gives up
+TestCross.left_out.4: devicetree on modelica.actual: chroma gives up
+TestCross.left_out.5: devicetree on openedgeabl.actual: chroma gives up
+TestCross.left_out.6: devicetree on python/test_complex_file1.actual: chroma gives up
+TestCross.left_out.7: devicetree on qml.actual: chroma gives up
+TestCross.left_out.8: devicetree on ring.actual: chroma gives up
+TestCross.left_out.9: devicetree on vala.actual: chroma gives up
+TestCross.left_out.10: devicetree on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.11: devicetree on yang.actual: chroma gives up
+TestCross.left_out.12: devicetree on zig.actual: chroma gives up
+TestCross.left_out.13: luau on fish.actual: chroma gives up
+TestCross.left_out.14: luau on org.actual: chroma gives up
+TestCross.left_out.15: luau on qml.actual: chroma gives up
+TestCross.left_out.16: luau on ring.actual: chroma gives up
+TestCross.left_out.17: luau on yaml.long-whitespace.actual: chroma gives up
+TestRules.rules: 9829
+TestRules.comparisons: 8580157
+TestRules.differ: 0
+TestRules.rules_out_of_steps: 0
+TestRules.rules_out_of_time_in_chroma: 0
+TestMatchFilename.comparisons: 20922
+TestMatchFilename.with_a_lexer: 15233
+TestBackreferenceFolds.comparisons: 13
+TestBackreferenceFolds.bytes: 197
+TestBackreferenceFolds.differ: 0
+TestBackreferenceFolds.left_out: 0
+TestBackreferenceFolds.lexed_again_without_a_bound: 0
+TestGenerated.comparisons: 48000
+TestGenerated.bytes: 8016455
+TestGenerated.differ: 0
+TestGenerated.left_out: 0
+TestGenerated.lexed_again_without_a_bound: 0
+tests.passed: 113
+tests.failed: 
+tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestWriteTexts TestCorpus TestCorpusSums TestEdges TestFuzz TestUsageIsDocopt TestPythonUsageIsDocopt TestReleaseRefuses TestRelease TestReleaseGo TestReleaseCompact TestReleaseLexers TestReleaseNpm TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
 side: Go
 run: corpus, 40 files
 TestCorpus.files_of_a_language: 40
@@ -205,9 +196,9 @@ run: edges
 TestEdges.transitions: 29173825
 TestEdges.taken: 28942342
 TestEdges.ways: 1129716
-TestEdges.ways_gone: 587571
-TestEdges.comparisons: 57882935
-TestEdges.bytes: 587702987
+TestEdges.ways_gone: 587605
+TestEdges.comparisons: 57882956
+TestEdges.bytes: 587703885
 TestEdges.differ: 0
 TestEdges.left_out: 0
 tests.passed: 1
@@ -228,34 +219,26 @@ TestSamples.lexed_again_without_a_bound: 0
 TestCross.comparisons: 233280
 TestCross.bytes: 250252800
 TestCross.differ: 0
-TestCross.left_out: 26
+TestCross.left_out: 18
 TestCross.lexed_again_without_a_bound: 0
 TestCross.left_out.0: caddyfile on terraform.actual: chroma gives up
 TestCross.left_out.1: caddyfile_directives on terraform.actual: chroma gives up
-TestCross.left_out.2: devicetree on arturo.actual: chroma gives up
-TestCross.left_out.3: devicetree on docopt/tartrazine_cli_help.actual: chroma gives up
-TestCross.left_out.4: devicetree on fish.actual: chroma gives up
-TestCross.left_out.5: devicetree on gherkin.actual: chroma gives up
-TestCross.left_out.6: devicetree on modelica.actual: chroma gives up
-TestCross.left_out.7: devicetree on openedgeabl.actual: chroma gives up
-TestCross.left_out.8: devicetree on python/test_complex_file1.actual: chroma gives up
-TestCross.left_out.9: devicetree on qml.actual: chroma gives up
-TestCross.left_out.10: devicetree on ring.actual: chroma gives up
-TestCross.left_out.11: devicetree on vala.actual: chroma gives up
-TestCross.left_out.12: devicetree on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.13: devicetree on yang.actual: chroma gives up
-TestCross.left_out.14: devicetree on zig.actual: chroma gives up
-TestCross.left_out.15: fortranfixed on wat.actual: chroma gives up
-TestCross.left_out.16: jsonata on tlaplus.actual: chroma gives up
-TestCross.left_out.17: luau on docopt/tartrazine_cli_help.actual: chroma gives up
-TestCross.left_out.18: luau on fish.actual: chroma gives up
-TestCross.left_out.19: luau on gherkin.actual: chroma gives up
-TestCross.left_out.20: luau on org.actual: chroma gives up
-TestCross.left_out.21: luau on qml.actual: chroma gives up
-TestCross.left_out.22: luau on ring.actual: chroma gives up
-TestCross.left_out.23: luau on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.24: v on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.25: v_shell on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.2: devicetree on docopt/tartrazine_cli_help.actual: chroma gives up
+TestCross.left_out.3: devicetree on fish.actual: chroma gives up
+TestCross.left_out.4: devicetree on modelica.actual: chroma gives up
+TestCross.left_out.5: devicetree on openedgeabl.actual: chroma gives up
+TestCross.left_out.6: devicetree on python/test_complex_file1.actual: chroma gives up
+TestCross.left_out.7: devicetree on qml.actual: chroma gives up
+TestCross.left_out.8: devicetree on ring.actual: chroma gives up
+TestCross.left_out.9: devicetree on vala.actual: chroma gives up
+TestCross.left_out.10: devicetree on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.11: devicetree on yang.actual: chroma gives up
+TestCross.left_out.12: devicetree on zig.actual: chroma gives up
+TestCross.left_out.13: luau on fish.actual: chroma gives up
+TestCross.left_out.14: luau on org.actual: chroma gives up
+TestCross.left_out.15: luau on qml.actual: chroma gives up
+TestCross.left_out.16: luau on ring.actual: chroma gives up
+TestCross.left_out.17: luau on yaml.long-whitespace.actual: chroma gives up
 TestRules.rules: 9829
 TestRules.comparisons: 8580157
 TestRules.differ: 0
@@ -273,9 +256,9 @@ TestGenerated.bytes: 8016455
 TestGenerated.differ: 0
 TestGenerated.left_out: 0
 TestGenerated.lexed_again_without_a_bound: 0
-tests.passed: 95
+tests.passed: 113
 tests.failed: 
-tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestCorpus TestCorpusSums TestEdges TestFuzz TestUsageIsDocopt TestGeneratedConfig TestReleaseRefuses TestRelease TestReleaseLexers TestReleaseNpm TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
+tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestWriteTexts TestCorpus TestCorpusSums TestEdges TestFuzz TestUsageIsDocopt TestPythonUsageIsDocopt TestGeneratedConfig TestReleaseRefuses TestRelease TestReleaseGo TestReleaseCompact TestReleaseLexers TestReleaseNpm TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
 side: C
 run: corpus, 40 files
 TestCorpus.files_of_a_language: 40
@@ -309,9 +292,9 @@ run: edges
 TestEdges.transitions: 29173825
 TestEdges.taken: 28942342
 TestEdges.ways: 1129716
-TestEdges.ways_gone: 587571
-TestEdges.comparisons: 57882935
-TestEdges.bytes: 587702987
+TestEdges.ways_gone: 587605
+TestEdges.comparisons: 57882956
+TestEdges.bytes: 587703885
 TestEdges.differ: 0
 TestEdges.left_out: 0
 tests.passed: 1
@@ -332,33 +315,26 @@ TestSamples.lexed_again_without_a_bound: 0
 TestCross.comparisons: 233280
 TestCross.bytes: 250252800
 TestCross.differ: 0
-TestCross.left_out: 25
+TestCross.left_out: 18
 TestCross.lexed_again_without_a_bound: 0
 TestCross.left_out.0: caddyfile on terraform.actual: chroma gives up
 TestCross.left_out.1: caddyfile_directives on terraform.actual: chroma gives up
-TestCross.left_out.2: devicetree on arturo.actual: chroma gives up
-TestCross.left_out.3: devicetree on docopt/tartrazine_cli_help.actual: chroma gives up
-TestCross.left_out.4: devicetree on fish.actual: chroma gives up
-TestCross.left_out.5: devicetree on gherkin.actual: chroma gives up
-TestCross.left_out.6: devicetree on modelica.actual: chroma gives up
-TestCross.left_out.7: devicetree on openedgeabl.actual: chroma gives up
-TestCross.left_out.8: devicetree on python/test_complex_file1.actual: chroma gives up
-TestCross.left_out.9: devicetree on qml.actual: chroma gives up
-TestCross.left_out.10: devicetree on ring.actual: chroma gives up
-TestCross.left_out.11: devicetree on vala.actual: chroma gives up
-TestCross.left_out.12: devicetree on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.13: devicetree on yang.actual: chroma gives up
-TestCross.left_out.14: devicetree on zig.actual: chroma gives up
-TestCross.left_out.15: fortranfixed on wat.actual: chroma gives up
-TestCross.left_out.16: jsonata on tlaplus.actual: chroma gives up
-TestCross.left_out.17: luau on docopt/tartrazine_cli_help.actual: chroma gives up
-TestCross.left_out.18: luau on fish.actual: chroma gives up
-TestCross.left_out.19: luau on org.actual: chroma gives up
-TestCross.left_out.20: luau on qml.actual: chroma gives up
-TestCross.left_out.21: luau on ring.actual: chroma gives up
-TestCross.left_out.22: luau on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.23: v on yaml.long-whitespace.actual: chroma gives up
-TestCross.left_out.24: v_shell on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.2: devicetree on docopt/tartrazine_cli_help.actual: chroma gives up
+TestCross.left_out.3: devicetree on fish.actual: chroma gives up
+TestCross.left_out.4: devicetree on modelica.actual: chroma gives up
+TestCross.left_out.5: devicetree on openedgeabl.actual: chroma gives up
+TestCross.left_out.6: devicetree on python/test_complex_file1.actual: chroma gives up
+TestCross.left_out.7: devicetree on qml.actual: chroma gives up
+TestCross.left_out.8: devicetree on ring.actual: chroma gives up
+TestCross.left_out.9: devicetree on vala.actual: chroma gives up
+TestCross.left_out.10: devicetree on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.11: devicetree on yang.actual: chroma gives up
+TestCross.left_out.12: devicetree on zig.actual: chroma gives up
+TestCross.left_out.13: luau on fish.actual: chroma gives up
+TestCross.left_out.14: luau on org.actual: chroma gives up
+TestCross.left_out.15: luau on qml.actual: chroma gives up
+TestCross.left_out.16: luau on ring.actual: chroma gives up
+TestCross.left_out.17: luau on yaml.long-whitespace.actual: chroma gives up
 TestRules.rules: 9829
 TestRules.comparisons: 8580157
 TestRules.differ: 0
@@ -376,9 +352,9 @@ TestGenerated.bytes: 8016455
 TestGenerated.differ: 0
 TestGenerated.left_out: 0
 TestGenerated.lexed_again_without_a_bound: 0
-tests.passed: 94
+tests.passed: 112
 tests.failed: 
-tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestCorpus TestCorpusSums TestEdges TestFuzz TestJSTime TestUsageIsDocopt TestGeneratedConfig TestReleaseRefuses TestRelease TestReleaseLexers TestReleaseNpm TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
+tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestWriteTexts TestCorpus TestCorpusSums TestEdges TestFuzz TestJSTime TestUsageIsDocopt TestPythonUsageIsDocopt TestGeneratedConfig TestReleaseRefuses TestRelease TestReleaseGo TestReleaseCompact TestReleaseLexers TestReleaseNpm TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
 side: JavaScript
 run: corpus, 40 files
 TestCorpus.files_of_a_language: 40
@@ -412,13 +388,109 @@ run: edges
 TestEdges.transitions: 29173825
 TestEdges.taken: 28942342
 TestEdges.ways: 1129716
-TestEdges.ways_gone: 587571
-TestEdges.comparisons: 57882935
-TestEdges.bytes: 587702987
+TestEdges.ways_gone: 587605
+TestEdges.comparisons: 57882956
+TestEdges.bytes: 587703885
 TestEdges.differ: 0
 TestEdges.left_out: 0
 tests.passed: 1
 tests.failed: 
 tests.skipped: 
-seconds: 3319
+side: compact
+run: suite
+TestLongLiterals.left_out: 0
+TestSamples.languages: 322
+TestSamples.languages_without_a_sample: 74
+TestSamples.rules: 11815
+TestSamples.instructions: 675515
+TestSamples.comparisons: 726
+TestSamples.bytes: 769595
+TestSamples.differ: 0
+TestSamples.left_out: 0
+TestSamples.lexed_again_without_a_bound: 0
+TestCross.comparisons: 234738
+TestCross.bytes: 251816880
+TestCross.differ: 0
+TestCross.left_out: 18
+TestCross.lexed_again_without_a_bound: 0
+TestCross.left_out.0: caddyfile on terraform.actual: chroma gives up
+TestCross.left_out.1: caddyfile_directives on terraform.actual: chroma gives up
+TestCross.left_out.2: devicetree on docopt/tartrazine_cli_help.actual: chroma gives up
+TestCross.left_out.3: devicetree on fish.actual: chroma gives up
+TestCross.left_out.4: devicetree on modelica.actual: chroma gives up
+TestCross.left_out.5: devicetree on openedgeabl.actual: chroma gives up
+TestCross.left_out.6: devicetree on python/test_complex_file1.actual: chroma gives up
+TestCross.left_out.7: devicetree on qml.actual: chroma gives up
+TestCross.left_out.8: devicetree on ring.actual: chroma gives up
+TestCross.left_out.9: devicetree on vala.actual: chroma gives up
+TestCross.left_out.10: devicetree on yaml.long-whitespace.actual: chroma gives up
+TestCross.left_out.11: devicetree on yang.actual: chroma gives up
+TestCross.left_out.12: devicetree on zig.actual: chroma gives up
+TestCross.left_out.13: luau on fish.actual: chroma gives up
+TestCross.left_out.14: luau on org.actual: chroma gives up
+TestCross.left_out.15: luau on qml.actual: chroma gives up
+TestCross.left_out.16: luau on ring.actual: chroma gives up
+TestCross.left_out.17: luau on yaml.long-whitespace.actual: chroma gives up
+TestRules.rules: 9926
+TestRules.comparisons: 8596539
+TestRules.differ: 0
+TestRules.rules_out_of_steps: 0
+TestRules.rules_out_of_time_in_chroma: 0
+TestMatchFilename.comparisons: 20984
+TestMatchFilename.with_a_lexer: 15283
+TestBackreferenceFolds.comparisons: 13
+TestBackreferenceFolds.bytes: 197
+TestBackreferenceFolds.differ: 0
+TestBackreferenceFolds.left_out: 0
+TestBackreferenceFolds.lexed_again_without_a_bound: 0
+TestGenerated.comparisons: 48300
+TestGenerated.bytes: 8053385
+TestGenerated.differ: 0
+TestGenerated.left_out: 0
+TestGenerated.lexed_again_without_a_bound: 0
+tests.passed: 114
+tests.failed: 
+tests.skipped: TestAutomatonStats TestBenchUsageIsDocopt TestWriteTexts TestCorpus TestCorpusSums TestEdges TestFuzz TestUsageIsDocopt TestPythonUsageIsDocopt TestReleaseRefuses TestRelease TestReleaseGo TestReleaseCompact TestReleaseLexers TestReleaseNpm TestReleaseTooLarge TestDeployRefuses TestWriteC TestWriteGo
+side: compact
+run: corpus, 40 files
+TestCorpus.files_of_a_language: 40
+TestCorpus.languages: 268
+TestCorpus.no_files: angular2 arangodb_aql atl caddyfile_directives cfengine3 cfstatement core dbml docopt garden gas gdscript3 genshi_html go_html_template gooo hemlock hlb hyprlang igor influxdb_line_protocol io iscdhcpd jsonata jungle kakoune lispex lox markless mason materialize_sql_dialect microcad morrowindscript natural ndisasm octave onesenterprise phtml plutus_core powerquery psl python_2 rgbasm spade stas tablegen topaz tradingview typoscriptcssdata typoscripthtmldata v_shell vala wdte z80_assembly zed
+TestCorpus.languages_without_a_sample: 69
+TestCorpus.comparisons: 4074
+TestCorpus.bytes: 22513169
+TestCorpus.differ: 0
+TestCorpus.left_out: 0
+TestCorpus.lexed_again_without_a_bound: 0
+tests.passed: 1
+tests.failed: 
+tests.skipped: 
+side: compact
+run: corpus, 600 files
+TestCorpus.files_of_a_language: 600
+TestCorpus.languages: 268
+TestCorpus.no_files: angular2 arangodb_aql atl caddyfile_directives cfengine3 cfstatement core dbml docopt garden gas gdscript3 genshi_html go_html_template gooo hemlock hlb hyprlang igor influxdb_line_protocol io iscdhcpd jsonata jungle kakoune lispex lox markless mason materialize_sql_dialect microcad morrowindscript natural ndisasm octave onesenterprise phtml plutus_core powerquery psl python_2 rgbasm spade stas tablegen topaz tradingview typoscriptcssdata typoscripthtmldata v_shell vala wdte z80_assembly zed
+TestCorpus.languages_without_a_sample: 69
+TestCorpus.comparisons: 29778
+TestCorpus.bytes: 171451701
+TestCorpus.differ: 0
+TestCorpus.left_out: 0
+TestCorpus.lexed_again_without_a_bound: 0
+tests.passed: 1
+tests.failed: 
+tests.skipped: 
+side: compact
+run: edges
+TestEdges.transitions: 29236654
+TestEdges.taken: 29005063
+TestEdges.ways: 1140881
+TestEdges.ways_gone: 594262
+TestEdges.comparisons: 58008436
+TestEdges.bytes: 588714541
+TestEdges.differ: 0
+TestEdges.left_out: 0
+tests.passed: 1
+tests.failed: 
+tests.skipped: 
+seconds: 4214
 result: ok
