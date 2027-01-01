@@ -281,7 +281,8 @@ func TestReleaseCompact(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(at, "go.sum"), sums)
-	run(t, at, "go", "test", "./...")
+	// go mod tidy, which the release runs, would need the network here.
+	run(t, at, "go", "test", "-mod=mod", "./...")
 }
 
 // TestReleaseLexers unpacks the archives of the lexers as C and as
