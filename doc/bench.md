@@ -1,6 +1,6 @@
 # Speed
 
-Over 25 languages the generated Go takes a median 30 times fewer CPU cycles than chroma v3.1.1 and the generated C 164 times fewer. By wall time they are 44 and 127 times faster.
+Over 25 languages the generated Go takes a median 30 times fewer CPU cycles than chroma v3.1.1 and the generated C 164 times fewer. By wall time they are 44 and 127 times faster, and the compact Go is 23 times faster.
 
 Cycles lead here because they count all the work. Go's garbage collector runs on other cores, so its work hardly shows in the wall time. With it the generated Go takes 57.8 cycles a byte, and 22.4 without.
 

@@ -199,7 +199,8 @@ type page struct {
 	URL, Rev, Short, Version, Chroma string
 	Pushed                           bool
 	Commit, CommitShort              string // of the page, if REGLEX is of another
-	GoFaster, CFaster, Over          string // by wall time, over so many languages
+	GoFaster, CFaster, CompactFaster string // by wall time
+	Over                             string // so many languages
 	Letters                          []letter
 	Languages                        int
 	Themes                           []theme
@@ -351,7 +352,7 @@ func (p *page) readVersion(text string) {
 	}
 }
 
-var figures = regexp.MustCompile(`Over (\d+) languages the generated Go .*\. By wall time they are (\d+) and (\d+) times faster`)
+var figures = regexp.MustCompile(`Over (\d+) languages the generated Go .*\. By wall time they are (\d+) and (\d+) times faster, and the compact Go is (\d+) times faster`)
 
 // readFigures takes the speeds from the doc that presents them, so that
 // the page never says another.
@@ -364,7 +365,7 @@ func (p *page) readFigures(doc string) error {
 	if m == nil {
 		return failf(syscall.EINVAL, "%s does not give the median speeds in the words the page reads", doc)
 	}
-	p.Over, p.GoFaster, p.CFaster = string(m[1]), string(m[2]), string(m[3])
+	p.Over, p.GoFaster, p.CFaster, p.CompactFaster = string(m[1]), string(m[2]), string(m[3]), string(m[4])
 	return nil
 }
 
