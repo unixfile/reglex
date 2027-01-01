@@ -10,7 +10,7 @@ out=
 usage() {
 	cat <<'EOF'
 Usage:
-  check.sh [--rev=REV] [--resume] [--] CORPUS OUT
+  check.sh [--rev=REV] [--in-turn] [--resume] [--] CORPUS OUT
   check.sh -h | --help
   check.sh -V | --version
 
@@ -29,6 +29,8 @@ passed in OUT, for --resume.
 
 Options:
   --rev=REV     Check the commit REV [default: HEAD].
+  --in-turn     Check one version of the lexers after another. All at once
+                need more than 16 GB of memory.
   --resume      Go on with the run in OUT that stopped, with the tests that
                 did not pass yet. Give the other options as before.
   -h --help     Show this screen.
@@ -97,7 +99,7 @@ stopped() {
 }
 
 main() {
-	local rev=HEAD corpus='' resume='' arg='' args='' tree='' failed='' vm='' go='' c='' js='' small='' f='' n=''
+	local rev=HEAD corpus='' resume='' arg='' args='' tree='' failed='' turns='' sides='' f='' n='' missing=''
 	for arg in "$@"; do
 		[ "$arg" = --resume ] || args="$args${args:+ }$arg"
 	done
@@ -111,6 +113,7 @@ main() {
 			version
 			exit 0
 			;;
+		--in-turn) turns=yes ;;
 		--resume) resume=yes ;;
 		--rev=*) rev=${1#*=} ;;
 		--rev)
@@ -163,26 +166,22 @@ main() {
 	cd -- "$tree"
 	# The five at once save most of the time, but under their load chroma
 	# gives up on some more texts, which are then left out.
-	side instructions '' "$corpus" "$out" &
-	vm=$!
-	side Go gen "$corpus" "$out" &
-	go=$!
-	side C c "$corpus" "$out" &
-	c=$!
-	side JavaScript node "$corpus" "$out" &
-	js=$!
-	side compact compact "$corpus" "$out" &
-	small=$!
-	wait "$vm" || failed='the tests on the instructions'
-	wait "$go" || failed="$failed${failed:+, }the tests on the Go"
-	wait "$c" || failed="$failed${failed:+, }the tests on the C"
-	wait "$js" || failed="$failed${failed:+, }the tests on the JavaScript"
-	wait "$small" || failed="$failed${failed:+, }the tests on the compact Go"
-	for f in instructions Go C JavaScript compact; do
+	sides='instructions: Go:gen C:c JavaScript:node compact:compact'
+	for f in $sides; do
+		side "${f%:*}" "${f#*:}" "$corpus" "$out" &
+		[ -z "$turns" ] || wait "$!" || :
+	done
+	wait
+	for f in $sides; do
+		f=${f%:*}
+		missing=
 		for n in '' -corpus-40 -corpus-600 -edges; do
+			[ -e "$out/$f$n.log.passed" ] || missing=yes
 			cat -- "$out/$f$n.log.record" >>"$record"
 			rm -f -- "$out/$f$n.log.record" "$out/$f$n.log.passed"
 		done
+		[ "$f" != compact ] || f='compact Go'
+		[ -z "$missing" ] || failed="$failed${failed:+, }the tests on the $f"
 	done
 	if [ -n "$failed" ]; then
 		step=$failed

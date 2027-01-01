@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -153,6 +154,32 @@ func readLines(t *testing.T, path string) []string {
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 }
 
+// TestCheckInTurn checks that check.sh --in-turn ends the runs of one side
+// before it begins those of the next, and names a side that failed.
+func TestCheckInTurn(t *testing.T) {
+	const slow = "'test -tags '*)\n\techo \"$*\" >>\"$FAKE/calls\"\n"
+	if strings.Count(fakeGo, slow) != 1 {
+		t.Fatal("fakeGo has changed")
+	}
+	repo, fake, env := benchRepo(t, map[string]string{"testdata/corpus/fetch.sh": "#!/bin/sh\n"},
+		map[string]string{"node": "#!/bin/sh\n", "go": strings.Replace(fakeGo, slow,
+			slow+"\tcase \"$*\" in 'test -tags gen '*TestEdges*) exit 1 ;; 'test -tags  '*) sleep 0.1 ;; esac\n", 1)})
+	msg, code := runScript(t, env, filepath.Join(repo, "bench/check.sh"), "--in-turn", "corpus", filepath.Join(fake, "out"))
+	if code != 5 || !strings.Contains(msg, "failed: the tests on the Go, see") {
+		t.Errorf("exit %d, want 5 for the Go alone\n%s", code, msg)
+	}
+	var order []string
+	for _, l := range readLines(t, filepath.Join(fake, "calls")) {
+		tags, _, _ := strings.Cut(strings.TrimPrefix(l, "test -tags "), " ")
+		order = append(order, tags)
+	}
+	want := strings.Split(strings.Repeat(",", 4)+strings.Repeat("gen,", 4)+strings.Repeat("c,", 4)+
+		strings.Repeat("node,", 4)+strings.TrimSuffix(strings.Repeat("compact,", 4), ","), ",")
+	if !slices.Equal(order, want) {
+		t.Errorf("the sides ran as %q, want %q", order, want)
+	}
+}
+
 // TestCheckResumes stops check.sh in one of its 20 runs of the tests and
 // goes on with it: those that passed do not run again, and the record holds
 // all 20.
@@ -241,6 +268,7 @@ func TestAll(t *testing.T) {
 			{"", 143, "", []string{check, bench}},
 			{"", 0, "", []string{bench}},
 		}},
+		{"in turn", nil, []call{{"--in-turn", 0, "", []string{"check.sh --in-turn", bench}}}},
 		{"other options", nil, []call{
 			{"", 0, "", []string{check, bench}},
 			{"--all-langs", 22, "the run in", nil},

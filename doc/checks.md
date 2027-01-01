@@ -14,6 +14,8 @@ bench/table.py --against=bench/results/checks.txt < OUT/record.txt
 
 `OUT/record.txt` holds what ran, on what and the counts. The first `table.py` prints the table below, the second compares the counts with the recorded ones, [bench/results/checks.txt](../bench/results/checks.txt). The same result means equal counts, but for the texts left out, since chroma gives up by the clock. A text on which a lexer differs from chroma is kept whole in `OUT`.
 
+All versions are checked at once, which needs more than 16 GB of memory. `--in-turn` checks one after another, here and in `bench/all.sh`.
+
 A run that you stop keeps its build and the tests that passed: the same command with `--resume` added goes on from there.
 
 [bench/all.sh](../bench/all.sh) runs these checks and then the timing of [bench.md](bench.md) with nobody there:

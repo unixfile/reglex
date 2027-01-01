@@ -11,7 +11,7 @@ left=0
 usage() {
 	cat <<'USAGE'
 Usage:
-  all.sh [--rev=REV] [--wait=MIN] [--all-langs] [--] CORPUS OUT
+  all.sh [--rev=REV] [--wait=MIN] [--in-turn] [--all-langs] [--] CORPUS OUT
   all.sh -h | --help
   all.sh -V | --version
 
@@ -31,6 +31,7 @@ Options:
   --rev=REV     Take the commit REV [default: HEAD].
   --wait=MIN    Wait at most MIN minutes in all for an idle machine
                 [default: 180].
+  --in-turn     Give --in-turn to check.sh, for a machine with 16 GB of memory.
   --all-langs   Then time every language that has files in CORPUS once, into
                 OUT/langs. The report shows these times and does not judge
                 them.
@@ -104,7 +105,7 @@ ended() {
 }
 
 main() {
-	local rev=HEAD wait=180 all='' corpus='' short='' asked='' checks='' speed='' code=0 status=0
+	local rev=HEAD wait=180 all='' turns='' corpus='' short='' asked='' checks='' speed='' code=0 status=0
 	while [ $# -gt 0 ]; do
 		case $1 in
 		-h | --help)
@@ -116,6 +117,7 @@ main() {
 			exit 0
 			;;
 		--all-langs) all=yes ;;
+		--in-turn) turns=--in-turn ;;
 		--rev=*) rev=${1#*=} ;;
 		--wait=*) wait=${1#*=} ;;
 		--rev | --wait)
@@ -145,14 +147,14 @@ main() {
 	fi
 	rev=$(commit "$rev")
 	short=$(printf '%.7s' "$rev")
-	asked="$rev $corpus${all:+ --all-langs}"
+	asked="$rev $corpus${turns:+ $turns}${all:+ --all-langs}"
 	mkdir -p -- "$out"
 	exec 9>"$out/lock"
 	flock -n 9 || error 114 "a run still works in $out"
 	[ -e "$out/asked" ] || printf '%s\n' "$asked" >"$out/asked"
 	[ "$(cat "$out/asked")" = "$asked" ] || error 22 "the run in $out was for $(cat "$out/asked")"
 
-	part checks check.sh --rev="$rev" -- "$corpus" || status=$?
+	part checks check.sh $turns --rev="$rev" -- "$corpus" || status=$?
 	[ "$status" -eq 0 ] || ended "$status" "$short: the checks: $(result checks), see $out/checks"
 	part bench run.sh --collector-off --rev="$rev" -- "$corpus" || status=$?
 	[ "$status" -eq 0 ] || ended "$status" "$short: checks ok, the timing: $(result bench), see $out/bench"
